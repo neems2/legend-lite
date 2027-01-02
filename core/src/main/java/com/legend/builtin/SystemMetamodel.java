@@ -1045,7 +1045,9 @@ public final class SystemMetamodel {
 
             function meta::pure::mapping::rootClassMappingByClass(_this:meta::pure::mapping::Mapping[1], class:meta::pure::metamodel::type::Class<meta::pure::metamodel::type::Any>[1]):meta::pure::mapping::SetImplementation[0..1]
             {
-                $_this->meta::pure::mapping::_classMappingByClass($class)->filter(s|$s.root == true)->last()
+                // a mapping has one root set of a class at most, so the last of them all is the first of the mapping
+                // of the highest rank that has one
+                $_this.visibility->sortByReversed(v|$v.includeRank).visible.classMappings->filter(cm|$cm.class == $class)->filter(s|$s.root == true)->first()
             }
 
             function meta::pure::mapping::enumerationMappingByName(_this:meta::pure::mapping::Mapping[1], name:String[1]):meta::pure::mapping::EnumerationMapping<meta::pure::metamodel::type::Any>[0..1]

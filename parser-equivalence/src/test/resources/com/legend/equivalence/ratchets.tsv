@@ -458,7 +458,7 @@ own_corpus.matched:src/test/java/com/legend/integration/MergeOperationIntegratio
 
 own_corpus.matched:src/test/java/com/legend/integration/MetamodelMappingStoreTest.java	21
 
-own_corpus.matched:src/test/java/com/legend/integration/MetamodelQueryFunctionsTest.java	8
+own_corpus.matched:src/test/java/com/legend/integration/MetamodelQueryFunctionsTest.java	9
 
 own_corpus.matched:src/test/java/com/legend/integration/MetamodelStoreSubstitutionTest.java	11
 

@@ -58,11 +58,21 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q LastJ fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+[{"k":1,"p":"pen"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
 @@q LastJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
 @@a
-!! NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
 @@model FirstDownJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
@@ -430,11 +440,21 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q LastT fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+[{"k":1,"p":"pen"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
 @@q LastT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
 @@a
-!! NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
 @@seed FirstDownT
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null
@@ -861,3 +881,2571 @@ ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
 [2, ]
 [3, cup]
 [4, box]
+@@model LastDownJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|-$o.qty)->last().item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q LastDownJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"ink"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastDownJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, ink]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@seed LastDownT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model LastDownT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|-$o.qty)->last().item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q LastDownT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"ink"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastDownT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, ink]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model LastPlainJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->last().item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q LastPlainJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+!! NotImplementedException: class-typed property '$_s1.orders' used as a whole value is graph output (Phase H4)
+@@q LastPlainJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+!! NotImplementedException: class-typed property '$t.orders' used as a whole value is graph output (Phase H4)
+@@seed LastPlainT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model LastPlainT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->last().item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q LastPlainT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+!! NotImplementedException: class-typed property '$_s1.orders' used as a whole value is graph output (Phase H4)
+@@q LastPlainT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+!! NotImplementedException: class-typed property '$t.orders' used as a whole value is graph output (Phase H4)
+@@model LastQtyJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: Integer[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.item)->last().qty }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q LastQtyJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":2}]
+[{"k":2,"p":null}]
+[{"k":3,"p":30}]
+[{"k":4,"p":5}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastQtyJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, 2]
+[2, null]
+[3, 30]
+[4, 5]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@seed LastQtyT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model LastQtyT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: Integer[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.item)->last().qty }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q LastQtyT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":2}]
+[{"k":2,"p":null}]
+[{"k":3,"p":30}]
+[{"k":4,"p":5}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastQtyT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, 2]
+[2, null]
+[3, 30]
+[4, 5]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model LastNoteJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty)->last().note }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q LastNoteJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+!! NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'note' of the first of a list of objects
+@@q LastNoteJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+!! NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'note' of the first of a list of objects
+@@seed LastNoteT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model LastNoteT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty)->last().note }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q LastNoteT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+!! NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'note' of the first of a list of objects
+@@q LastNoteT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+!! NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'note' of the first of a list of objects
+@@model LastMakerJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty)->last().maker.name }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q LastMakerJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+!! NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'maker' of the first of a list of objects
+@@q LastMakerJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+!! NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'maker' of the first of a list of objects
+@@seed LastMakerT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model LastMakerT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty)->last().maker.name }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q LastMakerT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+!! NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'maker' of the first of a list of objects
+@@q LastMakerT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+!! NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'maker' of the first of a list of objects
+@@model LastFilteredJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->filter(o|$o.qty > 1)->sortBy(o|$o.qty)->last().item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q LastFilteredJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"pen"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastFilteredJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@seed LastFilteredT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model LastFilteredT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->filter(o|$o.qty > 1)->sortBy(o|$o.qty)->last().item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q LastFilteredT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"pen"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastFilteredT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model LastOfValuesJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders.item->sort()->last() }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q LastOfValuesJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"pen"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastOfValuesJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@seed LastOfValuesT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model LastOfValuesT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders.item->sort()->last() }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q LastOfValuesT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"pen"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastOfValuesT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model TwoKeysJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.item)->sortBy(o|$o.qty)->last().item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q TwoKeysJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"pen"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q TwoKeysJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@seed TwoKeysT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model TwoKeysT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.item)->sortBy(o|$o.qty)->last().item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q TwoKeysT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"pen"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q TwoKeysT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model ObjLastJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; one: ask::TO[0..1]; }
+Class ask::TO { item: String[1]; qty: Integer[1]; note: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, one: $src.orders->sortBy(o|$o.qty)->last() }
+  *ask::TO: Pure { ~src ask::SO item: $src.item, qty: $src.qty, note: $src.note }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q ObjLastJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,one{item,qty,note}}}#)->serialize(#{ask::T{k,one{item,qty,note}}}#)
+@@a
+[{"k":1,"one":{"item":"pen","qty":2,"note":"red"}}]
+[{"k":2,"one":null}]
+[{"k":3,"one":{"item":"cup","qty":30,"note":null}}]
+[{"k":4,"one":{"item":"box","qty":5,"note":"big"}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q ObjLastJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.one.item, t|$t.one.note], ['k','i','n'])
+@@a
+!! NotImplementedException: property 'note' of 'ask::TO' is not supported: its transform in 'ask::M' reads 'note' of the first of a list of objects
+@@model ObjFirstJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; one: ask::TO[0..1]; }
+Class ask::TO { item: String[1]; qty: Integer[1]; note: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, one: $src.orders->sortBy(o|$o.qty)->first() }
+  *ask::TO: Pure { ~src ask::SO item: $src.item, qty: $src.qty, note: $src.note }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q ObjFirstJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,one{item,qty,note}}}#)->serialize(#{ask::T{k,one{item,qty,note}}}#)
+@@a
+[{"k":1,"one":{"item":"ink","qty":1,"note":null}}]
+[{"k":2,"one":null}]
+[{"k":3,"one":{"item":"cup","qty":30,"note":null}}]
+[{"k":4,"one":{"item":"box","qty":5,"note":"big"}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q ObjFirstJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.one.item, t|$t.one.note], ['k','i','n'])
+@@a
+!! NotImplementedException: property 'note' of 'ask::TO' is not supported: its transform in 'ask::M' reads 'note' of the first of a list of objects
+@@seed ObjLastT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model ObjLastT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; one: ask::TO[0..1]; }
+Class ask::TO { item: String[1]; qty: Integer[1]; note: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, one: $src.orders->sortBy(o|$o.qty)->last() }
+  *ask::TO: Pure { ~src ask::SO item: $src.item, qty: $src.qty, note: $src.note }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q ObjLastT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,one{item,qty,note}}}#)->serialize(#{ask::T{k,one{item,qty,note}}}#)
+@@a
+[{"k":1,"one":{"item":"pen","qty":2,"note":"red"}}]
+[{"k":2,"one":null}]
+[{"k":3,"one":{"item":"cup","qty":30,"note":null}}]
+[{"k":4,"one":{"item":"box","qty":5,"note":"big"}}]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q ObjLastT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.one.item, t|$t.one.note], ['k','i','n'])
+@@a
+!! NotImplementedException: property 'note' of 'ask::TO' is not supported: its transform in 'ask::M' reads 'note' of the first of a list of objects
+@@seed ObjFirstT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model ObjFirstT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; one: ask::TO[0..1]; }
+Class ask::TO { item: String[1]; qty: Integer[1]; note: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, one: $src.orders->sortBy(o|$o.qty)->first() }
+  *ask::TO: Pure { ~src ask::SO item: $src.item, qty: $src.qty, note: $src.note }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q ObjFirstT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,one{item,qty,note}}}#)->serialize(#{ask::T{k,one{item,qty,note}}}#)
+@@a
+[{"k":1,"one":{"item":"ink","qty":1,"note":null}}]
+[{"k":2,"one":null}]
+[{"k":3,"one":{"item":"cup","qty":30,"note":null}}]
+[{"k":4,"one":{"item":"box","qty":5,"note":"big"}}]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q ObjFirstT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.one.item, t|$t.one.note], ['k','i','n'])
+@@a
+!! NotImplementedException: property 'note' of 'ask::TO' is not supported: its transform in 'ask::M' reads 'note' of the first of a list of objects
+@@model RevLastJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty)->reverse()->last().item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q RevLastJ q0 ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,p}}#)->serialize(#{ask::T{k,p}}#)
+@@a
+[{"k":1,"p":"ink"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q RevLastJ q1 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, ink]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@seed RevLastT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model RevLastT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty)->reverse()->last().item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q RevLastT q0 ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,p}}#)->serialize(#{ask::T{k,p}}#)
+@@a
+[{"k":1,"p":"ink"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q RevLastT q1 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, ink]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model InFilterJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S ~filter $src.orders->sortBy(o|$o.qty)->last().item == 'pen' k: $src.id, p: $src.first }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q InFilterJ q0 ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,p}}#)->serialize(#{ask::T{k,p}}#)
+@@a
+[{"k":1,"p":"Ann"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q InFilterJ q1 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, Ann]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@seed InFilterT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model InFilterT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S ~filter $src.orders->sortBy(o|$o.qty)->last().item == 'pen' k: $src.id, p: $src.first }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q InFilterT q0 ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,p}}#)->serialize(#{ask::T{k,p}}#)
+@@a
+[{"k":1,"p":"Ann"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q InFilterT q1 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, Ann]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model ChainJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+Class ask::U { k: Integer[1]; q: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty)->last().item }
+  *ask::U: Pure { ~src ask::T k: $src.k, q: $src.p }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q ChainJ q0 ask::RT
+ask::U.all()->graphFetch(#{ask::U{k,q}}#)->serialize(#{ask::U{k,q}}#)
+@@a
+[{"k":1,"q":"pen"}]
+[{"k":2,"q":null}]
+[{"k":3,"q":"cup"}]
+[{"k":4,"q":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q ChainJ q1 ask::RT
+ask::U.all()->project([u|$u.k, u|$u.q], ['k','q'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@seed ChainT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model ChainT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+Class ask::U { k: Integer[1]; q: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty)->last().item }
+  *ask::U: Pure { ~src ask::T k: $src.k, q: $src.p }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q ChainT q0 ask::RT
+ask::U.all()->graphFetch(#{ask::U{k,q}}#)->serialize(#{ask::U{k,q}}#)
+@@a
+[{"k":1,"q":"pen"}]
+[{"k":2,"q":null}]
+[{"k":3,"q":"cup"}]
+[{"k":4,"q":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q ChainT q1 ask::RT
+ask::U.all()->project([u|$u.k, u|$u.q], ['k','q'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model LastAskedJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty)->last().item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q LastAskedJ q0 ask::RT
+ask::T.all()->filter(t|$t.p == 'pen')->project([t|$t.k],['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastAskedJ q1 ask::RT
+ask::T.all()->sortBy(t|$t.p)->project([t|$t.k, t|$t.p],['k','p'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q LastAskedJ q2 ask::RT
+ask::T.all()->groupBy([t|$t.p],[agg(t|$t.k, y|$y->count())],['p','n'])->sort('p')
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("u_frame_ord__") if the exact value of "u_frame_ord__" is not important.
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@on sqlite
+[box, 1]
+[cup, 1]
+[null, 1]
+[pen, 1]
+@@q LastAskedJ q3 ask::RT
+ask::T.all().p
+@@a
+[box]
+[cup]
+[pen]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastAskedJ q4 ask::RT
+ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k],['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@seed LastAskedT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model LastAskedT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty)->last().item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q LastAskedT q0 ask::RT
+ask::T.all()->filter(t|$t.p == 'pen')->project([t|$t.k],['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastAskedT q1 ask::RT
+ask::T.all()->sortBy(t|$t.p)->project([t|$t.k, t|$t.p],['k','p'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastAskedT q2 ask::RT
+ask::T.all()->groupBy([t|$t.p],[agg(t|$t.k, y|$y->count())],['p','n'])->sort('p')
+@@a
+[box, 1]
+[cup, 1]
+[null, 1]
+[pen, 1]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastAskedT q3 ask::RT
+ask::T.all().p
+@@a
+[box]
+[cup]
+[pen]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastAskedT q4 ask::RT
+ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k],['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model FirstAskedJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty)->first().item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q FirstAskedJ q0 ask::RT
+ask::T.all()->filter(t|$t.p == 'pen')->project([t|$t.k],['k'])
+@@a
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q FirstAskedJ q1 ask::RT
+ask::T.all()->sortBy(t|$t.p)->project([t|$t.k, t|$t.p],['k','p'])
+@@a
+[1, ink]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q FirstAskedJ q2 ask::RT
+ask::T.all()->groupBy([t|$t.p],[agg(t|$t.k, y|$y->count())],['p','n'])->sort('p')
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("u_frame_ord__") if the exact value of "u_frame_ord__" is not important.
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@on sqlite
+[box, 1]
+[cup, 1]
+[ink, 1]
+[null, 1]
+@@q FirstAskedJ q3 ask::RT
+ask::T.all().p
+@@a
+[box]
+[cup]
+[ink]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q FirstAskedJ q4 ask::RT
+ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k],['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model Take3J
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty)->take(2)->last().item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1},{"id":13,"item":"cap","qty":30}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q Take3J q0 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q Take3J q1 ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,p}}#)->serialize(#{ask::T{k,p}}#)
+@@a
+[{"k":1,"p":"pen"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model Drop3J
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty)->drop(1)->last().item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1},{"id":13,"item":"cap","qty":30}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q Drop3J q0 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, cap]
+[2, null]
+[3, null]
+[4, null]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q Drop3J q1 ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,p}}#)->serialize(#{ask::T{k,p}}#)
+@@a
+[{"k":1,"p":"cap"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":null}]
+[{"k":4,"p":null}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model Slice3J
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty)->slice(0,2)->last().item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1},{"id":13,"item":"cap","qty":30}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q Slice3J q0 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q Slice3J q1 ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,p}}#)->serialize(#{ask::T{k,p}}#)
+@@a
+[{"k":1,"p":"pen"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model Down3J
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|-$o.qty)->take(2)->last().item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1},{"id":13,"item":"cap","qty":30}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q Down3J q0 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q Down3J q1 ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,p}}#)->serialize(#{ask::T{k,p}}#)
+@@a
+[{"k":1,"p":"pen"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model LastPartNamesJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty).parts.name->last() }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q LastPartNamesJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"cap"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"lid"}]
+[{"k":4,"p":null}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[{"k":1,"p":"nib"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"lid"}]
+[{"k":4,"p":null}]
+@@wrong legend-pure answers cap for 1: the parts of one order tie on the order's key, and their places are not the sort's last key
+@@q LastPartNamesJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, cap]
+[2, null]
+[3, lid]
+[4, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[1, nib]
+[2, null]
+[3, lid]
+[4, null]
+@@wrong legend-pure answers cap for 1: the parts of one order tie on the order's key, and their places are not the sort's last key
+@@q LastPartNamesJ asked ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty).parts.name->last()], ['k','p'])
+@@a
+[1, cap]
+[2, null]
+[3, lid]
+[4, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[1, nib]
+[2, null]
+[3, lid]
+[4, null]
+@@wrong legend-pure answers cap for 1: the parts of one order tie on the order's key, and their places are not the sort's last key
+@@seed LastPartNamesT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model LastPartNamesT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty).parts.name->last() }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q LastPartNamesT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"cap"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"lid"}]
+[{"k":4,"p":null}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@on sqlite
+[{"k":1,"p":"nib"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"lid"}]
+[{"k":4,"p":null}]
+@@q LastPartNamesT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, cap]
+[2, null]
+[3, lid]
+[4, null]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@on sqlite
+[1, nib]
+[2, null]
+[3, lid]
+[4, null]
+@@q LastPartNamesT asked ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty).parts.name->last()], ['k','p'])
+@@a
+[1, cap]
+[2, null]
+[3, lid]
+[4, null]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@on sqlite
+[1, nib]
+[2, null]
+[3, lid]
+[4, null]
+@@model LastPartJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty).parts->last().name }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q LastPartJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+!! NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+@@q LastPartJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+!! NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+@@seed LastPartT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model LastPartT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty).parts->last().name }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q LastPartT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+!! NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+@@q LastPartT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+!! NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+@@model LastPartKeptJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty).parts->filter(x|$x.name != 'lid')->last().name }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q LastPartKeptJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+@@q LastPartKeptJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+@@seed LastPartKeptT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model LastPartKeptT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty).parts->filter(x|$x.name != 'lid')->last().name }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q LastPartKeptT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+@@q LastPartKeptT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+@@model LastPartSortedJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty).parts->sortBy(x|$x.name)->last().name }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q LastPartSortedJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"nib"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"lid"}]
+[{"k":4,"p":null}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q LastPartSortedJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, nib]
+[2, null]
+[3, lid]
+[4, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@seed LastPartSortedT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model LastPartSortedT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty).parts->sortBy(x|$x.name)->last().name }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q LastPartSortedT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"nib"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"lid"}]
+[{"k":4,"p":null}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastPartSortedT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, nib]
+[2, null]
+[3, lid]
+[4, null]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model LastNotesJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty).note->last() }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q LastNotesJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"red"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":null}]
+[{"k":4,"p":"big"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastNotesJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, red]
+[2, null]
+[3, null]
+[4, big]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@seed LastNotesT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model LastNotesT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty).note->last() }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q LastNotesT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"red"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":null}]
+[{"k":4,"p":"big"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastNotesT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, red]
+[2, null]
+[3, null]
+[4, big]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model LastItemsJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty).item->last() }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q LastItemsJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"pen"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastItemsJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastItemsJ asked ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty).item->last()], ['k','p'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@seed LastItemsT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model LastItemsT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty).item->last() }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q LastItemsT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"pen"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastItemsT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastItemsT asked ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty).item->last()], ['k','p'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model LastMappedJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty)->map(o|$o.item)->last() }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q LastMappedJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"pen"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastMappedJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@seed LastMappedT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model LastMappedT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty)->map(o|$o.item)->last() }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q LastMappedT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"pen"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastMappedT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model LastNoneJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: if($src.orders->sortBy(o|$o.qty)->last()->isEmpty(), |'none', |'some') }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q LastNoneJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"some"}]
+[{"k":2,"p":"none"}]
+[{"k":3,"p":"some"}]
+[{"k":4,"p":"some"}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q LastNoneJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, some]
+[2, none]
+[3, some]
+[4, some]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@seed LastNoneT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model LastNoneT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: if($src.orders->sortBy(o|$o.qty)->last()->isEmpty(), |'none', |'some') }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q LastNoneT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"some"}]
+[{"k":2,"p":"none"}]
+[{"k":3,"p":"some"}]
+[{"k":4,"p":"some"}]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q LastNoneT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, some]
+[2, none]
+[3, some]
+[4, some]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@model LastToOneJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S ~filter $src.orders->isNotEmpty() k: $src.id, p: $src.orders->sortBy(o|$o.qty)->last()->toOne().item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q LastToOneJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"pen"}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q LastToOneJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, pen]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@seed LastToOneT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model LastToOneT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S ~filter $src.orders->isNotEmpty() k: $src.id, p: $src.orders->sortBy(o|$o.qty)->last()->toOne().item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q LastToOneT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"pen"}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastToOneT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, pen]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model LastOfMakersJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty).maker->last().name }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q LastOfMakersJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"Bic"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"Ikea"}]
+[{"k":4,"p":null}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q LastOfMakersJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, Bic]
+[2, null]
+[3, Ikea]
+[4, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@seed LastOfMakersT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model LastOfMakersT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty).maker->last().name }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q LastOfMakersT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"Bic"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"Ikea"}]
+[{"k":4,"p":null}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastOfMakersT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, Bic]
+[2, null]
+[3, Ikea]
+[4, null]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model LastKeptJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty)->filter(o|$o.qty < 5)->last().item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q LastKeptJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"pen"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":null}]
+[{"k":4,"p":null}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastKeptJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, pen]
+[2, null]
+[3, null]
+[4, null]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@seed LastKeptT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model LastKeptT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->sortBy(o|$o.qty)->filter(o|$o.qty < 5)->last().item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q LastKeptT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"pen"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":null}]
+[{"k":4,"p":null}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q LastKeptT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
+@@a
+[1, pen]
+[2, null]
+[3, null]
+[4, null]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding

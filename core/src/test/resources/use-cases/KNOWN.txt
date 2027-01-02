@@ -3214,8 +3214,8 @@ reviews-802-2: N3/q0	refused	MappingResolutionException: property 'stc_s__Bill__
 reviews-802-2: N3/q1	refused	MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping '
 sorted-first-in-a-line: FirstJ/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
 sorted-first-in-a-line: FirstJ/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
-sorted-first-in-a-line: LastJ/fetch	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
-sorted-first-in-a-line: LastJ/cols	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+sorted-first-in-a-line: LastJ/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastJ/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
 sorted-first-in-a-line: FirstDownJ/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
 sorted-first-in-a-line: FirstDownJ/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
 sorted-first-in-a-line: ReversedJ/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
@@ -3234,8 +3234,8 @@ sorted-first-in-a-line: LargestJ/fetch on h2	refused	DialectCapability: a list's
 sorted-first-in-a-line: LargestJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sorted-first-in-a-line: FirstT/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
 sorted-first-in-a-line: FirstT/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
-sorted-first-in-a-line: LastT/fetch	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
-sorted-first-in-a-line: LastT/cols	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+sorted-first-in-a-line: LastT/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastT/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
 sorted-first-in-a-line: FirstDownT/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
 sorted-first-in-a-line: FirstDownT/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
 sorted-first-in-a-line: ReversedT/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
@@ -3248,6 +3248,137 @@ sorted-first-in-a-line: FirstMakerT/fetch	refused	NotImplementedException: prope
 sorted-first-in-a-line: FirstMakerT/cols	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'maker' of
 sorted-first-in-a-line: FirstPartsT/fetch	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'parts' of
 sorted-first-in-a-line: FirstPartsT/cols	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'parts' of
+sorted-first-in-a-line: LastDownJ/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastDownJ/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastDownT/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastDownT/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastPlainJ/fetch	refused	NotImplementedException: class-typed property '$_s1.orders' used as a whole value is graph output (Phase H4)
+sorted-first-in-a-line: LastPlainJ/cols	refused	NotImplementedException: class-typed property '$t.orders' used as a whole value is graph output (Phase H4)
+sorted-first-in-a-line: LastPlainT/fetch	refused	NotImplementedException: class-typed property '$_s1.orders' used as a whole value is graph output (Phase H4)
+sorted-first-in-a-line: LastPlainT/cols	refused	NotImplementedException: class-typed property '$t.orders' used as a whole value is graph output (Phase H4)
+sorted-first-in-a-line: LastQtyJ/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastQtyJ/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastQtyT/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastQtyT/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastNoteJ/fetch	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'note' of 
+sorted-first-in-a-line: LastNoteJ/cols	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'note' of 
+sorted-first-in-a-line: LastNoteT/fetch	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'note' of 
+sorted-first-in-a-line: LastNoteT/cols	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'note' of 
+sorted-first-in-a-line: LastMakerJ/fetch	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'maker' of
+sorted-first-in-a-line: LastMakerJ/cols	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'maker' of
+sorted-first-in-a-line: LastMakerT/fetch	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'maker' of
+sorted-first-in-a-line: LastMakerT/cols	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'maker' of
+sorted-first-in-a-line: LastFilteredJ/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastFilteredJ/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastFilteredT/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastFilteredT/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastOfValuesJ/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastOfValuesJ/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastOfValuesT/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastOfValuesT/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: TwoKeysJ/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: TwoKeysJ/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: TwoKeysT/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: TwoKeysT/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: ObjLastJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: ObjLastJ/cols	refused	NotImplementedException: property 'note' of 'ask::TO' is not supported: its transform in 'ask::M' reads 'note'
+sorted-first-in-a-line: ObjFirstJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: ObjFirstJ/cols	refused	NotImplementedException: property 'note' of 'ask::TO' is not supported: its transform in 'ask::M' reads 'note'
+sorted-first-in-a-line: ObjLastT/fetch on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sorted-first-in-a-line: ObjLastT/cols	refused	NotImplementedException: property 'note' of 'ask::TO' is not supported: its transform in 'ask::M' reads 'note'
+sorted-first-in-a-line: ObjFirstT/fetch on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sorted-first-in-a-line: ObjFirstT/cols	refused	NotImplementedException: property 'note' of 'ask::TO' is not supported: its transform in 'ask::M' reads 'note'
+sorted-first-in-a-line: RevLastJ/q0 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: RevLastJ/q1 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: RevLastT/q0 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: RevLastT/q1 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: InFilterJ/q0 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: InFilterJ/q1 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: InFilterT/q0 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: InFilterT/q1 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: ChainJ/q0 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: ChainJ/q1 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: ChainT/q0 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: ChainT/q1 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastAskedJ/q0 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastAskedJ/q1 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: LastAskedJ/q2	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appe
+sorted-first-in-a-line: LastAskedJ/q2 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastAskedJ/q3 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastAskedJ/q4 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastAskedT/q0 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastAskedT/q1 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastAskedT/q2 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastAskedT/q3 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastAskedT/q4 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: FirstAskedJ/q0 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: FirstAskedJ/q1 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: FirstAskedJ/q2	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appe
+sorted-first-in-a-line: FirstAskedJ/q2 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: FirstAskedJ/q3 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: FirstAskedJ/q4 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: Take3J/q0 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: Take3J/q1 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: Drop3J/q0 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: Drop3J/q1 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: Slice3J/q0 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: Slice3J/q1 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: Down3J/q0 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: Down3J/q1 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastPartNamesJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: LastPartNamesJ/fetch on sqlite	wrong	legend-pure answers cap for 1: the parts of one order tie on the order's key, and their places are not the sor
+sorted-first-in-a-line: LastPartNamesJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: LastPartNamesJ/cols on sqlite	wrong	legend-pure answers cap for 1: the parts of one order tie on the order's key, and their places are not the sor
+sorted-first-in-a-line: LastPartNamesJ/asked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: LastPartNamesJ/asked on sqlite	wrong	legend-pure answers cap for 1: the parts of one order tie on the order's key, and their places are not the sor
+sorted-first-in-a-line: LastPartNamesT/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastPartNamesT/fetch on sqlite	differs	[{"k":1,"p":"nib"}] [{"k":2,"p":null}] [{"k":3,"p":"lid"}] [{"k":4,"p":null}]
+sorted-first-in-a-line: LastPartNamesT/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastPartNamesT/cols on sqlite	differs	[1, nib] [2, null] [3, lid] [4, null]
+sorted-first-in-a-line: LastPartNamesT/asked on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastPartNamesT/asked on sqlite	differs	[1, nib] [2, null] [3, lid] [4, null]
+sorted-first-in-a-line: LastPartJ/fetch	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+sorted-first-in-a-line: LastPartJ/cols	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+sorted-first-in-a-line: LastPartT/fetch	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+sorted-first-in-a-line: LastPartT/cols	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+sorted-first-in-a-line: LastPartKeptJ/fetch	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+sorted-first-in-a-line: LastPartKeptJ/cols	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+sorted-first-in-a-line: LastPartKeptT/fetch	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+sorted-first-in-a-line: LastPartKeptT/cols	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+sorted-first-in-a-line: LastPartSortedJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: LastPartSortedJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: LastPartSortedT/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastPartSortedT/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastNotesJ/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastNotesJ/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastNotesT/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastNotesT/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastItemsJ/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastItemsJ/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastItemsJ/asked on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastItemsT/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastItemsT/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastItemsT/asked on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastMappedJ/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastMappedJ/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastMappedT/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastMappedT/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastNoneJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: LastNoneJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: LastNoneT/fetch on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sorted-first-in-a-line: LastNoneT/cols on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sorted-first-in-a-line: LastToOneJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: LastToOneJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: LastToOneT/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastToOneT/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastOfMakersJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: LastOfMakersJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: LastOfMakersT/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastOfMakersT/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastKeptJ/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastKeptJ/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastKeptT/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastKeptT/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
 list-of-nothing: TimesT/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 list-of-nothing: TimesT/cols on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 list-of-nothing: SumJ/fetch on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding

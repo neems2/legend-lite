@@ -1019,6 +1019,63 @@ The page: `docs/designs/2026-12-31-a-list-of-nothing.md`. Its first part is buil
   query. Legend-engine's answer is to be read before it is fixed. The same with the cut outside the mapper is one
   row, rightly.
 
+### What is left of the first and the last of a sorted list (the order's second table, row 3)
+
+- **Items a sort ties come in the database's order, not the document's** (found 2027-01-02, on `main`). Pure's sort
+  keeps two items with the same key in the order they had, and a JSON document's list has one. Lite writes a sorted
+  list of a document's items as `ORDER BY` the key alone, so the order of two ties is the database's choice, and the
+  databases choose differently. With orders `pen` (2), `ink` (2), `cap` (1):
+
+  | The line | Pure | `main` |
+  |---|---|---|
+  | `$src.orders->sortBy(o\|$o.qty).item` | cap, pen, ink | DuckDB: cap, ink, pen |
+  | `$src.orders->sortByReversed(o\|$o.qty).item` | pen, ink, cap | DuckDB: ink, pen, cap |
+  | `$src.orders->sortBy(o\|-$o.qty)->first().item` | pen | DuckDB: ink |
+  | `$src.orders->sortBy(o\|$o.qty)->reverse().item` | ink, pen, cap | SQLite: pen, ink, cap |
+  | `$src.orders->sortBy(o\|$o.qty).item->last()` | ink | DuckDB: pen; SQLite: ink |
+  | `$src.orders->sortBy(o\|$o.qty)->last().item` | ink | refused |
+
+  The last line answers since the order's row 3, with the same fault: DuckDB answers `ink` and SQLite `pen`, each
+  by its own choice. The suite holds no question with a tie, since its answer is no one database's to keep. A
+  table's rows have no order of their own, so nothing is wrong there. The fix has two parts, and is its own pull
+  request:
+  - **The items' places are the sort's last key**, for every sort of a document's items and not for `first` and
+    `last` alone. The `ORDER BY` is written in two shapes at least (inside `list(... ORDER BY ...)` where the list
+    is fetched, and on the rows a `first` is picked from), and `resolver/FlattenOps.inOrder` leaves a sorted list
+    as it is.
+  - **A list turned about turns its places about** (`reverse()`, `init()`, and a `last()`, which is read as the
+    first of the list turned about: `resolver/ChainNormalizer.turned`). Today a list turned about is the same
+    sorts with their directions turned, which cannot say that ties are turned too: `sortByReversed(k)` keeps ties
+    in the document's order and `sortBy(k)->reverse()` does not, and both are one sort by `k`, descending. It needs
+    a design page: the sort says it, or the database turns the whole stated order about where the rows are read.
+- **The same fault without a tie among the items sorted: the values of a second list** (found 2027-01-02, on
+  `main`). In `$src.orders->sortBy(o|$o.qty).parts.name->last()` the parts of one order all have that order's key,
+  so their order is the database's choice too: with orders `ink` (no parts) and `pen` (parts `nib`, `cap`) it is
+  `cap` by Pure and on DuckDB, and `nib` on SQLite (`use-cases/sorted-first-in-a-line`, `LastPartNamesJ`, marked
+  wrong on SQLite; over tables, `LastPartNamesT`, the rows have no order of their own and the databases differ).
+  The last of the objects read so (`.parts->last().name`) stays refused (`LastPartJ`, `LastPartKeptJ`).
+- **The last of a step's objects after a sort of their owners is refused** (`S.all()->sortBy(s|$s.id).orders->last()`
+  in a query, over tables: "class query under TypedMap is not resolvable yet"). On `main` it answered, wrongly: the
+  list was turned about beneath the step (`pen` on DuckDB, `ink` on SQLite, where Pure says the last order of the
+  last person). Two more of the kind answer wrongly on `main` still:
+  `S.all()->sortBy(s|$s.id).firm->last().name` (null on DuckDB, Pure says the last person's firm that exists) and
+  `S.all()->sortBy(s|$s.id).orders->sortBy(o|$o.id)->last().item` (null on both).
+  Where each owner holds one object at most, `main`'s answer was right, and that is refused now too: the platform's
+  own `rootClassMappingByClass` was written so (a last through `.classMappings`, a mapping having one root set of a
+  class at most) and now says its order itself; a program's own query of that shape is refused. What answers it
+  rightly is the items' places as the sort's last key (the tie entry above), since a list through a second list is
+  then in one order that can be turned about.
+- **The last of a list in no order stays refused** (`$src.orders->last().item`, and `->last()` handed to a set:
+  `use-cases/sorted-first-in-a-line`, `LastPlainJ`, `LastPlainT`): a document's list has an order and a table's
+  rows have none, so it is the document's alone to answer, with the items' places.
+- **A `groupBy` by a property that is the first or the last of a document's sorted list fails in the database**
+  (found 2027-01-02, on `main` for the first: `use-cases/sorted-first-in-a-line`, `FirstAskedJ/q2`,
+  `LastAskedJ/q2`; DuckDB: "column u_frame_ord__ must appear in the GROUP BY clause"). Over tables it answers.
+- **Read of the first or the last of a list, still refused by name:** a value it may lack
+  (`->first().note`), an object it holds (`->first().maker.name`) and a list it holds (`->first().parts.name`):
+  the value must be read of the one item chosen, where lite reads the first of the values instead, which is the
+  same only where every item has one. They wait for the set's objects as rows (row 2's second pull request).
+
 ## 5. Typed objects in place of JSON text
 
 The user, 2026-12-24: "we want to see if makes sense to return typed objects from the database like structs instead of

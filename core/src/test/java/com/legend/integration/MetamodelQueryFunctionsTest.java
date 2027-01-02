@@ -71,6 +71,11 @@ class MetamodelQueryFunctionsTest {
                 *ext::A[a1] : Relational { id : [ext::testDatabase]ABC.id }
                 ext::A[a2] : Relational { id : [ext::testDatabase]ABC.bName }
             )
+            Mapping ext::OwnA
+            (
+                include ext::AMapping
+                ext::A[own] : Relational { id : [ext::testDatabase]ABC.id }
+            )
             """;
 
     private static final String ROOT_SET =
@@ -156,6 +161,8 @@ class MetamodelQueryFunctionsTest {
         assertEquals(List.of("a1", "a2"), two.stream().map(String::valueOf).sorted().toList());
         assertEquals(List.of("a1"), values("ext::TwoSets->" + ROOT_BY_CLASS + "(ext::A).id"),
                 "the '*' set is the root when a class has several sets");
+        assertEquals(List.of("own"), values("ext::OwnA->" + ROOT_BY_CLASS + "(ext::A).id"),
+                "a mapping's own root set comes before the root set of a mapping it includes");
         assertEquals(List.of(true), values("ext::AMapping->" + ROOT_BY_CLASS + "(ext::A).root"),
                 "a class's sole set is implicitly root (MappingValidator.validateStar)");
         // the corpus's testSubTypeMappingValidWhenMappedExplicitly shape:

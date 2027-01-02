@@ -275,14 +275,16 @@ public final class ClassSources {
     }
 
     /** {@code fn}, a mapping's or a class's, compiled and brought into the statement: each data product's access point
-     *  it reads as it is answered, and each call that picks the one value of a table answered by the table, as the
-     *  statement's own are, before anything reads its shape. {@code dated}: it gives the rows of a class with dates. */
+     *  it reads as it is answered, each call that picks the one value of a table answered by the table, and the last of
+     *  a sorted list read as the first of the list the other way round, as the statement's own are, before anything
+     *  reads its shape. {@code dated}: it gives the rows of a class with dates. */
     private CompiledFunction broughtIn(TypedFunction fn, boolean dated) {
         CompiledFunction cf = specs.compile(fn);
         return new CompiledFunction(cf.signature(), cf.body().stream()
                 .map(n -> served == null ? n : accessPointsInlined(n, dated))
                 .map(com.legend.compiler.spec.UserCallInliner::tablesPicked)
-                .map(n -> com.legend.compiler.spec.UserCallInliner.literalFormsUnrolled(n, ctx)).toList());
+                .map(n -> com.legend.compiler.spec.UserCallInliner.literalFormsUnrolled(n, ctx))
+                .map(n -> ChainNormalizer.lastsAsFirsts(n, ctx)).toList());
     }
 
     private static CompiledFunction rowsAsTheirTables(CompiledFunction cf) {
