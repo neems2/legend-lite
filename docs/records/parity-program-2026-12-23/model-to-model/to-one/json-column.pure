@@ -1,0 +1,175 @@
+###Pure
+Class s::Order { id: Integer[1]; customer: s::Customer[1]; }
+Class s::Customer { address: s::Address[0..1]; }
+Class s::Address { name: String[1]; }
+
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s::Order, s::Customer, s::Address ]; }
+
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, CUSTOMER SEMISTRUCTURED) )
+
+###Mapping
+Mapping t::M
+(
+  *s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, customer: Binding s::Json : [t::DB]O.CUSTOMER }
+)
+
+###Connection
+RelationalDatabaseConnection t::Conn
+{ store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ env: t::Conn ] ]; }
+
+###Data
+Data t::Seed
+{
+  Relational
+  #{
+    default.O:
+      'ID,CUSTOMER\n' +
+      '1,{"address":{"name":"A1"}}\n' +
+      '2,{}\n';
+  }#
+}
+
+###Service
+Service demo::S_value
+{
+  pattern: '/demo/value';
+  documentation: '';
+  execution: Single
+  {
+    query: |s::Order.all()->project([x|$x.id, x|$x.customer.address->toOne().name],['k','a']);
+    mapping: t::M;
+    runtime: t::RT;
+  }
+  testSuites:
+  [
+    s_value:
+    {
+      data: [ connections: [ env: Reference #{ t::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::S_constant
+{
+  pattern: '/demo/constant';
+  documentation: '';
+  execution: Single
+  {
+    query: |s::Order.all()->project([x|$x.id, x|$x.customer.address->toOne()->map(a|'x')],['k','a']);
+    mapping: t::M;
+    runtime: t::RT;
+  }
+  testSuites:
+  [
+    s_constant:
+    {
+      data: [ connections: [ env: Reference #{ t::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::S_className
+{
+  pattern: '/demo/className';
+  documentation: '';
+  execution: Single
+  {
+    query: |s::Order.all()->project([x|$x.id, x|$x.customer.address->toOne()->typeName()],['k','a']);
+    mapping: t::M;
+    runtime: t::RT;
+  }
+  testSuites:
+  [
+    s_className:
+    {
+      data: [ connections: [ env: Reference #{ t::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::S_plain
+{
+  pattern: '/demo/plain';
+  documentation: '';
+  execution: Single
+  {
+    query: |s::Order.all()->project([x|$x.id, x|$x.customer.address.name],['k','a']);
+    mapping: t::M;
+    runtime: t::RT;
+  }
+  testSuites:
+  [
+    s_plain:
+    {
+      data: [ connections: [ env: Reference #{ t::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::S_mapThenToOne
+{
+  pattern: '/demo/mapThenToOne';
+  documentation: '';
+  execution: Single
+  {
+    query: |s::Order.all()->project([x|$x.id, x|$x.customer.address->map(a|$a.name)->toOne()],['k','a']);
+    mapping: t::M;
+    runtime: t::RT;
+  }
+  testSuites:
+  [
+    s_mapThenToOne:
+    {
+      data: [ connections: [ env: Reference #{ t::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
