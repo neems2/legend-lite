@@ -91,26 +91,30 @@ public final class SqlParser {
         return t.is("grant") || t.is("revoke");
     }
 
-    /** {@code GRANT SELECT ON [TABLE] thing TO account}, {@code GRANT EXECUTE ON FUNCTION thing TO account}, and the same
-     *  {@code REVOKE ... FROM account}. */
+    /** {@code GRANT right ON thing TO account} and the same {@code REVOKE ... FROM account} ({@link SqlAst.Access}). */
     private SqlAst.Access access() {
         Token first = next();
         boolean gives = first.is("grant");
-        boolean calls = peek().is("execute");
-        if (!calls && !peek().is("select")) {
-            throw error((gives ? "GRANT " : "REVOKE ") + peek().text() + ": the right given here is to read what a name"
-                    + " answers, SELECT on a table or a view and EXECUTE on a function");
+        SqlAst.Right right = null;
+        for (SqlAst.Right each : SqlAst.Right.values()) {
+            if (peek().is(each.name().toLowerCase(java.util.Locale.ROOT))) {
+                right = each;
+            }
+        }
+        if (right == null) {
+            throw error((gives ? "GRANT " : "REVOKE ") + peek().text() + ": the rights given here are SELECT, INSERT,"
+                    + " UPDATE and DELETE on a table or a view, EXECUTE on a function, and CREATE on a schema");
         }
         next();
         expectWord("on");
-        if (calls) {
-            expectWord("function");
-        } else {
-            acceptWord("table");
+        switch (right) {
+            case EXECUTE -> expectWord("function");
+            case CREATE -> expectWord("schema");
+            case SELECT, INSERT, UPDATE, DELETE -> acceptWord("table");
         }
         List<SqlAst.Ident> thing = qualifiedName();
         expectWord(gives ? "to" : "from");
-        return new SqlAst.Access(gives, calls, thing, ident(expectName()), first.pos());
+        return new SqlAst.Access(gives, right, thing, ident(expectName()), first.pos());
     }
 
     /** A whole statement from {@code tokens} (ending EOF): as {@link #parse} reads a text's -- the #TS reader's plain

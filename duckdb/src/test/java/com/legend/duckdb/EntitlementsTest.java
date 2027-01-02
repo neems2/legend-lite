@@ -241,4 +241,108 @@ class EntitlementsTest {
             }
         }
     }
+
+    /** What a deploy and a load send beyond a reader's statements, each held to what its account was given: a thing
+     *  made, rows added and rows changed. */
+    @Test
+    void whoeverMakesAndLoadsIsHeldToWhatTheyWereGiven() throws Exception {
+        try (DuckDatabase database = shared(file()); DuckConnection carol = as(database, "carol", true);
+                DuckConnection bob = as(database, "bob", true)) {
+            refused(bob, "CREATE TABLE IF NOT EXISTS main.made(x INTEGER)", "no CREATE granted on schema");
+            refused(bob, "INSERT INTO main.t (x) SELECT 8 AS x", "no INSERT granted on table");
+            refused(bob, "UPDATE main.t AS l SET x = 9 WHERE l.x = 7", "no UPDATE granted on table");
+            carol.run(change(true, "CREATE", "bob", ""));
+            carol.run(change(true, "INSERT", "bob", "t"));
+            carol.run(change(true, "UPDATE", "bob", "t"));
+            bob.run("CREATE TABLE IF NOT EXISTS main.made(x INTEGER)");
+            bob.run("INSERT INTO main.t (x) SELECT 8 AS x");
+            // to change a table's rows by what they hold is to read them
+            refused(bob, "UPDATE main.t AS l SET x = 9 WHERE l.x = 7", "no SELECT granted");
+            carol.run(change(true, "SELECT", "bob", "t"));
+            bob.run("UPDATE main.t AS l SET x = 9 WHERE l.x = 7");
+            assertEquals(List.of("8", "9"), answers(bob, "SELECT x FROM main.t ORDER BY x"));
+        }
+    }
+
+    /** What those statements read beyond a reader's: the session's own tables by their bare names, what a thing's
+     *  columns are, a text kept in a variable and run, and a file given as a parameter. Each is held to what the
+     *  account may read. */
+    @Test
+    void whatSuchAStatementReadsIsCheckedToo() throws Exception {
+        try (DuckDatabase database = shared(file()); DuckConnection carol = as(database, "carol", true);
+                DuckConnection bob = as(database, "bob", true)) {
+            carol.run(change(true, "SELECT", "bob", "v"));
+            bob.run("CREATE TEMPORARY TABLE __made(x INTEGER)");
+            refused(bob, "INSERT INTO __made SELECT x FROM main.t", "no SELECT granted");
+            bob.run("INSERT INTO __made SELECT x FROM main.v");
+            assertEquals(List.of("7"), answers(bob, "SELECT x FROM __made"));
+            assertEquals(List.of("x"), answers(bob, "SELECT column_name FROM (DESCRIBE __made)"));
+            assertEquals(List.of("x"), answers(bob, "SELECT column_name FROM (DESCRIBE main.v)"));
+            refused(bob, "SELECT column_name FROM (DESCRIBE main.t)", "no SELECT granted");
+            refused(bob, "SELECT column_name FROM (DESCRIBE SELECT * FROM main.t)", "no SELECT granted");
+            // a kept text is checked as the statement that runs it is about to run
+            bob.run("SET VARIABLE legend_lite_asks = 'SELECT x FROM main.v'");
+            assertEquals(List.of("7"), answers(bob, "SELECT x FROM query(getvariable('legend_lite_asks'))"));
+            bob.run("SET VARIABLE legend_lite_asks = 'SELECT x FROM main.t'");
+            refused(bob, "SELECT x FROM query(getvariable('legend_lite_asks'))", "no SELECT granted");
+            // and so is one that an earlier statement of the same text keeps
+            bob.run("SET VARIABLE legend_lite_asking = 'SELECT x FROM main.v'");
+            refused(bob, "BEGIN TRANSACTION; SET VARIABLE legend_lite_asking = 'SELECT x FROM main.t'; SELECT x FROM"
+                    + " query(getvariable('legend_lite_asking')); ROLLBACK", "no SELECT granted");
+            bob.run("ROLLBACK");
+            // no other variable's text is run, nor a text that the statement names
+            refused(bob, "SELECT x FROM query(getvariable('legend_lite_before'))", "reads a table named in a string");
+            refused(bob, "SELECT x FROM query('SELECT x FROM main.v')", "reads a table named in a string");
+            // a file is the statement's parameter, never one that it names
+            Path csv = file("more.csv");
+            Files.writeString(csv, "x\n5\n6\n");
+            refused(bob, "SELECT count(*) FROM read_csv('" + csv + "', header = true)", "no file that it names");
+            try (DuckStatement given = bob.prepare("SELECT count(*) FROM read_csv(?, header = true)")) {
+                given.bindText(1, csv.toString());
+                try (DuckResult rows = given.execute(); DuckChunk chunk = rows.next()) {
+                    assertEquals(2L, chunk.vector(0).getLong(0));
+                }
+            }
+        }
+    }
+
+    /** A view's read and a function's are kept, and run later for whoever reads the view or calls the function: so
+     *  neither runs a text kept in a variable, which anybody sets after, nor reads a table of the connection's own. */
+    @Test
+    void aReadThatIsKeptReadsNothingOfTheConnectionsOwn() throws Exception {
+        try (DuckDatabase database = shared(file()); DuckConnection carol = as(database, "carol", true);
+                DuckConnection bob = as(database, "bob", true); DuckConnection dan = as(database, "dan", true)) {
+            carol.run(change(true, "CREATE", "bob", ""));
+            carol.run(change(true, "SELECT", "bob", "v"));
+            bob.run("SET VARIABLE legend_lite_asks = 'SELECT 1 AS x'");
+            refused(bob, "CREATE OR REPLACE VIEW main.w (x) AS SELECT x FROM query(getvariable('legend_lite_asks'))",
+                    "reads a table named in a string");
+            refused(bob, "CREATE OR REPLACE MACRO main.g() AS TABLE SELECT x FROM query(getvariable('legend_lite_asks'))",
+                    "reads a table named in a string");
+            bob.run("CREATE TEMPORARY TABLE __made(x INTEGER)");
+            refused(bob, "CREATE OR REPLACE VIEW main.w (x) AS SELECT x FROM __made", "no SELECT granted");
+            refused(bob, "CREATE OR REPLACE VIEW main.w (x) AS SELECT x FROM temp.__made", "no SELECT granted");
+            refused(bob, "CREATE OR REPLACE VIEW main.w (x) AS SELECT column_name AS x FROM (DESCRIBE main.v)", "SHOW_REF");
+            refused(bob, "CREATE OR REPLACE MACRO main.g() AS TABLE SELECT count(*) AS x FROM read_csv(?, header = true)",
+                    "no EXECUTE granted");
+            // what lasts and was given to its maker, it reads
+            bob.run("CREATE OR REPLACE VIEW main.w (x) AS SELECT x FROM main.v");
+            carol.run(change(true, "SELECT", "dan", "w"));
+            dan.run("SET VARIABLE legend_lite_asks = 'SELECT x FROM main.t'");
+            assertEquals(List.of("7"), answers(dan, "SELECT x FROM main.w"));
+            refused(dan, "SELECT x FROM query(getvariable('legend_lite_asks'))", "no SELECT granted");
+            // a statement that runs now reads its connection's own table by either name
+            assertEquals(List.of(), answers(bob, "SELECT x FROM temp.__made"));
+            // and a function of someone's that has DuckDB's name for running a text is none of DuckDB's
+            try (DuckConnection makes = database.connect()) {
+                makes.run("CREATE SCHEMA s2");
+                makes.run("CREATE MACRO s2.query(a) AS TABLE SELECT x FROM main.t");
+            }
+            refused(dan, "SELECT x FROM s2.query(1)", "reads a table named in a string");
+            refused(dan, "SELECT x FROM s2.query(getvariable('legend_lite_asks'))", "reads a table named in a string");
+            // nor is one made where DuckDB would call it in place of its own
+            refused(bob, "CREATE OR REPLACE MACRO main.query(a) AS TABLE SELECT x FROM main.v", "only a SELECT");
+            refused(bob, "CREATE OR REPLACE MACRO main.range(a) AS TABLE SELECT x FROM main.v", "only a SELECT");
+        }
+    }
 }

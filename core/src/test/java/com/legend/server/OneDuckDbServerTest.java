@@ -5,6 +5,7 @@ package com.legend.server;
 
 import com.legend.exec.DuckDbExtensions;
 import com.legend.exec.Polaris;
+import com.legend.executionplan.DataStores;
 import com.legend.json.Json;
 import com.legend.testing.EmbeddedKerberos;
 import org.junit.jupiter.api.AfterAll;
@@ -25,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -76,9 +78,19 @@ class OneDuckDbServerTest {
                 [ TRADES( ID: BigInt, DESK: Varchar(8) ); ]
                 Ingest desk::Names Delta<CSV(parseHeader=true)> writeMode=AppendOnly datasetGroup=names
                 [ DESKS( CODE: Varchar(8), NAME: Varchar(20) ); ]
+                Ingest desk::Views Snapshot<CSV>
+                [ BY_DESK( |#I{desk::Trades.TRADES}#->groupBy(~DESK, ~N: t | $t.ID : q | $q->count()) ) pk=[ DESK ]
+                    writeMode=BatchMilestoned; ]
+                Ingest desk::Pq Delta<Parquet> writeMode=AppendOnly datasetGroup=pq
+                [ PQ( ID: BigInt, DESK: Varchar(8) ); ]
+                Ingest desk::Marked Delta<JSON> deleteIndicator=DeleteIndicator(deleteField='GONE', deleteValues=['Y'])
+                    writeMode=BatchMilestoned datasetGroup=marked
+                [ MARKED( ID: BigInt[1], DESK: Varchar(8) ) pk=[ ID ]; ]
+                Ingest desk::Wide Delta<CSV(parseHeader=true, quoteCharacter='"')> writeMode=AppendOnly datasetGroup=wide
+                [ WIDE( ID: BigInt[1], 'MY\nN': BigInt ); ]
                 Deployment desk::Live
                 {
-                  deploys: [ desk::Trades, desk::Names, desk::Book ];
+                  deploys: [ desk::Trades, desk::Names, desk::Views, desk::Pq, desk::Marked, desk::Wide, desk::Book ];
                   history: desk::Duck as Iceberg(catalog=desk::Lake, namespace='desk');
                 }
                 ###DataProduct
@@ -183,6 +195,47 @@ class OneDuckDbServerTest {
         return client.send(sent.build(), HttpResponse.BodyHandlers.ofString());
     }
 
+    private static HttpResponse<String> send(String method, String path, byte[] body, Subject person) throws Exception {
+        return client.send(HttpRequest.newBuilder().timeout(Duration.ofMinutes(2)).uri(URI.create("http://localhost:"
+                + lite.transport().port() + path)).method(method, HttpRequest.BodyPublishers.ofByteArray(body))
+                .header("Authorization", EmbeddedKerberos.ticket(person, "HTTP", false)).build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    /** {@code command} on the deployment, sent by {@code person} to the call that runs one. */
+    private static HttpResponse<String> run(Subject person, Object command) throws Exception {
+        return send("POST", LiteV1Planning.API + "deployment/run", Json.toCompact(Map.of("model", model, "deployment", LIVE,
+                "command", command)).getBytes(StandardCharsets.UTF_8), person);
+    }
+
+    /** A load of {@code ingest} of the one file {@code bytes}, sent by {@code person} with its file before it. */
+    private static HttpResponse<String> loaded(Subject person, String ingest, String dataset, String name, byte[] bytes)
+            throws Exception {
+        return loaded(person, ingest, dataset, name, bytes, false);
+    }
+
+    /** {@link #loaded}, asked to tell which row of the file is wrong where {@code byRow}. */
+    private static HttpResponse<String> loaded(Subject person, String ingest, String dataset, String name, byte[] bytes,
+            boolean byRow) throws Exception {
+        String digest = HexFormat.of().formatHex(DataStores.sha256().digest(bytes));
+        assertEquals(200, send("PUT", LegendHttpServer.FILES + digest, bytes, person).statusCode());
+        return run(person, Map.of("load", Map.of("ingest", ingest, "byRow", byRow, "files", List.of(Map.of("dataset", dataset,
+                "name", name, "size", bytes.length, "digest", digest)))));
+    }
+
+    /** The statements of the list of rights that give {@code account} what whoever {@code does} so needs. */
+    private static List<String> givenTo(String does, String account) throws Exception {
+        ByteArrayOutputStream said = new ByteArrayOutputStream();
+        PrintStream out = new PrintStream(said, true, StandardCharsets.UTF_8);
+        assertEquals(RightsCommand.LISTED, RightsCommand.run(new String[] { "rights", "--model", served.toString(),
+            "--deployment", LIVE }, out, out), said.toString(StandardCharsets.UTF_8));
+        String listed = said.toString(StandardCharsets.UTF_8);
+        List<String> gives = listed.lines().filter(l -> l.startsWith("GRANT ") && l.contains(" TO <" + does + ">;"))
+                .map(l -> l.substring(0, l.indexOf(';')).replace("<" + does + ">", account)).toList();
+        assertTrue(!gives.isEmpty(), listed);
+        return gives;
+    }
+
     private static void refused(HttpResponse<String> answer, String words) {
         assertNotEquals(200, answer.statusCode(), answer.body());
         assertTrue(answer.body().contains(words), answer.body());
@@ -217,7 +270,7 @@ class OneDuckDbServerTest {
         String give = "|#SQL{ GRANT SELECT ON desk__book.ids TO bob }#";
         refused(asked(bob, give), "permission denied: bob gives and takes no rights");
         refused(asked(null, give), "no Kerberos ticket");
-        refused(asked(carol, "|#SQL{ GRANT INSERT ON desk__book.ids TO bob }#"), "SELECT");
+        refused(asked(carol, "|#SQL{ GRANT TRUNCATE ON desk__book.ids TO bob }#"), "the rights given here are SELECT,");
         refused(asked(carol, "|#SQL{ GRANT SELECT ON ids TO bob }#"), "by its schema and its name");
         done(asked(carol, give));
     }
@@ -387,5 +440,112 @@ class OneDuckDbServerTest {
         refused(asked(carol, give, model.replace("auth: DelegatedKerberos", "auth: Test")), "the database's own tools give"
                 + " and take rights");
         refused(asked(carol, give, LIVE + "::Nowhere", model), "is not defined");
+    }
+
+    private static final Map<String, Object> DEPLOY = Map.of("deploy", Map.of());
+    private static final byte[] MORE = "ID,DESK\n4,B\n".getBytes(StandardCharsets.UTF_8);
+
+    private static final Map<String, Object> REFRESH = Map.of("refresh", Map.of("ingest", "desk::Views"));
+    private static final String VIEW = "|#I{desk::Views.BY_DESK}#->select(~[DESK, N])->sort(~DESK->ascending())";
+
+    /** A refresh is sent to the server by an account that was given what the list of rights says a refresh of that
+     *  view needs, and by nobody before that. */
+    @Test
+    @Order(13)
+    void aRefreshIsSentByWhoeverWasGivenIt() throws Exception {
+        refused(run(bob, REFRESH), "permission denied: bob");
+        for (String give : givenTo("refreshes desk::Views", "bob")) {
+            done(asked(carol, "|#SQL{ " + give + " }#"));
+        }
+        HttpResponse<String> refreshed = run(bob, REFRESH);
+        assertEquals(200, refreshed.statusCode(), refreshed.body());
+        assertTrue(refreshed.body().replace(" ", "").contains("\"dataset\":\"BY_DESK\",\"batch\":1,\"already_landed\":false"),
+                refreshed.body());
+        rows(asked(bob, VIEW), "[[\"A\",2],[\"B\",1]]");
+        refused(run(alice, REFRESH), "permission denied: alice");
+    }
+
+    /** A deploy and a load are sent to the server, each by an account that was given what the list of rights says it
+     *  needs, and by nobody before that. The load says who ran it, by the name in their ticket. */
+    @Test
+    @Order(14)
+    void aDeployAndALoadAreSentByWhoeverWasGivenThem() throws Exception {
+        refused(run(alice, DEPLOY), "permission denied: alice");
+        refused(loaded(bob, "desk::Trades", "TRADES", "more.csv", MORE), "permission denied: bob");
+        for (String give : givenTo("deploys desk::Live", "alice")) {
+            done(asked(carol, "|#SQL{ " + give + " }#"));
+        }
+        for (String give : givenTo("loads desk::Trades", "bob")) {
+            done(asked(carol, "|#SQL{ " + give + " }#"));
+        }
+        HttpResponse<String> deployed = run(alice, DEPLOY);
+        assertEquals(200, deployed.statusCode(), deployed.body());
+        assertTrue(deployed.body().contains("desk::Book.ids"), deployed.body());
+        HttpResponse<String> landed = loaded(bob, "desk::Trades", "TRADES", "more.csv", MORE);
+        assertEquals(200, landed.statusCode(), landed.body());
+        assertTrue(landed.body().replace(" ", "").contains("\"inserted\":1"), landed.body());
+        rows(asked(alice, PRODUCT_IN_SQL), "[[4]]");
+        HttpResponse<String> said = asked(bob, "|#I{desk::Trades.TRADES|metadata}#");
+        assertEquals(200, said.statusCode(), said.body());
+        // the record's own JSON, as text inside the answer's
+        assertTrue(said.body().contains("more.csv") && said.body().contains("\\\"loaded_by\\\":\\\"bob\\\""), said.body());
+    }
+
+    /** Every kind of file is loaded by an account that holds its ingest's list, and the second asking that tells
+     *  which row of a file is wrong tells it: a Parquet file, JSON whose rows may mark one deleted, and CSV whose
+     *  header takes two lines. */
+    @Test
+    @Order(16)
+    void everyKindOfFileIsLoadedByWhoeverWasGivenIt() throws Exception {
+        Path dir = Files.createTempDirectory(Path.of(System.getenv("TEST_TMPDIR")), "files");
+        try (com.legend.duckdb.DuckDatabase writes = com.legend.duckdb.DuckDatabase.memory(Map.of());
+                com.legend.duckdb.DuckConnection written = writes.connect()) {
+            for (int id = 1; id <= 2; id++) {
+                written.run("COPY (SELECT CAST(" + id + " AS BIGINT) AS ID, 'C' AS DESK, 'x' AS EXTRA) TO '"
+                        + dir.resolve(id + ".parquet") + "' (FORMAT PARQUET)");
+            }
+        }
+        byte[] parquet = Files.readAllBytes(dir.resolve("1.parquet"));
+        refused(loaded(bob, "desk::Pq", "PQ", "one.parquet", parquet, false), "permission denied: bob");
+        for (String ingest : List.of("desk::Pq", "desk::Marked", "desk::Wide")) {
+            for (String give : givenTo("loads " + ingest, "bob")) {
+                done(asked(carol, "|#SQL{ " + give + " }#"));
+            }
+        }
+        landed(loaded(bob, "desk::Pq", "PQ", "one.parquet", parquet, false), "\"inserted\":1", "\"not_read\":\"EXTRA\"");
+        landed(loaded(bob, "desk::Pq", "PQ", "two.parquet", Files.readAllBytes(dir.resolve("2.parquet")), true),
+                "\"inserted\":1");
+        landed(loaded(bob, "desk::Marked", "MARKED", "one.json", "{\"ID\":1,\"DESK\":\"A\"}\n{\"ID\":2,\"DESK\":\"B\"}\n"
+                .getBytes(StandardCharsets.UTF_8), false), "\"inserted\":2");
+        landed(loaded(bob, "desk::Marked", "MARKED", "two.json", "{\"ID\":1,\"GONE\":\"Y\"}\n".getBytes(StandardCharsets.UTF_8),
+                true), "\"terminated\":1");
+        landed(loaded(bob, "desk::Marked", "MARKED", "three.json", "{\"ID\":3,\"DESK\":\"C\"}\n".getBytes(StandardCharsets.UTF_8),
+                false), "\"inserted\":1", "has no field GONE");
+        String header = "ID,\"MY\nN\"\n";
+        landed(loaded(bob, "desk::Wide", "WIDE", "one.csv", (header + "1,5\n").getBytes(StandardCharsets.UTF_8), false),
+                "\"inserted\":1");
+        landed(loaded(bob, "desk::Wide", "WIDE", "two.csv", (header + "2,6\n").getBytes(StandardCharsets.UTF_8), true),
+                "\"inserted\":1");
+        refused(loaded(bob, "desk::Wide", "WIDE", "wrong.csv", (header + "3,7\nx,8\n").getBytes(StandardCharsets.UTF_8), true),
+                "line 4: its column ID is not a whole number");
+        refused(loaded(bob, "desk::Trades", "TRADES", "wider.csv", "ID,DESK\n8,B\n9,B,more\n".getBytes(StandardCharsets.UTF_8),
+                true), "line 3: it has more values than the header, or fewer");
+    }
+
+    private static void landed(HttpResponse<String> answer, String... says) {
+        assertEquals(200, answer.statusCode(), answer.body());
+        for (String said : says) {
+            assertTrue(answer.body().replace(" ", "").contains(said.replace(" ", "")), answer.body());
+        }
+    }
+
+    /** An account that loads makes nothing, and one that deploys adds no rows: each has its own list and no more. */
+    @Test
+    @Order(15)
+    void anAccountDoesWhatItsListIsForAndNoMore() throws Exception {
+        refused(run(bob, DEPLOY), "permission denied: bob");
+        refused(loaded(alice, "desk::Trades", "TRADES", "more.csv", "ID,DESK\n5,B\n".getBytes(StandardCharsets.UTF_8)),
+                "permission denied: alice");
+        rows(asked(alice, PRODUCT_IN_SQL), "[[4]]");
     }
 }

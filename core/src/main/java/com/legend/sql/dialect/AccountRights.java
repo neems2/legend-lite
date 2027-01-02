@@ -111,10 +111,10 @@ public abstract class AccountRights {
     /** What the account that {@code does} read a data product needs, once a deploy has made it as {@code made}. */
     public abstract List<Right> reads(Whole of, String does, List<DeployedViews.Made> made);
 
-    /** A right given or taken, as one of the two statements {@link #reads} lists: {@code gives} it or takes it,
-     *  {@code calls} a function or reads a table or a view, named by {@code thing}'s parts as the database names
-     *  it, for {@code account}. */
-    public record Change(boolean gives, boolean calls, List<String> thing, String account) {
+    /** A right given or taken, as a statement of these lists says it: {@code gives} it or takes it, the {@code right}
+     *  by its word in that statement, on the {@code thing} named by its parts as the database names it, for
+     *  {@code account}. */
+    public record Change(boolean gives, String right, List<String> thing, String account) {
         public Change {
             thing = List.copyOf(thing);
         }

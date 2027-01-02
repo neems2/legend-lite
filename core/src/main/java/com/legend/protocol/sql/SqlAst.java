@@ -42,12 +42,18 @@ public final class SqlAst {
         Pos pos();
     }
 
-    /** {@code GRANT SELECT ON [TABLE] thing TO account} or {@code GRANT EXECUTE ON FUNCTION thing TO account}
-     *  ({@code gives}), or the same {@code REVOKE ... FROM account}, in Postgres's spelling: the right to read what a
-     *  table or a view answers, or to call a function ({@code calls}), the thing named as the database names it, by two
-     *  parts or by three. It is no query and no statement of one: a server that keeps its people's rights takes it
-     *  alone. */
-    public record Access(boolean gives, boolean calls, List<Ident> thing, Ident account, Pos pos) {
+    /** What a {@code GRANT} gives: to read what a table or a view answers, to call a function, to add rows to a
+     *  table, to change them or to remove them, or to make things in a schema. */
+    public enum Right {
+        SELECT, EXECUTE, INSERT, UPDATE, DELETE, CREATE
+    }
+
+    /** {@code GRANT right ON thing TO account} ({@code gives}), or the same {@code REVOKE ... FROM account}, in
+     *  Postgres's spelling: {@code SELECT}, {@code INSERT}, {@code UPDATE} or {@code DELETE ON [TABLE]}, {@code EXECUTE
+     *  ON FUNCTION}, or {@code CREATE ON SCHEMA}, the thing named as the database names it, a table, a view or a
+     *  function by two parts or by three and a schema by one or by two. It is no query and no statement of one: a
+     *  server that keeps its people's rights takes it alone. */
+    public record Access(boolean gives, Right right, List<Ident> thing, Ident account, Pos pos) {
         public Access {
             thing = List.copyOf(thing);
         }

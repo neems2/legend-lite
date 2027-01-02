@@ -51,6 +51,9 @@ public final class PersonGuard implements DuckConnection.Guard {
         }
     }
 
+    /** The statement that answers the text a connection keeps in the variable it is given. */
+    private static final String KEPT = "SELECT CAST(getvariable(?::VARCHAR) AS VARCHAR)";
+
     private final String person;
     private final Server server;
 
@@ -71,11 +74,34 @@ public final class PersonGuard implements DuckConnection.Guard {
     }
 
     @Override
+    public List<String> statements(String sql) {
+        return StatementForms.statements(sql);
+    }
+
+    @Override
     public void check(DuckConnection.Unguarded asks, String sql) throws DuckException {
-        StatementForms.Checked form = StatementForms.of(sql);
+        check(asks, StatementForms.of(sql));
+    }
+
+    private void check(DuckConnection.Unguarded asks, StatementForms.Checked form) throws DuckException {
         if (form.changesRights() && !server.entitles(person)) {
             throw new DuckException(0, "permission denied: " + person + " gives and takes no rights on the server's DuckDB"
                     + " (its entitlements account does)");
+        }
+        StatementForms.Need need = form.need();
+        if (need != null) {
+            boolean held;
+            try {
+                held = holds(asks, need.privilege(), need.catalog(), need.schema(), need.name());
+            } catch (Unasked unasked) {
+                throw unchecked(unasked.why);
+            }
+            if (!held) {
+                String on = (need.catalog().isEmpty() ? "" : need.catalog() + ".") + need.schema();
+                throw new DuckException(0, "permission denied: " + person + " may not run this on the server's DuckDB (no "
+                        + need.privilege() + " granted on " + (need.name().isEmpty() ? "schema " + on : "table " + on + "."
+                                + need.name()) + ")");
+            }
         }
         String read = form.read();
         if (read == null) {
@@ -92,6 +118,11 @@ public final class PersonGuard implements DuckConnection.Guard {
                 public List<@Nullable String> macros(String schema, String name) throws DuckException {
                     return texts(asks, ReaderCheck.MACROS, schema, name);
                 }
+
+                @Override
+                public @Nullable String kept(String name) throws DuckException {
+                    return !form.kept() && StatementForms.RUN.contains(name) ? texts(asks, KEPT, name).get(0) : null;
+                }
             }, new ReaderCheck.Given() {
                 @Override
                 public boolean reads(String catalog, String schema, String name) {
@@ -106,6 +137,21 @@ public final class PersonGuard implements DuckConnection.Guard {
                 @Override
                 public String calling() {
                     return Entitlements.EXECUTE;
+                }
+
+                @Override
+                public boolean own(String name) {
+                    return !form.kept() && StatementForms.scratch(name);
+                }
+
+                @Override
+                public boolean describes() {
+                    return !form.kept();
+                }
+
+                @Override
+                public boolean readsAFileGiven() {
+                    return !form.kept();
                 }
             }, read, "");
         } catch (ReaderCheck.Denied denied) {

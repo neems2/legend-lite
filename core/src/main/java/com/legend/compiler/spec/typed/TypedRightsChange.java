@@ -14,13 +14,19 @@ import java.util.List;
  * database whose rights lite's server keeps. It never stands inside another expression and is never lowered.
  *
  * @param gives   it gives the right; else it takes it
- * @param calls   the right is to call a function; else to read a table or a view
- * @param thing   the thing's name, its parts as the database names it
+ * @param right   which right it is
+ * @param thing   the thing's name, its parts as the database names it: a schema's for the right to make things in one
  * @param account who holds the right, by their exact name: as SQL reads it, in lower case unless it was quoted
  * @param info    the type of its answer, the statement's word
  */
-public record TypedRightsChange(boolean gives, boolean calls, List<String> thing, String account, ExprType info)
+public record TypedRightsChange(boolean gives, Right right, List<String> thing, String account, ExprType info)
         implements TypedSpec {
+
+    /** A right: to read what a table or a view answers, to call a function, to add rows to a table, to change them or
+     *  to remove them, or to make things in a schema. */
+    public enum Right {
+        SELECT, EXECUTE, INSERT, UPDATE, DELETE, CREATE
+    }
 
     public TypedRightsChange {
         thing = List.copyOf(thing);
@@ -44,6 +50,6 @@ public record TypedRightsChange(boolean gives, boolean calls, List<String> thing
 
     @Override
     public TypedSpec withInfo(ExprType info) {
-        return new TypedRightsChange(gives, calls, thing, account, info);
+        return new TypedRightsChange(gives, right, thing, account, info);
     }
 }

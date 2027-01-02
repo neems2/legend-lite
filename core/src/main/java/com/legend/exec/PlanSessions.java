@@ -358,7 +358,9 @@ public final class PlanSessions {
 
         @Override
         public Sessions.Session open(ExecutionPlan.Target target) {
-            Sessions.Session theirs = asCaller(target, caller);
+            com.legend.caller.Shared shared = com.legend.caller.Shared.started();
+            Sessions.Session its = shared == null ? null : onTheShared(shared, target, caller, true);
+            Sessions.Session theirs = its != null ? its : asCaller(target, caller);
             if (theirs == null) {
                 throw new IllegalArgumentException("the server runs a command as the person asking, and "
                         + (target.database() instanceof ExecutionPlan.Database.Declared d ? "connection '"
