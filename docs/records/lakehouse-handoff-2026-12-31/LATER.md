@@ -21,8 +21,21 @@ Newest first. One line each: the day, what you saw, and how to see it again.
   tables, whose list comes with the second pull request: it names each ingest's lock then. A catalog's name inside DuckDB is
   `<warehouse> at <host:port>`, so a `GRANT` on an Iceberg table names three parts, the first in quotes. Its note 1 is wording only: the page
   says "every read sends" both forms, and the variable form is sent only for a question over two or more Iceberg tables.
-- 1 January (building piece 4's first pull request). On the server's DuckDB an account's name is kept and compared in lower case, as the
-  warehouse keeps its own: two people of one realm whose names differ only in case would share what either was given.
+- 2 January (the review of #818, should-fix 1). The signed page's point 5 says that behind the check DuckDB itself is closed off (no file,
+  address or database but a load's folder and the server's catalogs). The first pull request does not do it: the check is the only line, and
+  the review found no way past it. The warehouse does it with `allowed_directories` and `enable_external_access = false`; here the catalog's
+  address and its warehouse must stay open, which is not tried. It belongs with the second pull request, where a load's folder is named.
+  Brought to the owner with #818.
+- 2 January (the review of #818, should-fix 2, what is left of it). The server opens its file by its own spelling now, so one engine signs in
+  to each catalog once and a second sign-in with other values is refused. The names of the catalog's key still come from the model: before the
+  first question that signs in, a signed-in person's model can make the server send any two values of its environment to its own catalog as
+  the id and the secret (the catalog refuses them). To close it the server must be told the names as it starts, a change to `--iceberg`.
+- 2 January (the review of #818, should-fix 4, from reading). A `GRANT` cut short by a full disk leaves a broken last line in the server's
+  record of rights. The next change is written after it and refused by name, and the server does not start again until the line is mended by
+  hand. Loud, and nothing is given or taken silently; mending it by itself needs the changes to wait for each other.
+- 2 January (the review of #818, a note). `ReaderFunctionsTest` reviews DuckDB's own functions as the warehouse loads them. Lite's server
+  also loads `avro` and `iceberg`, which add two functions with no side effect today (`iceberg_bucket`, `iceberg_truncate`). No test reviews
+  this server's list when an extension changes.
 - 1 January (writing the first test of people on the one DuckDB). A product's access point over an ingest with no `datasetGroup`, deployed
   `as Iceberg(..., namespace='desk')`: the deploy fails, "Table with name "main.trades" does not exist because schema "main" does not
   exist". The load puts the table in the namespace and the view looks for it under the ingest's own group. It fails loudly, and the week's
