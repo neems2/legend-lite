@@ -1172,8 +1172,8 @@ public final class MappingNormalizer {
 
     /** What the starred set {@code to} makes of {@code given}, a source object a line hands it: an object for each
      *  item of its list. A property a reader of the set's own objects is refused ({@code resolver.ClassSources},
-     *  {@code SourceQueries.unmapped}) is refused of these too: one that two of its lines give, and one its class
-     *  requires that it gives no line. */
+     *  {@code SourceQueries.unmapped}) is refused of these too: one that two of its lines give, one its class
+     *  requires that it gives no line, and an end of an association that it gives none. */
     private static TypedSpec madeOf(BodyBuilder b, ResolvedMapping md, ClassMapping.Pure to, List<String> items,
             TypedSpec given, Set<ClassMapping.Pure> writing) {
         TypedSpec list = read(b, given, items);
@@ -1192,6 +1192,13 @@ public final class MappingNormalizer {
             for (String name : resolved.unfilled()) {
                 fields.put(name, b.refused(name, false, new UnsupportedMappingException(CatalogFeature.M2M_TRANSFORM,
                         "its class requires it, and its set in '" + md.qualifiedName() + "' gives it no line")));
+            }
+            for (String name : resolved.ends()) {
+                fields.put(name, b.refused(name, false, new UnsupportedMappingException(
+                        CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "it is an end of an association, which its set in '"
+                        + md.qualifiedName() + "' gives no line: that set makes one object for each item of a list (its"
+                        + " starred lines), and lite follows an association from a set's own objects, not from those"
+                        + " written where a line gives them")));
             }
             return b.instance(to.className(), fields.values());
         });

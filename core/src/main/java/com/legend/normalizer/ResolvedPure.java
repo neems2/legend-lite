@@ -30,7 +30,7 @@ import java.util.Set;
  * no {@code ~src} expands nothing, and has no lines here.
  */
 record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<String> mappedAgain, List<String> taken,
-        List<String> unfilled) implements Resolved {
+        List<String> unfilled, List<String> ends) implements Resolved {
 
     /** One line, and what the set's class declares of it. */
     sealed interface Line {
@@ -71,7 +71,7 @@ record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<Str
     static ResolvedPure of(ClassMapping.Pure pcm, ResolvedMapping md, ModelBuilder model) {
         MappingReferences.enumerationMappingsFound(pcm, md);
         if (pcm.sourceClass() == null) {
-            return new ResolvedPure(null, List.of(), List.of(), List.of(), List.of());
+            return new ResolvedPure(null, List.of(), List.of(), List.of(), List.of(), List.of());
         }
         ClassDefinition tgt = MissProbe.knownMiss(model.knowledge().hierarchyClass(pcm.className()));
         ClassDefinition from = MissProbe.knownMiss(model.knowledge().hierarchyClass(pcm.sourceClass()));
@@ -123,22 +123,39 @@ record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<Str
         Set<String> given = new HashSet<>(mapped);
         List<String> taken = taken(from, tgt, mapped, model);
         given.addAll(taken);
-        return new ResolvedPure(tgt, lines, again, taken, unfilled(tgt, given, model));
+        return new ResolvedPure(tgt, lines, again, taken, unfilled(tgt, given, model), ends(tgt, given, model));
     }
 
-    /** The properties {@code target} requires that are not among {@code given}. */
+    /** The properties {@code target} requires and states no value for that are not among {@code given}. */
     private static List<String> unfilled(@Nullable ClassDefinition target, Set<String> given, ModelBuilder model) {
         if (target == null) {
             return List.of();
         }
         List<String> unfilled = new ArrayList<>(0);
         for (ClassDefinition.PropertyDefinition p : model.knowledge().storedProperties(target.qualifiedName())) {
-            if (!given.contains(p.name()) && com.legend.compiler.element.type.Multiplicity.from(p.multiplicity())
+            if (!given.contains(p.name()) && p.defaultValue() == null
+                    && com.legend.compiler.element.type.Multiplicity.from(p.multiplicity())
                     instanceof com.legend.compiler.element.type.Multiplicity.Bounded held && held.lower() > 0) {
                 unfilled.add(p.name());
             }
         }
         return unfilled;
+    }
+
+    /** The ends that associations give {@code target}, or a class it extends, that are not among {@code given}. */
+    private static List<String> ends(@Nullable ClassDefinition target, Set<String> given, ModelBuilder model) {
+        if (target == null) {
+            return List.of();
+        }
+        List<String> ends = new ArrayList<>(0);
+        for (ClassDefinition declaring : model.knowledge().lineage(target.qualifiedName())) {
+            for (String end : model.associationProperties(declaring.qualifiedName())) {
+                if (!given.contains(end) && !ends.contains(end)) {
+                    ends.add(end);
+                }
+            }
+        }
+        return ends;
     }
 
     /** Whether the property {@code name} of {@code target} is known to hold more than one. */

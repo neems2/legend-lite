@@ -3303,3 +3303,17 @@ starred-sets: Twice/q0	refused	NotImplementedException: property 'item' of 'ask:
 starred-sets: SubSrc/q0	refused	ModelException: Error in class mapping 'ask::M' for property 'lines' - Type error: 'ask::S' is not 'ask::S2' o
 starred-sets: TwiceOwner/q0	refused	NotImplementedException: property 'owner' of 'ask::L' is not supported: its model-to-model set in 'ask::M' map
 starred-sets: MissCols/q0	refused	NotImplementedException: property 'owner' of 'ask::L' is not supported: its class requires it, and its set in 
+starred-sets: EndOne/q0	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: EndOne/q1	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: EndOpt/q0	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: EndOpt/q1	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: EndMany/q0	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: EndMany/q1	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: XS/q0	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: XS/q1	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: EndUp/q1	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: EndUp/q2	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: EndGiven/q1	refused	NotImplementedException: property 'l' of 'ask::W' is not supported: it is an end of an association, which its 
+starred-sets: Derived/q1	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: Derived/q2	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+starred-sets: Narrow/q1	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite

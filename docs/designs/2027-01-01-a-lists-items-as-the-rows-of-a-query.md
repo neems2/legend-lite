@@ -137,7 +137,10 @@ second part (the rows after a step) to have landed, since both decide what a ste
   - a property whose line gives it the objects of a set its own object is written inside (`sub: $src.boss`, the
     set of `sub` the line's own, or two such sets that hold each other): the other properties answer;
   - as of a set with no starred line: a property two of its lines give, and one its class requires that it gives
-    no line.
+    no line (one with a default value has the default);
+  - an end of an association that the set gives no line, whether the mapping maps the association or not: lite
+    follows an association from a set's own objects, and these are written where a line gives them. (A set with no
+    starred line follows a mapped one, and is refused an unmapped one.)
 
   A property refused of such a set's objects is refused where a query reads it, and the objects' other properties
   answer (`resolver/SourceQueries`: an object made in place keeps a refusal in its property's place, as a set's

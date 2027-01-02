@@ -976,3 +976,432 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 ask::P.all()->project([p|$p.k,p|$p.lines.owner],['k','o'])
 @@a
 !! NotImplementedException: property 'owner' of 'ask::L' is not supported: its class requires it, and its set in 'ask::M' gives it no line
+@@seed EndOne
+PE|1|Ann|Lee|2
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|1
+ORD|11|1|pen|2|red
+ORD|12|1|ink|1|null
+ORD|31|3|cup|30|null
+@@model EndOne
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; boss: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; }
+Class ask::P { k: Integer[1]; lines: ask::L[*]; }
+Class ask::L { item: String[1]; }
+Class ask::W { o: String[1]; }
+Association ask::LW { l: ask::L[*]; w: ask::W[1]; }
+###Mapping
+Mapping ask::M
+(
+*ask::P: Pure { ~src ask::S k: $src.id, lines: $src }
+*ask::L: Pure { ~src ask::S item*: $src.orders.item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, boss[s]: [ask::DB]@PB, orders[o]: [ask::DB]@PO }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), BID INTEGER) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20)) Join PB(PE.BID = {target}.ID) Join PO(PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q EndOne q0 ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,lines{item,w{o}}}}#)->serialize(#{ask::P{k,lines{item,w{o}}}}#)
+@@a
+!! NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its set in 'ask::M' gives no line: that set makes one object for each item of a list (its starred lines), and lite follows an association from a set's own objects, not from those written where a line gives them
+@@q EndOne q1 ask::RT
+ask::P.all()->project([p|$p.k,p|$p.lines.w.o],['k','o'])
+@@a
+!! NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its set in 'ask::M' gives no line: that set makes one object for each item of a list (its starred lines), and lite follows an association from a set's own objects, not from those written where a line gives them
+@@seed EndOpt
+PE|1|Ann|Lee|2
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|1
+ORD|11|1|pen|2|red
+ORD|12|1|ink|1|null
+ORD|31|3|cup|30|null
+@@model EndOpt
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; boss: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; }
+Class ask::P { k: Integer[1]; lines: ask::L[*]; }
+Class ask::L { item: String[1]; }
+Class ask::W { o: String[1]; }
+Association ask::LW { l: ask::L[*]; w: ask::W[0..1]; }
+###Mapping
+Mapping ask::M
+(
+*ask::P: Pure { ~src ask::S k: $src.id, lines: $src }
+*ask::L: Pure { ~src ask::S item*: $src.orders.item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, boss[s]: [ask::DB]@PB, orders[o]: [ask::DB]@PO }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), BID INTEGER) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20)) Join PB(PE.BID = {target}.ID) Join PO(PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q EndOpt q0 ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,lines{item,w{o}}}}#)->serialize(#{ask::P{k,lines{item,w{o}}}}#)
+@@a
+!! NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its set in 'ask::M' gives no line: that set makes one object for each item of a list (its starred lines), and lite follows an association from a set's own objects, not from those written where a line gives them
+@@q EndOpt q1 ask::RT
+ask::P.all()->project([p|$p.k,p|$p.lines.w.o],['k','o'])
+@@a
+!! NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its set in 'ask::M' gives no line: that set makes one object for each item of a list (its starred lines), and lite follows an association from a set's own objects, not from those written where a line gives them
+@@seed EndMany
+PE|1|Ann|Lee|2
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|1
+ORD|11|1|pen|2|red
+ORD|12|1|ink|1|null
+ORD|31|3|cup|30|null
+@@model EndMany
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; boss: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; }
+Class ask::P { k: Integer[1]; lines: ask::L[*]; }
+Class ask::L { item: String[1]; }
+Class ask::W { o: String[1]; }
+Association ask::LW { l: ask::L[*]; w: ask::W[*]; }
+###Mapping
+Mapping ask::M
+(
+*ask::P: Pure { ~src ask::S k: $src.id, lines: $src }
+*ask::L: Pure { ~src ask::S item*: $src.orders.item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, boss[s]: [ask::DB]@PB, orders[o]: [ask::DB]@PO }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), BID INTEGER) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20)) Join PB(PE.BID = {target}.ID) Join PO(PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q EndMany q0 ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,lines{item,w{o}}}}#)->serialize(#{ask::P{k,lines{item,w{o}}}}#)
+@@a
+!! NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its set in 'ask::M' gives no line: that set makes one object for each item of a list (its starred lines), and lite follows an association from a set's own objects, not from those written where a line gives them
+@@q EndMany q1 ask::RT
+ask::P.all()->project([p|$p.k,p|$p.lines.w.o],['k','o'])
+@@a
+!! NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its set in 'ask::M' gives no line: that set makes one object for each item of a list (its starred lines), and lite follows an association from a set's own objects, not from those written where a line gives them
+@@seed Dflt
+PE|1|Ann|Lee|2
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|1
+ORD|11|1|pen|2|red
+ORD|12|1|ink|1|null
+ORD|31|3|cup|30|null
+@@model Dflt
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; boss: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; }
+Class ask::P { k: Integer[1]; lines: ask::L[*]; }
+Class ask::L { owner: String[1] = 'dd'; item: String[1]; }
+###Mapping
+Mapping ask::M
+(
+*ask::P: Pure { ~src ask::S k: $src.id, lines: $src }
+*ask::L: Pure { ~src ask::S item*: $src.orders.item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, boss[s]: [ask::DB]@PB, orders[o]: [ask::DB]@PO }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), BID INTEGER) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20)) Join PB(PE.BID = {target}.ID) Join PO(PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q Dflt q0 ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,lines{owner,item}}}#)->serialize(#{ask::P{k,lines{owner,item}}}#)
+@@a
+[{"k":1,"lines":[{"owner":"dd","item":"pen"},{"owner":"dd","item":"ink"}]}]
+[{"k":2,"lines":[]}]
+[{"k":3,"lines":[{"owner":"dd","item":"cup"}]}]
+@@seed XS
+PE|1|Ann|Lee|2
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|1
+ORD|11|1|pen|2|red
+ORD|12|1|ink|1|null
+ORD|31|3|cup|30|null
+@@model XS
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; boss: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; }
+Class ask::P { k: Integer[1]; lines: ask::L[*]; }
+Class ask::L { item: String[1]; }
+Class ask::W { o: String[1]; }
+Association ask::LW { l: ask::L[*]; w: ask::W[*]; }
+###Mapping
+Mapping ask::M
+(
+*ask::P: Pure { ~src ask::S k: $src.id, lines[l]: $src }
+*ask::L[l]: Pure { ~src ask::S item*: $src.orders.item }
+*ask::W[w]: Pure { ~src ask::SO o: $src.item }
+ask::LW: XStore { l[w,l]: $this.o == $that.item, w[l,w]: $this.item == $that.o }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, boss[s]: [ask::DB]@PB, orders[o]: [ask::DB]@PO }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), BID INTEGER) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20)) Join PB(PE.BID = {target}.ID) Join PO(PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q XS q0 ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,lines{item,w{o}}}}#)->serialize(#{ask::P{k,lines{item,w{o}}}}#)
+@@a
+!! NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its set in 'ask::M' gives no line: that set makes one object for each item of a list (its starred lines), and lite follows an association from a set's own objects, not from those written where a line gives them
+@@q XS q1 ask::RT
+ask::P.all()->project([p|$p.k,p|$p.lines.w.o],['k','o'])
+@@a
+!! NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its set in 'ask::M' gives no line: that set makes one object for each item of a list (its starred lines), and lite follows an association from a set's own objects, not from those written where a line gives them
+@@seed EndUp
+PE|1|Ann|Lee|2
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|1
+ORD|11|1|pen|2|red
+ORD|12|1|ink|1|null
+ORD|31|3|cup|30|null
+@@model EndUp
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; boss: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; }
+Class ask::P { k: Integer[1]; lines: ask::L[*]; }
+Class ask::B { b: Integer[0..1]; }
+Class ask::L extends ask::B { item: String[1]; }
+Class ask::W { o: String[1]; }
+Association ask::BW { bs: ask::B[*]; w: ask::W[*]; }
+###Mapping
+Mapping ask::M
+(
+*ask::P: Pure { ~src ask::S k: $src.id, lines: $src }
+*ask::L: Pure { ~src ask::S item*: $src.orders.item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, boss[s]: [ask::DB]@PB, orders[o]: [ask::DB]@PO }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), BID INTEGER) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20)) Join PB(PE.BID = {target}.ID) Join PO(PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q EndUp q0 ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,lines{item}}}#)->serialize(#{ask::P{k,lines{item}}}#)
+@@a
+[{"k":1,"lines":[{"item":"pen"},{"item":"ink"}]}]
+[{"k":2,"lines":[]}]
+[{"k":3,"lines":[{"item":"cup"}]}]
+@@q EndUp q1 ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,lines{item,w{o}}}}#)->serialize(#{ask::P{k,lines{item,w{o}}}}#)
+@@a
+!! NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its set in 'ask::M' gives no line: that set makes one object for each item of a list (its starred lines), and lite follows an association from a set's own objects, not from those written where a line gives them
+@@q EndUp q2 ask::RT
+ask::P.all()->project([p|$p.k, p|$p.lines.w.o], ['k','v'])
+@@a
+!! NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its set in 'ask::M' gives no line: that set makes one object for each item of a list (its starred lines), and lite follows an association from a set's own objects, not from those written where a line gives them
+@@seed UpDflt
+PE|1|Ann|Lee|2
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|1
+ORD|11|1|pen|2|red
+ORD|12|1|ink|1|null
+ORD|31|3|cup|30|null
+@@model UpDflt
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; boss: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; }
+Class ask::P { k: Integer[1]; lines: ask::L[*]; }
+Class ask::B { owner: String[1] = 'up'; }
+Class ask::L extends ask::B { item: String[1]; }
+###Mapping
+Mapping ask::M
+(
+*ask::P: Pure { ~src ask::S k: $src.id, lines: $src }
+*ask::L: Pure { ~src ask::S item*: $src.orders.item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, boss[s]: [ask::DB]@PB, orders[o]: [ask::DB]@PO }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), BID INTEGER) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20)) Join PB(PE.BID = {target}.ID) Join PO(PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q UpDflt q0 ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,lines{item,owner}}}#)->serialize(#{ask::P{k,lines{item,owner}}}#)
+@@a
+[{"k":1,"lines":[{"item":"pen","owner":"up"},{"item":"ink","owner":"up"}]}]
+[{"k":2,"lines":[]}]
+[{"k":3,"lines":[{"item":"cup","owner":"up"}]}]
+@@q UpDflt q1 ask::RT
+ask::P.all()->project([p|$p.k, p|$p.lines.owner], ['k','v'])
+@@a
+[1, up]
+[1, up]
+[2, null]
+[3, up]
+@@seed EndGiven
+PE|1|Ann|Lee|2
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|1
+ORD|11|1|pen|2|red
+ORD|12|1|ink|1|null
+ORD|31|3|cup|30|null
+@@model EndGiven
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; boss: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; }
+Class ask::P { k: Integer[1]; lines: ask::L[*]; }
+Class ask::L { item: String[1]; }
+Class ask::W { o: String[1]; }
+Association ask::LW { l: ask::L[1]; w: ask::W[*]; }
+###Mapping
+Mapping ask::M
+(
+*ask::P: Pure { ~src ask::S k: $src.id, lines: $src }
+*ask::L: Pure { ~src ask::S item*: $src.orders.item, w: $src }
+*ask::W: Pure { ~src ask::S o*: $src.orders.note }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, boss[s]: [ask::DB]@PB, orders[o]: [ask::DB]@PO }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), BID INTEGER) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20)) Join PB(PE.BID = {target}.ID) Join PO(PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q EndGiven q0 ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,lines{item,w{o}}}}#)->serialize(#{ask::P{k,lines{item,w{o}}}}#)
+@@a
+[{"k":1,"lines":[{"item":"pen","w":[{"o":"red"},{"o":null}]},{"item":"ink","w":[{"o":"red"},{"o":null}]}]}]
+[{"k":2,"lines":[]}]
+[{"k":3,"lines":[{"item":"cup","w":[{"o":null}]}]}]
+@@q EndGiven q1 ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,lines{item,w{o,l{item}}}}}#)->serialize(#{ask::P{k,lines{item,w{o,l{item}}}}}#)
+@@a
+!! NotImplementedException: property 'l' of 'ask::W' is not supported: it is an end of an association, which its set in 'ask::M' gives no line: that set makes one object for each item of a list (its starred lines), and lite follows an association from a set's own objects, not from those written where a line gives them
+@@seed Derived
+PE|1|Ann|Lee|2
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|1
+ORD|11|1|pen|2|red
+ORD|12|1|ink|1|null
+ORD|31|3|cup|30|null
+@@model Derived
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; boss: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; }
+Class ask::P { k: Integer[1]; lines: ask::L[*]; }
+Class ask::L { item: String[1]; memo: String[0..1]; both() { $this.item + '/' + $this.memo->toOne() }: String[1]; n() { $this.w->size() }: Integer[1]; }
+Class ask::W { o: String[1]; }
+Association ask::LW { l: ask::L[*]; w: ask::W[*]; }
+###Mapping
+Mapping ask::M
+(
+*ask::P: Pure { ~src ask::S k: $src.id, lines: $src }
+*ask::L: Pure { ~src ask::S item*: $src.orders.item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, boss[s]: [ask::DB]@PB, orders[o]: [ask::DB]@PO }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), BID INTEGER) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20)) Join PB(PE.BID = {target}.ID) Join PO(PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q Derived q0 ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,lines{item}}}#)->serialize(#{ask::P{k,lines{item}}}#)
+@@a
+[{"k":1,"lines":[{"item":"pen"},{"item":"ink"}]}]
+[{"k":2,"lines":[]}]
+[{"k":3,"lines":[{"item":"cup"}]}]
+@@q Derived q1 ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,lines{item,n}}}#)->serialize(#{ask::P{k,lines{item,n}}}#)
+@@a
+!! NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its set in 'ask::M' gives no line: that set makes one object for each item of a list (its starred lines), and lite follows an association from a set's own objects, not from those written where a line gives them
+@@q Derived q2 ask::RT
+ask::P.all()->project([p|$p.k, p|$p.lines.n], ['k','v'])
+@@a
+!! NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+@@seed Narrow
+PE|1|Ann|Lee|2
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|1
+ORD|11|1|pen|2|red
+ORD|12|1|ink|1|null
+ORD|31|3|cup|30|null
+@@model Narrow
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; boss: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; }
+Class ask::P { k: Integer[1]; lines: ask::B[*]; }
+Class ask::B { item: String[1]; }
+Class ask::L extends ask::B { more: String[1]; }
+###Mapping
+Mapping ask::M
+(
+*ask::P: Pure { ~src ask::S k: $src.id, lines[l]: $src }
+*ask::L[l]: Pure { ~src ask::S item*: $src.orders.item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, boss[s]: [ask::DB]@PB, orders[o]: [ask::DB]@PO }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), BID INTEGER) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20)) Join PB(PE.BID = {target}.ID) Join PO(PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q Narrow q0 ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,lines{item}}}#)->serialize(#{ask::P{k,lines{item}}}#)
+@@a
+[{"k":1,"lines":[{"item":"pen"},{"item":"ink"}]}]
+[{"k":2,"lines":[]}]
+[{"k":3,"lines":[{"item":"cup"}]}]
+@@q Narrow q1 ask::RT
+ask::P.all()->project([p|$p.k, p|$p.lines->subType(@ask::L).more], ['k','v'])
+@@a
+!! NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each item of a list (its starred lines), and lite reads them only where a line gives them to a property
+@@seed Taken
+PE|1|Ann|Lee|2
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|1
+ORD|11|1|pen|2|red
+ORD|12|1|ink|1|null
+ORD|31|3|cup|30|null
+@@model Taken
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; boss: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; }
+Class ask::P { k: Integer[1]; lines: ask::L[*]; }
+Class ask::L { item: String[1]; first: String[1]; }
+###Mapping
+Mapping ask::M
+(
+*ask::P: Pure { ~src ask::S k: $src.id, lines: $src }
+*ask::L: Pure { ~src ask::S item*: $src.orders.item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, boss[s]: [ask::DB]@PB, orders[o]: [ask::DB]@PO }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), BID INTEGER) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20)) Join PB(PE.BID = {target}.ID) Join PO(PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q Taken q0 ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,lines{item,first}}}#)->serialize(#{ask::P{k,lines{item,first}}}#)
+@@a
+[{"k":1,"lines":[{"item":"pen","first":"Ann"},{"item":"ink","first":"Ann"}]}]
+[{"k":2,"lines":[]}]
+[{"k":3,"lines":[{"item":"cup","first":"Cy"}]}]
+@@q Taken q1 ask::RT
+ask::P.all()->project([p|$p.k, p|$p.lines.first], ['k','v'])
+@@a
+[1, Ann]
+[1, Ann]
+[2, null]
+[3, Cy]
