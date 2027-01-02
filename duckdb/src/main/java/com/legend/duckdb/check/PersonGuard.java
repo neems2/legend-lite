@@ -51,6 +51,9 @@ public final class PersonGuard implements DuckConnection.Guard {
         }
     }
 
+    /** The statement that answers the text a connection keeps in the variable it is given. */
+    private static final String KEPT = "SELECT CAST(getvariable(?::VARCHAR) AS VARCHAR)";
+
     private final String person;
     private final Server server;
 
@@ -71,10 +74,13 @@ public final class PersonGuard implements DuckConnection.Guard {
     }
 
     @Override
+    public List<String> statements(String sql) {
+        return StatementForms.statements(sql);
+    }
+
+    @Override
     public void check(DuckConnection.Unguarded asks, String sql) throws DuckException {
-        for (StatementForms.Checked form : StatementForms.of(sql)) {
-            check(asks, form);
-        }
+        check(asks, StatementForms.of(sql));
     }
 
     private void check(DuckConnection.Unguarded asks, StatementForms.Checked form) throws DuckException {
@@ -112,6 +118,11 @@ public final class PersonGuard implements DuckConnection.Guard {
                 public List<@Nullable String> macros(String schema, String name) throws DuckException {
                     return texts(asks, ReaderCheck.MACROS, schema, name);
                 }
+
+                @Override
+                public @Nullable String kept(String name) throws DuckException {
+                    return StatementForms.RUN.contains(name) ? texts(asks, KEPT, name).get(0) : null;
+                }
             }, new ReaderCheck.Given() {
                 @Override
                 public boolean reads(String catalog, String schema, String name) {
@@ -126,6 +137,21 @@ public final class PersonGuard implements DuckConnection.Guard {
                 @Override
                 public String calling() {
                     return Entitlements.EXECUTE;
+                }
+
+                @Override
+                public boolean own(String name) {
+                    return StatementForms.scratch(name);
+                }
+
+                @Override
+                public boolean describes() {
+                    return true;
+                }
+
+                @Override
+                public boolean readsAFileGiven() {
+                    return true;
                 }
             }, read, "");
         } catch (ReaderCheck.Denied denied) {

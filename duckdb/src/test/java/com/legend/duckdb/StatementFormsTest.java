@@ -21,9 +21,13 @@ class StatementFormsTest {
     private static final String CATALOG = "\"w05 at 127.0.0.1:39611\"";
 
     private static Checked one(String sql) {
-        List<Checked> all = StatementForms.of(sql);
-        assertEquals(1, all.size(), sql);
-        return all.get(0);
+        assertEquals(List.of(sql), StatementForms.statements(sql), sql);
+        return StatementForms.of(sql);
+    }
+
+    /** What is left to check of each statement of {@code sql}, a text of several. */
+    private static List<Checked> each(String sql) {
+        return StatementForms.statements(sql).stream().map(StatementForms::of).toList();
     }
 
     private static void head(String sql, Need need) {
@@ -102,6 +106,9 @@ class StatementFormsTest {
         asAQuery("CREATE TABLE IF NOT EXISTS a.b(ID BIGINT DEFAULT (secret()))");
         asAQuery("CREATE TABLE IF NOT EXISTS a.b AS SELECT * FROM secret");
         asAQuery("COMMENT ON VIEW a.b IS 'x'; DROP TABLE a.c; --'");
+        // nothing that lasts takes the name of one of the session's own tables, which a statement reads by it alone
+        asAQuery("CREATE TABLE IF NOT EXISTS main.__made(ID BIGINT)");
+        asAQuery("CREATE OR REPLACE VIEW main.__batch (ID) AS SELECT 1 AS ID");
     }
 
     @Test
@@ -130,18 +137,20 @@ class StatementFormsTest {
 
     @Test
     void aTextOfSeveralIsCheckedStatementByStatement() {
-        List<Checked> all = StatementForms.of("BEGIN TRANSACTION; ALTER TABLE a.b.c ADD COLUMN IF NOT EXISTS ID BIGINT; ALTER"
-                + " TABLE a.b.d ADD COLUMN IF NOT EXISTS NAME VARCHAR(20); COMMIT;");
-        assertEquals(List.of(new Checked(null, false, schema("a", "b")), new Checked(null, false, schema("a", "b"))), all);
-        List<Checked> tried = StatementForms.of("BEGIN TRANSACTION; CREATE SCHEMA IF NOT EXISTS s; CREATE OR REPLACE VIEW s.v (ID)"
+        Checked nothing = new Checked(null, false, null);
+        assertEquals(List.of(nothing, new Checked(null, false, schema("a", "b")), new Checked(null, false, schema("a", "b")),
+                nothing), each("BEGIN TRANSACTION; ALTER TABLE a.b.c ADD COLUMN IF NOT EXISTS ID BIGINT; ALTER TABLE a.b.d ADD"
+                        + " COLUMN IF NOT EXISTS NAME VARCHAR(20); COMMIT;"));
+        List<Checked> tried = each("BEGIN TRANSACTION; CREATE SCHEMA IF NOT EXISTS s; CREATE OR REPLACE VIEW s.v (ID)"
                 + " AS SELECT 1 AS ID; COMMENT ON VIEW s.v IS 'a; b'; SET VARIABLE legend_lite_after = (SELECT 1); ROLLBACK");
-        assertEquals(4, tried.size());
-        assertEquals("SELECT 1 AS ID", tried.get(1).read());
-        assertNull(tried.get(2).read());
-        assertEquals("SELECT (SELECT 1)", tried.get(3).read());
+        assertEquals(6, tried.size());
+        assertEquals("SELECT 1 AS ID", tried.get(2).read());
+        assertNull(tried.get(3).read());
+        assertEquals("SELECT (SELECT 1)", tried.get(4).read());
+        assertEquals(nothing, tried.get(5));
         // a statement hidden in one is checked as itself: here as a query, which it is not
-        List<Checked> hidden = StatementForms.of("BEGIN TRANSACTION; DROP TABLE a.b.c; ATTACH 'x' AS y; COMMIT");
-        assertEquals(new Checked("ATTACH 'x' AS y", false, null), hidden.get(1));
+        assertEquals(new Checked("ATTACH 'x' AS y", false, null), each("BEGIN TRANSACTION; DROP TABLE a.b.c; ATTACH 'x' AS y;"
+                + " COMMIT").get(2));
         // and a text that does not begin as a transaction is one statement, whatever follows
         asAQuery("SELECT 1; DROP TABLE a.b.c");
     }

@@ -5,6 +5,7 @@ package com.legend.server;
 
 import com.legend.exec.DuckDbExtensions;
 import com.legend.exec.Polaris;
+import com.legend.executionplan.DataStores;
 import com.legend.json.Json;
 import com.legend.testing.EmbeddedKerberos;
 import org.junit.jupiter.api.AfterAll;
@@ -25,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -183,6 +185,41 @@ class OneDuckDbServerTest {
         return client.send(sent.build(), HttpResponse.BodyHandlers.ofString());
     }
 
+    private static HttpResponse<String> send(String method, String path, byte[] body, Subject person) throws Exception {
+        return client.send(HttpRequest.newBuilder().timeout(Duration.ofMinutes(2)).uri(URI.create("http://localhost:"
+                + lite.transport().port() + path)).method(method, HttpRequest.BodyPublishers.ofByteArray(body))
+                .header("Authorization", EmbeddedKerberos.ticket(person, "HTTP", false)).build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    /** {@code command} on the deployment, sent by {@code person} to the call that runs one. */
+    private static HttpResponse<String> run(Subject person, Object command) throws Exception {
+        return send("POST", LiteV1Planning.API + "deployment/run", Json.toCompact(Map.of("model", model, "deployment", LIVE,
+                "command", command)).getBytes(StandardCharsets.UTF_8), person);
+    }
+
+    /** A load of {@code ingest} of the one file {@code bytes}, sent by {@code person} with its file before it. */
+    private static HttpResponse<String> loaded(Subject person, String ingest, String dataset, String name, byte[] bytes)
+            throws Exception {
+        String digest = HexFormat.of().formatHex(DataStores.sha256().digest(bytes));
+        assertEquals(200, send("PUT", LegendHttpServer.FILES + digest, bytes, person).statusCode());
+        return run(person, Map.of("load", Map.of("ingest", ingest, "files", List.of(Map.of("dataset", dataset, "name", name,
+                "size", bytes.length, "digest", digest)))));
+    }
+
+    /** The statements of the list of rights that give {@code account} what whoever {@code does} so needs. */
+    private static List<String> givenTo(String does, String account) throws Exception {
+        ByteArrayOutputStream said = new ByteArrayOutputStream();
+        PrintStream out = new PrintStream(said, true, StandardCharsets.UTF_8);
+        assertEquals(RightsCommand.LISTED, RightsCommand.run(new String[] { "rights", "--model", served.toString(),
+            "--deployment", LIVE }, out, out), said.toString(StandardCharsets.UTF_8));
+        String listed = said.toString(StandardCharsets.UTF_8);
+        List<String> gives = listed.lines().filter(l -> l.startsWith("GRANT ") && l.contains(" TO <" + does + ">;"))
+                .map(l -> l.substring(0, l.indexOf(';')).replace("<" + does + ">", account)).toList();
+        assertTrue(!gives.isEmpty(), listed);
+        return gives;
+    }
+
     private static void refused(HttpResponse<String> answer, String words) {
         assertNotEquals(200, answer.statusCode(), answer.body());
         assertTrue(answer.body().contains(words), answer.body());
@@ -217,7 +254,7 @@ class OneDuckDbServerTest {
         String give = "|#SQL{ GRANT SELECT ON desk__book.ids TO bob }#";
         refused(asked(bob, give), "permission denied: bob gives and takes no rights");
         refused(asked(null, give), "no Kerberos ticket");
-        refused(asked(carol, "|#SQL{ GRANT INSERT ON desk__book.ids TO bob }#"), "SELECT");
+        refused(asked(carol, "|#SQL{ GRANT TRUNCATE ON desk__book.ids TO bob }#"), "the rights given here are SELECT,");
         refused(asked(carol, "|#SQL{ GRANT SELECT ON ids TO bob }#"), "by its schema and its name");
         done(asked(carol, give));
     }
@@ -387,5 +424,44 @@ class OneDuckDbServerTest {
         refused(asked(carol, give, model.replace("auth: DelegatedKerberos", "auth: Test")), "the database's own tools give"
                 + " and take rights");
         refused(asked(carol, give, LIVE + "::Nowhere", model), "is not defined");
+    }
+
+    private static final Map<String, Object> DEPLOY = Map.of("deploy", Map.of());
+    private static final byte[] MORE = "ID,DESK\n4,B\n".getBytes(StandardCharsets.UTF_8);
+
+    /** A deploy and a load are sent to the server, each by an account that was given what the list of rights says it
+     *  needs, and by nobody before that. The load says who ran it, by the name in their ticket. */
+    @Test
+    @Order(13)
+    void aDeployAndALoadAreSentByWhoeverWasGivenThem() throws Exception {
+        refused(run(alice, DEPLOY), "permission denied: alice");
+        refused(loaded(bob, "desk::Trades", "TRADES", "more.csv", MORE), "permission denied: bob");
+        for (String give : givenTo("deploys desk::Live", "alice")) {
+            done(asked(carol, "|#SQL{ " + give + " }#"));
+        }
+        for (String give : givenTo("loads desk::Trades", "bob")) {
+            done(asked(carol, "|#SQL{ " + give + " }#"));
+        }
+        HttpResponse<String> deployed = run(alice, DEPLOY);
+        assertEquals(200, deployed.statusCode(), deployed.body());
+        assertTrue(deployed.body().contains("desk::Book.ids"), deployed.body());
+        HttpResponse<String> landed = loaded(bob, "desk::Trades", "TRADES", "more.csv", MORE);
+        assertEquals(200, landed.statusCode(), landed.body());
+        assertTrue(landed.body().replace(" ", "").contains("\"inserted\":1"), landed.body());
+        rows(asked(alice, PRODUCT_IN_SQL), "[[4]]");
+        HttpResponse<String> said = asked(bob, "|#I{desk::Trades.TRADES|metadata}#");
+        assertEquals(200, said.statusCode(), said.body());
+        // the record's own JSON, as text inside the answer's
+        assertTrue(said.body().contains("more.csv") && said.body().contains("\\\"loaded_by\\\":\\\"bob\\\""), said.body());
+    }
+
+    /** An account that loads makes nothing, and one that deploys adds no rows: each has its own list and no more. */
+    @Test
+    @Order(14)
+    void anAccountDoesWhatItsListIsForAndNoMore() throws Exception {
+        refused(run(bob, DEPLOY), "permission denied: bob");
+        refused(loaded(alice, "desk::Trades", "TRADES", "more.csv", "ID,DESK\n5,B\n".getBytes(StandardCharsets.UTF_8)),
+                "permission denied: alice");
+        rows(asked(alice, PRODUCT_IN_SQL), "[[4]]");
     }
 }

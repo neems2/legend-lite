@@ -52,6 +52,9 @@ public final class StatementForms {
     static final String SCRATCH = "__made|__landed_[0-9]+|__batch";
     /** The variables of a connection's own that a statement of lite's sets; never the one that says who is asking. */
     private static final String VARIABLE = "legend_lite_asking|legend_lite_before|legend_lite_after|legend_lite_asks";
+    /** Those of them whose text {@code query()} runs: a deploy asks a table that may not be there yet, and each
+     *  thing it deployed before, so. The text is read back and checked as the statement that runs it is prepared. */
+    public static final Set<String> RUN = Set.of("legend_lite_asking", "legend_lite_asks");
 
     /** The settings of a session that a plan names: each changes how this connection writes a value, and nothing that
      *  anybody else reads. */
@@ -97,29 +100,28 @@ public final class StatementForms {
     private StatementForms() {
     }
 
+    /** Whether {@code name}, as DuckDB compares it, is one of the session's own temporary tables. */
+    public static boolean scratch(String name) {
+        return name.matches(SCRATCH);
+    }
+
     private static Pattern form(String head) {
         return Pattern.compile(head + ";?", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
     }
 
-    /** What is left to check of {@code sql}, a statement by itself or several between the words of a transaction: of
-     *  each, all of it, a query, where it is in no other form of the list. Each piece of a text of several is held to
-     *  the list by itself, so a text that is cut where DuckDB would not cut it is refused, never let through. */
-    public static List<Checked> of(String sql) {
+    /** The statements of {@code sql}: itself, or each of several between the words of a transaction, and those
+     *  words. Each is held to the list and sent by itself, so a text that is cut where DuckDB would not cut it is
+     *  refused, never let through; and each is checked as it is about to run, so a text that one of them keeps for
+     *  the next to run is the text that is checked. */
+    public static List<String> statements(String sql) {
         List<String> pieces = pieces(sql);
-        if (pieces.size() < 2 || !TRANSACTION.contains(pieces.get(0).toLowerCase(Locale.ROOT))) {
-            return List.of(one(sql));
-        }
-        List<Checked> all = new ArrayList<>();
-        for (String piece : pieces.subList(1, pieces.size())) {
-            if (!TRANSACTION.contains(piece.toLowerCase(Locale.ROOT))) {
-                all.add(one(piece));
-            }
-        }
-        return all;
+        return pieces.size() < 2 || !TRANSACTION.contains(pieces.get(0).toLowerCase(Locale.ROOT)) ? List.of(sql) : pieces;
     }
 
-    private static Checked one(String sql) {
-        if (SESSION.contains(sql)) {
+    /** What is left to check of {@code sql}, one statement: all of it, a query, where it is in no other form of the
+     *  list. */
+    public static Checked of(String sql) {
+        if (SESSION.contains(sql) || TRANSACTION.contains(sql.toLowerCase(Locale.ROOT))) {
             return new Checked(null, false, null);
         }
         Matcher m = ASKED.matcher(sql);
@@ -145,10 +147,10 @@ public final class StatementForms {
         }
         if ((m = TABLE.matcher(sql)).matches() || (m = COLUMN_ADDED.matcher(sql)).matches()
                 || (m = COMMENT.matcher(sql)).matches() || (m = DROPPED.matcher(sql)).matches()) {
-            return new Checked(null, false, inItsSchema(m.group(1)));
+            return lasting(sql, null, m.group(1));
         }
         if ((m = VIEW.matcher(sql)).matches() || (m = FUNCTION.matcher(sql)).matches()) {
-            return new Checked(m.group(2), false, inItsSchema(m.group(1)));
+            return lasting(sql, m.group(2), m.group(1));
         }
         if ((m = ADDED.matcher(sql)).matches()) {
             return new Checked(m.group(2), false, on(Entitlements.INSERT, m.group(1)));
@@ -191,6 +193,16 @@ public final class StatementForms {
         }
         return new Need(privilege, parts.size() == 3 ? parts.get(0) : "", parts.get(parts.size() - 2),
                 parts.get(parts.size() - 1));
+    }
+
+    /** A statement about {@code thing}, which lasts, and what it reads. A statement reads the session's own tables
+     *  by their bare names, so nothing that lasts has one of those names: such a statement is in no form. */
+    private static Checked lasting(String sql, @Nullable String read, String thing) {
+        List<String> parts = parts(thing);
+        if (scratch(parts.get(parts.size() - 1))) {
+            return new Checked(sql, false, null);
+        }
+        return new Checked(read, false, inItsSchema(thing));
     }
 
     private static Need inItsSchema(String thing) {

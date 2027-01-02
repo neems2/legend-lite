@@ -5,6 +5,7 @@ import static java.lang.foreign.ValueLayout.ADDRESS;
 import com.legend.base.Nullable;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -71,6 +72,13 @@ public final class DuckConnection implements AutoCloseable {
     public interface Guard {
         /** Refuses {@code sql} by what it throws. Its own questions go by {@code asks}, which nobody guards. */
         void check(Unguarded asks, String sql) throws DuckException;
+
+        /** The statements of {@code sql}, in their order, where this guard takes a text of several apart: each is
+         *  asked about and sent by itself as it is about to run, so what one leaves for the next is there when the
+         *  next is asked about. */
+        default List<String> statements(String sql) {
+            return List.of(sql);
+        }
     }
 
     /** The connection's own way to a statement, for its guard's questions alone. */
@@ -88,16 +96,34 @@ public final class DuckConnection implements AutoCloseable {
     }
 
     /** {@code sql} prepared: a script's statements before its last run first, each as it is prepared, the last the
-     *  statement returned, the caller's to close. Its guard, where it has one, is asked first. */
+     *  statement returned, the caller's to close. Its guard, where it has one, is asked first, about each statement
+     *  that it takes the text apart into. */
     public DuckStatement prepare(String sql) throws DuckException {
         Guard asked = guard.get();
-        if (asked != null) {
-            asked.check(this::prepared, sql);
+        if (asked == null) {
+            return prepared(sql, sql);
         }
-        return prepared(sql);
+        List<String> each = asked.statements(sql);
+        if (each.isEmpty()) {
+            throw new IllegalStateException("a guard takes a text apart into its statements, and gave none");
+        }
+        for (String before : each.subList(0, each.size() - 1)) {
+            asked.check(this::unasked, before);
+            try (DuckStatement statement = prepared(before, null); DuckResult ran = statement.execute()) {
+                ran.rowsChanged();
+            }
+        }
+        String last = each.get(each.size() - 1);
+        asked.check(this::unasked, last);
+        return prepared(last, sql);
     }
 
-    private DuckStatement prepared(String sql) throws DuckException {
+    private DuckStatement unasked(String sql) throws DuckException {
+        return prepared(sql, sql);
+    }
+
+    /** {@code sql} prepared, its last statement to tell the statement log {@code told} as it runs. */
+    private DuckStatement prepared(String sql, @Nullable String told) throws DuckException {
         open();
         Duck d = Duck.api();
         try (Arena a = Arena.ofConfined()) {
@@ -119,7 +145,7 @@ public final class DuckConnection implements AutoCloseable {
                         DuckStatement.destroy(prepared);
                         throw new DuckException(0, error == null ? "DuckDB could not prepare the statement" : error);
                     }
-                    DuckStatement statement = new DuckStatement(this, prepared, i == count - 1 ? sql : null);
+                    DuckStatement statement = new DuckStatement(this, prepared, i == count - 1 ? told : null);
                     if (i == count - 1) {
                         return statement;
                     }

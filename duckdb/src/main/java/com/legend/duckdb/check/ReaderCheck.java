@@ -46,6 +46,8 @@ public final class ReaderCheck {
     /** The table functions a reader calls with no grant: they read nothing but their arguments. */
     public static final Set<String> GENERATORS = Set.of("range", "generate_series", "unnest");
     private static final Set<String> NEVER = Set.of("query", "query_table");
+    /** The table functions of DuckDB's own that read a file: a load reads the file it was sent with one. */
+    private static final Set<String> FILE_READERS = Set.of("read_csv", "read_parquet", "read_json", "read_avro");
     /**
      * DuckDB's own functions a reader may not call, though they need no grant: those with an effect beyond the
      * reader's own statement (a sequence's value, the random seed, a pause, the log) and those that read what the
@@ -81,7 +83,7 @@ public final class ReaderCheck {
      */
     private static final Set<String> STRUCTURE = Set.of(
             "SELECT_NODE", "SET_OPERATION_NODE", "RECURSIVE_CTE_NODE", "CTE_NODE",
-            "BASE_TABLE", "JOIN", "SUBQUERY", "TABLE_FUNCTION", "EMPTY", "EXPRESSION_LIST", "PIVOT",
+            "BASE_TABLE", "JOIN", "SUBQUERY", "TABLE_FUNCTION", "EMPTY", "EXPRESSION_LIST", "PIVOT", "SHOW_REF",
             // a LIMIT n% is LEGACY_LIMIT_PERCENT_MODIFIER: DuckDB 2.0.1's name for 1.5's LIMIT_PERCENT_MODIFIER, which it
             // writes because the database keeps DuckDB 1's storage format (DuckDatabase.FIXED_SETTINGS; measured
             // 2026-12-20: without that setting it writes a LIMIT_MODIFIER whose limit_type is PERCENTAGE)
@@ -120,6 +122,12 @@ public final class ReaderCheck {
 
         /** What {@link #MACROS} answers for {@code schema} and {@code name}, a text or null for each row. */
         List<@com.legend.base.Nullable String> macros(String schema, String name) throws E;
+
+        /** The text that the connection keeps in its variable {@code name} for {@code query()} to run, where the
+         *  variable is one whose text is run so; null for any other, and where no text is run from a variable. */
+        default @com.legend.base.Nullable String kept(String name) throws E {
+            return null;
+        }
     }
 
     /** What whoever asks was given. */
@@ -138,6 +146,21 @@ public final class ReaderCheck {
         /** The right that {@link #calls} asks for, as a refusal names it. */
         default String calling() {
             return "SELECT";
+        }
+
+        /** Whether {@code name}, written with no schema, is a table of the connection's own that nobody else sees. */
+        default boolean own(String name) {
+            return false;
+        }
+
+        /** Whether they may ask the columns of what they may read ({@code DESCRIBE}). */
+        default boolean describes() {
+            return false;
+        }
+
+        /** Whether they may read a file that the statement is given as a parameter, never one that it names. */
+        default boolean readsAFileGiven() {
+            return false;
         }
     }
 
@@ -166,7 +189,7 @@ public final class ReaderCheck {
         }
         List<Json.Node> statements = parsed.getArr("statements").items();
         if (statements.size() != 1) throw new Denied("readers may run one statement at a time", false);
-        new Walk<>(conn, catalog, given).node(statements.get(0), Set.of());
+        new Walk<>(conn, catalog, given, false).node(statements.get(0), Set.of());
     }
 
     private static <E extends Exception> Json.Obj parse(Database<E> conn, String sql) throws E {
@@ -177,11 +200,14 @@ public final class ReaderCheck {
         private final Database<E> conn;
         private final String catalog;
         private final Given given;
+        /** It walks a text kept for {@code query()}, which runs no kept text of its own. */
+        private final boolean kept;
 
-        Walk(Database<E> conn, String catalog, Given given) {
+        Walk(Database<E> conn, String catalog, Given given, boolean kept) {
             this.conn = conn;
             this.catalog = catalog;
             this.given = given;
+            this.kept = kept;
         }
 
         void node(Json.Node n, Set<String> ctes) throws Denied, E {
@@ -228,6 +254,7 @@ public final class ReaderCheck {
                 if (!STRUCTURE.contains(kind)) throw new Denied("readers' statements may not use " + kind, false);
                 if (kind.equals("BASE_TABLE")) table(o, scope);
                 if (kind.equals("TABLE_FUNCTION")) tableFunction(o);
+                if (kind.equals("SHOW_REF")) described(o);
             }
             if (expression && f.get("function_name") instanceof Json.Str fn && !o.getBoolOr("is_operator", false)) {
                 function(o, fn.value());
@@ -240,16 +267,71 @@ public final class ReaderCheck {
         private void table(Json.Obj ref, Set<String> ctes) throws Denied {
             String c = text(ref, "catalog_name"), s = text(ref, "schema_name"), name = text(ref, "table_name");
             if (c.isEmpty() && s.isEmpty() && ctes.contains(norm(name))) return;   // a CTE in scope
+            if (c.isEmpty() && s.isEmpty() && given.own(norm(name))) return;
             object(c, s, name, "table or view", false);
         }
 
-        private void tableFunction(Json.Obj ref) throws Denied {
+        /** A {@code DESCRIBE} of a query answers the columns of what the query reads, which is checked as any
+         *  query's is; anything else that shows (tables, databases, a summary of rows) is denied. */
+        private void described(Json.Obj ref) throws Denied {
+            if (!given.describes() || !text(ref, "show_type").equals("DESCRIBE") || !text(ref, "table_name").isEmpty()
+                    || !(ref.get("query") instanceof Json.Obj)) {
+                throw new Denied("readers' statements may not use SHOW_REF", false);
+            }
+        }
+
+        private void tableFunction(Json.Obj ref) throws Denied, E {
             if (!(ref.get("function") instanceof Json.Obj fn)) throw new Denied("an unreadable table function", false);
             String c = text(fn, "catalog"), s = text(fn, "schema"), name = norm(text(fn, "function_name"));
-            if (NEVER.contains(name)) throw new Denied(name + "() reads a table named in a string: readers may not call it", false);
+            if (NEVER.contains(name)) {
+                String text = name.equals("query") && !kept ? keptFor(fn) : null;
+                if (text == null) {
+                    throw new Denied(name + "() reads a table named in a string: readers may not call it", false);
+                }
+                // the text is read on the connection that will run it, as this statement is prepared: what is checked
+                // is what runs
+                Json.Obj parsed = parse(conn, text);
+                if (parsed.getBoolOr("error", false) || parsed.getArr("statements").items().size() != 1) {
+                    throw new Denied("query() of a kept text that is not one SELECT", false);
+                }
+                new Walk<>(conn, catalog, given, true).node(parsed.getArr("statements").items().get(0), Set.of());
+                return;
+            }
             if (c.isEmpty() && s.isEmpty() && GENERATORS.contains(name)) return;
+            if (c.isEmpty() && s.isEmpty() && FILE_READERS.contains(name) && given.readsAFileGiven()) {
+                fileGiven(fn, name);
+                return;
+            }
             object(c, s, name, "table function", true);
             if (!values(fn)) throw givenMore(name);
+        }
+
+        /** The text kept for {@code query(getvariable('name'))}, where that is all the call is; else null. */
+        private @com.legend.base.Nullable String keptFor(Json.Obj fn) throws E {
+            if (!(fn.get("children") instanceof Json.Arr given) || given.items().size() != 1
+                    || !(given.items().get(0) instanceof Json.Obj read) || !text(read, "class").equals("FUNCTION")
+                    || !text(read, "function_name").equals("getvariable")
+                    || !text(read, "schema").isEmpty() || !text(read, "catalog").isEmpty()
+                    || !(read.get("children") instanceof Json.Arr named) || named.items().size() != 1
+                    || !(named.items().get(0) instanceof Json.Obj name) || !text(name, "class").equals("CONSTANT")
+                    || !(name.get("value") instanceof Json.Obj value) || !(value.get("value") instanceof Json.Str variable)) {
+                return null;
+            }
+            return conn.kept(variable.value());
+        }
+
+        /** A file read: the file is a parameter of the statement, which whoever runs it binds, and each thing said of
+         *  how it is laid out is a name and a value. */
+        private static void fileGiven(Json.Obj fn, String name) throws Denied {
+            List<Json.Node> given = fn.get("children") instanceof Json.Arr all ? all.items() : List.of();
+            boolean laidOut = given.stream().skip(1).allMatch(said -> said instanceof Json.Obj o
+                    && text(o, "class").equals("COMPARISON") && o.get("left") instanceof Json.Obj option
+                    && text(option, "class").equals("COLUMN_REF") && values(o.get("right")));
+            if (given.isEmpty() || !(given.get(0) instanceof Json.Obj file) || !text(file, "class").equals("PARAMETER")
+                    || !laidOut) {
+                throw new Denied(name + "() reads the file that the statement is given as its parameter, and no file that"
+                        + " it names", false);
+            }
         }
 
         private void function(Json.Obj call, String fn) throws Denied, E {

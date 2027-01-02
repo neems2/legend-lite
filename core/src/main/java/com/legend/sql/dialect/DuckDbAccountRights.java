@@ -28,9 +28,12 @@ final class DuckDbAccountRights extends AccountRights {
     /** The right to make things in a schema, by its word: the one right that is on a schema. */
     private static final String MAKES = "CREATE";
 
-    private static final String BY_THE_COMMAND_LINE = "On this database a deploy, a load and a refresh are run by the command"
-            + " line, on the server's machine, by whoever may open its file: the server runs none yet, so there is no right to"
-            + " give for one";
+    /** DuckDB's own lists of what is there, which a deploy and a load ask before they change anything. */
+    private static final List<String> LISTS = List.of("duckdb_tables", "duckdb_views", "duckdb_functions", "duckdb_columns");
+
+    private static final String SENT_TO_THE_SERVER = "A deploy, a load and a refresh are sent to lite's server by the account"
+            + " that runs them, and the server runs each statement as that account: it needs every right of its list, and"
+            + " no owner may do more";
 
     DuckDbAccountRights(AnsiSqlRenderer dialect) {
         super(dialect);
@@ -52,9 +55,48 @@ final class DuckDbAccountRights extends AccountRights {
         return List.of();
     }
 
+    /** {@inheritDoc} A schema of its own is one it may make things in; it reads each table that a view it makes
+     *  reads, and each thing it made before, whose columns a deploy asks. */
     @Override
     public List<Right> deploys(Whole of) {
-        return List.of();
+        List<Right> all = new ArrayList<>();
+        String to = named(of.deployer());
+        for (String schema : once(of.tables().stream().map(this::schemaOf))) {
+            all.add(new Right("schema " + schema, MAKES, "to make its tables and add their columns", "GRANT " + MAKES
+                    + " ON SCHEMA " + schema + " TO " + to));
+        }
+        for (String schema : once(of.made().stream().map(this::schemaOf))) {
+            all.add(new Right("schema " + schema, MAKES, "to make its views and functions", "GRANT " + MAKES + " ON SCHEMA "
+                    + schema + " TO " + to));
+        }
+        all.addAll(asks(to, LISTS));
+        for (BatchLanding.Deployed t : of.tables()) {
+            all.add(new Right("table " + nameOf(t), "SELECT", "to compare it with the model's, and for the views that read it",
+                    "GRANT SELECT ON " + nameOf(t) + " TO " + to));
+        }
+        all.addAll(reads(of, of.deployer(), of.made()));
+        return all;
+    }
+
+    /** The rights to ask DuckDB what is there, by each of {@code lists}. */
+    private List<Right> asks(String to, List<String> lists) {
+        List<Right> all = new ArrayList<>();
+        for (String list : lists) {
+            all.add(new Right("function main." + list, "EXECUTE", "to ask the database what is there", "GRANT EXECUTE ON"
+                    + " FUNCTION main." + list + " TO " + to));
+        }
+        return all;
+    }
+
+    private String schemaOf(BatchLanding.Deployed table) {
+        String name = nameOf(table);
+        return name.substring(0, name.lastIndexOf('.'));
+    }
+
+    /** A table as a statement names it: by its schema and its name, and by its catalog before them where it is in
+     *  one. */
+    private String nameOf(BatchLanding.Deployed table) {
+        return dialect.ddlQualified(table.table().schema(), table.table().table(), table.table().quoting());
     }
 
     @Override
@@ -65,17 +107,30 @@ final class DuckDbAccountRights extends AccountRights {
 
     @Override
     public List<String> deployersNotes(Whole of, @Nullable String untold) {
-        return List.of(BY_THE_COMMAND_LINE);
+        return List.of(SENT_TO_THE_SERVER);
     }
 
     @Override
     public List<String> loadersNotes() {
-        return List.of(BY_THE_COMMAND_LINE);
+        return List.of(SENT_TO_THE_SERVER, "A load's file is the one its account sent to the server for it: a statement"
+                + " reads no file that it names");
     }
 
+    /** {@inheritDoc} What it does with the rows of each table, and no right to make one. */
     @Override
     public List<Right> lands(Whole of, String does, List<Used> tables) {
-        return List.of();
+        List<Right> all = new ArrayList<>();
+        String to = named(does);
+        // a load asks whether its tables are there, and no more of what is
+        all.addAll(asks(to, LISTS.subList(0, 1)));
+        for (Used t : tables) {
+            // a statement gives one right here
+            for (Use use : t.uses()) {
+                all.add(new Right("table " + nameOf(t.table()), use.right, t.what(), "GRANT " + use.right + " ON "
+                        + nameOf(t.table()) + " TO " + to));
+            }
+        }
+        return all;
     }
 
     /** {@inheritDoc} A name is kept as DuckDB compares it, in lower case; an account by its exact name, one that is
