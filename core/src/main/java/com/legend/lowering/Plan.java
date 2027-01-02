@@ -84,10 +84,14 @@ final class Plan {
     static final class Rows implements Source {
         final Plan plan;
         final int number;
+        /** Whether the order those rows are in is said again over them, where each of its keys is a column they
+         *  show: the rows are put in the order of another value, and theirs decides among the rows it leaves equal. */
+        final boolean ordered;
 
-        Rows(Plan plan, int number) {
+        Rows(Plan plan, int number, boolean ordered) {
             this.plan = plan;
             this.number = number;
+            this.ordered = ordered;
         }
 
         @Override
@@ -991,7 +995,8 @@ final class Plan {
             row = draft.read((TypedTableReference) source, draft.steps);
         }
         // rows in the order of a value worked out of each are cut, kept by a condition, put in the order of another
-        // such value and their columns listed: nothing else is said of them in a plan yet
+        // such value, joined to the rows a path of theirs leads to and their columns listed: nothing else is said of
+        // them in a plan yet
         boolean keyed = false;
         // of rows with a window column, groups, each different row once and a worked-out order are not a plan's yet
         boolean windowed = false;
@@ -1004,8 +1009,9 @@ final class Plan {
                     || node instanceof TypedJoin || node instanceof TypedRename || node instanceof TypedNativeCall)) {
                 return null;
             }
+            // a join of such rows is one to the rows a path of theirs leads to: of their columns listed, not yet
             boolean ofKeyed = cut || node instanceof TypedProject || node instanceof TypedFilter
-                    || node instanceof TypedSortBy;
+                    || node instanceof TypedSortBy || (node instanceof TypedJoin && !held.listed);
             // groups are put in an order and cut, and nothing else is said of them, in a plan yet; nor is one total
             // of rows in an order, which each of its totals reads them in
             // new names are given in the rows' select or over it: where the fold rules decide which by the select
@@ -1032,7 +1038,11 @@ final class Plan {
                 return null;
             }
             boolean holds = node instanceof TypedRename ? renamed > 0
-                    : node instanceof TypedNativeCall ? !held.listed && draft.spreads() : once > 0 && held.holds(node);
+                    : node instanceof TypedNativeCall ? !held.listed && draft.spreads()
+                    // each different row of a table shows every column of it: in the order of one, it is one select
+                    : node instanceof TypedSortBy by && held.distinct ? held.once() && draft.shows(row, by)
+                    // rows in the order of a value are a join's left side as a table of their own
+                    : node instanceof TypedJoin && draft.keyed() ? false : once > 0 && held.holds(node);
             if (holds && node instanceof TypedJoin j) {
                 if (j.prefix().isEmpty()) {
                     // a join under no prefix is of rows as their tables have them: listed, or joined under a prefix,
@@ -1055,11 +1065,15 @@ final class Plan {
                 return null;
             }
             if (!holds || byATotal) {
-                // an extend over rows cut or made different has rules of its own, which are not the plan's yet
-                // of rows in the order of such a value and cut, a list of columns alone is of a select of its own:
-                // the fold rules put the order a select had outside it again for the other steps
-                Plan made = node instanceof TypedExtend || node instanceof TypedSortBy
-                        || (keyed && !(node instanceof TypedProject)) ? null : draft.finished(row, type);
+                // an extend over rows cut or made different has rules of its own, which are not the plan's yet.
+                // Rows cut are put in the order of a value over them as a table of their own, the order they had
+                // said again there; each different row, in the order of a value it may not show, is the fold rules'.
+                // Of rows in the order of such a value, a list of columns, a condition and a join are over a table
+                // of their own, in no order but the one inside it
+                boolean starts = node instanceof TypedSortBy ? held.kept || held.skipped
+                        : !(node instanceof TypedExtend) && (!keyed || node instanceof TypedProject
+                                || node instanceof TypedFilter || node instanceof TypedJoin);
+                Plan made = starts ? draft.finished(row, type) : null;
                 if (made == null) {
                     return null;
                 }
@@ -1069,7 +1083,7 @@ final class Plan {
                         outer, byATotal, shares);
                 held = Held.NOTHING;
                 windowed = false;
-                row = draft.rows(made, draft.steps);
+                row = draft.rows(made, draft.steps, node instanceof TypedSortBy);
             }
             // a step that adds columns to its rows says what those rows carry too: where a function it was written
             // in declares them otherwise than they are, the plan has no type for its rows
@@ -1164,6 +1178,11 @@ final class Plan {
         static final Held NOTHING = new Held(false, false, false, false, false, false, false, List.of());
         /** What a select holds that begins at rows whose columns it lists. */
         static final Held LISTED = new Held(false, false, true, false, false, false, false, List.of());
+
+        /** Whether the select is of each different row of one table, neither cut nor in the order of a column. */
+        boolean once() {
+            return distinct && !joined && !kept && !skipped && !grouped && order.isEmpty();
+        }
 
         boolean holds(TypedSpec node) {
             boolean cut = kept || skipped;
@@ -1763,9 +1782,43 @@ final class Plan {
             return !kept && (joined || steps.get(0) instanceof Read);
         }
 
+        /** Whether the select in the making puts its rows in the order of a value. */
+        boolean keyed() {
+            for (Step step : steps) {
+                if (step instanceof OrderBy) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** Whether the select in the making, of each different row of a table, shows {@code by}'s key: the key is a
+         *  column of that table which the rows of {@code row} have, and the select lists nothing it works out. */
+        boolean shows(Row row, TypedSortBy by) {
+            if (!(steps.get(0) instanceof Read)) {
+                return false;
+            }
+            for (int i = 1; i < steps.size(); i++) {
+                Step step = steps.get(i);
+                if (!(step instanceof Filter || step instanceof Distinct || step instanceof OrderBy)) {
+                    return false;
+                }
+            }
+            return by.key().parameters().size() == 1
+                    && oneRead(LambdaBinding.last(by.key())) instanceof TypedPropertyAccess read
+                    && read.source() instanceof TypedVariable through
+                    && by.key().parameters().get(0).equals(through.name()) && row.find(read.property()) >= 0;
+        }
+
         /** The rows of {@code plan} as the table this plan's rows begin at. */
         Row rows(Plan plan, List<Step> into) {
-            Rows rows = new Rows(plan, reads++);
+            return rows(plan, into, false);
+        }
+
+        /** As {@link #rows(Plan, List)}; {@code ordered} is whether the order of those rows is said again over
+         *  them. */
+        Row rows(Plan plan, List<Step> into, boolean ordered) {
+            Rows rows = new Rows(plan, reads++, ordered);
             into.add(rows);
             return new TableRow(this, rows.number, Type.requireRelationSchema(plan.type.type()).columns());
         }

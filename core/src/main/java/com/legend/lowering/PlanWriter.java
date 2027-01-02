@@ -171,7 +171,8 @@ final class PlanWriter {
                     rows[c.number] = select.from();
                 }
                 case Plan.Rows r -> {
-                    select = lowerer.isolate(write(lowerer, r.plan));
+                    select = r.ordered ? Sorts.isolateOrdered(lowerer, write(lowerer, r.plan))
+                            : lowerer.isolate(write(lowerer, r.plan));
                     rows[r.number] = select.from();
                 }
                 case Plan.Shared s -> {
