@@ -3408,3 +3408,4 @@ reviews-826: U1/total	refused	NotImplementedException: a query over a class mapp
 reviews-826: U2/total	refused	NotImplementedException: class query under TypedGraphFetch is not resolvable yet (H2 vocabulary)
 reviews-826: DS_2/dateCol	wrong	a date for an owner with no object there, over the class of the tables too (FOLLOW-UPS.md)
 reviews-826: DS_2/dateOne	wrong	a date for an owner with no object there, over the class of the tables too (FOLLOW-UPS.md)
+reviews-826: P_3/first	refused	NotImplementedException: a query over a class mapped in Pure, 't::O', reads a function of the first of a list 
