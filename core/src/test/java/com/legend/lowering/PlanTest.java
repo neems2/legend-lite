@@ -2184,6 +2184,24 @@ class PlanTest {
     }
 
     @Test
+    @DisplayName("what is deployed, asked with a value that is a table query, holds a plan of the query or none at all")
+    void deployedAskedWithAQuery() {
+        TypedTableReference people = (TypedTableReference) typed(PERSON);
+        String another = PERSON + "->filter(x|" + FIRM + "->filter(f|$f.F_NAME == $x.FIRM)->isNotEmpty())";
+        // how many firms there are, a query that binds no name: a plan of its own
+        TypedSpec firms = typed(FIRM + "->size()");
+        assertNotNull(Plan.of(lowerer(), deployed(people, List.of(firms))));
+        assertInstanceOf(SqlSelect.class,
+                lowerer().lower(List.of(swap(typed(another), table -> deployed(table, List.of(firms))))));
+        // how many people are deployed: a read the value's plan does not hold, so the statement is the fold rules'
+        TypedSpec theirs = swap(typed(PERSON + "->size()"), table -> deployed(table, List.of()));
+        assertNull(Plan.of(lowerer(), deployed(people, List.of(theirs))));
+        SqlSelect written = assertInstanceOf(SqlSelect.class,
+                lowerer().lower(List.of(swap(typed(another), table -> deployed(table, List.of(theirs))))));
+        assertTrue(String.valueOf(written).contains("Deployed[accessPoint=test::Product.people"), String.valueOf(written));
+    }
+
+    @Test
     @DisplayName("while a plan is written the fold rules write no rows: rows the plan holds no plan of are refused")
     void theFoldRulesWriteNoRowsUnderAPlan() {
         Lowerer lowerer = lowerer();

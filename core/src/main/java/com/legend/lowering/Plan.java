@@ -1939,15 +1939,17 @@ final class Plan {
         }
 
         /** The read of what is deployed for an access point added to {@code into}: its row, or null where a column
-         *  of it is itself a row, or a value it is asked with reads a row: such a value is written against the rows
-         *  around the read, which the fold rules keep. */
+         *  of it is itself a row, or a value it is asked with is no plan's. A value that reads a row is written
+         *  against the rows around the read, which the fold rules keep; a table query in one is a plan of its own,
+         *  as in any value. */
         @com.legend.base.Nullable Row deployed(TypedDeployedRead deployed, List<Step> into) {
             Type.RelationType declared = Type.schemaView(deployed.info().type());
             if (declared == null || nests(declared)) {
                 return null;
             }
+            Reads asked = new Reads(this, List.of(), List.of());
             for (TypedSpec value : deployed.values()) {
-                if (readsARow(value)) {
+                if (readsARow(value) || !asked.of(value)) {
                     return null;
                 }
             }
