@@ -1573,15 +1573,14 @@ final class SourceQueries {
             throw new Cannot("a dated read of a property that is not the source's own, passed on");
         }
         Type.ClassType source = (Type.ClassType) java.util.Objects.requireNonNull(Type.asClassType(from.info().type()));
-        if (datesOf(source.fqn()) == null) {
-            throw new NotHere();
-        }
+        // what keeps no dates is the same at every date
+        boolean undated = datesOf(source.fqn()) == null;
         String named = from instanceof TypedPropertyAccess pa ? pa.property() : ((TypedMilestonedAccess) from).property();
         // every version of an object is behind the dates its owner is
         List<TypedSpec> in = !sweep ? dates : dates.isEmpty() && m.at() != null ? passed(set, m.at(), property) : null;
         Function<TypedSpec, Val> read = objects -> {
             ExprType info = of(objects, from.info());
-            return given(handedDown ? new TypedPropertyAccess(objects, named, info)
+            return given(handedDown || undated ? new TypedPropertyAccess(objects, named, info)
                     : new TypedMilestonedAccess(objects, named, dates, sweep, info), behind(from, m), cast,
                     set.mappingFqn(), in);
         };
