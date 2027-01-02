@@ -3443,7 +3443,6 @@ type-names: T/pathOfARow	refused	NotImplementedException: object-space use of th
 type-names: T/ofANumber	refused	NotImplementedException: typeName is answered of an object that a JSON record holds: of NUMBER it is not suppo
 type-names: T/ofAValueHeldToOne	wrong	not what legend-pure answers: toOne() raises where there is no value
 type-names: T/ofAValueThatMayBeAbsent	refused	TypeInferenceException: in call to 'meta::pure::functions::meta::typeName', argument 1: multiplicity [0..1] is
-type-names: T/ofADecimalLiteral	refused	NotImplementedException: typeName is answered of an object that a JSON record holds: of PrecisionDecimal[preci
 type-names: E/names on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 type-names: E/names on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
 type-names: E/namesChecked	wrong	the source's value leaves out the object read only for its class; legend-engine shows it, empty (FOLLOW-UPS.md
@@ -3487,3 +3486,4 @@ type-names: X/missingValue on sqlite	refused	NotImplementedException: the query 
 type-names: X/missingValueChecked	wrong	a record that lacks a value its class requires: legend-engine shows the defect, lite none (FOLLOW-UPS.md)
 type-names: X/missingValueChecked on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 type-names: X/missingValueChecked on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+type-names: D/ofADecimalWorkedOut on sqlite	refused	DialectCapability: a Decimal's arithmetic (TIMES) reached SQLite, which holds no exact decimal (a decimal is a

@@ -2379,10 +2379,11 @@ final class Scalars {
             Type.Primitive.STRICT_DATE, Type.Primitive.DATE_TIME);
 
     /** The path of the one class that every value of {@code type} is of, as Pure's {@code elementToPath} writes it:
-     *  an enumeration's, or that of a primitive with no type under it. Null where a value's class is its own to say
-     *  (an object's, a Number's, a Date's). */
+     *  an enumeration's, or that of a primitive with no type under it (a decimal of any size is a Decimal). Null
+     *  where a value's class is its own to say (an object's, a Number's, a Date's). */
     static @com.legend.base.Nullable String classOfEvery(Type type) {
         return type instanceof Type.EnumType values ? values.fqn()
+                : type instanceof Type.PrecisionDecimal ? Type.Primitive.DECIMAL.typeName()
                 : type instanceof Type.Primitive p && LEAVES.contains(p) ? p.typeName() : null;
     }
 

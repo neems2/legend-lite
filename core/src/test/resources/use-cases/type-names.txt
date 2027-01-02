@@ -657,7 +657,7 @@ s::Order.all()->filter(x|$x.id == 1)->project([x|'a'->typeName(), x|1->typePath(
 @@q T ofADecimalLiteral t::RT
 s::Order.all()->filter(x|$x.id == 1)->project([x|2.5d->typeName()],['m'])
 @@a
-!! NotImplementedException: typeName is answered of an object that a JSON record holds: of PrecisionDecimal[precision=38, scale=1] it is not supported yet
+[Decimal]
 @@q T ofEachOfAList t::RT
 s::Order.all()->filter(x|$x.id == 1)->project([x|['a','b']->map(v|$v->typeName())->joinStrings(',')],['s'])
 @@a
@@ -921,3 +921,39 @@ x::V.all()->graphFetchChecked(#{x::V{id,name}}#)->serialize(#{x::V{id,name}}#)
 !! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 @@on sqlite
 !! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@seed D
+O|1|1.50|3.5
+O|2|2.25|4
+@@model D
+###Pure
+Class d::Order { id: Integer[1]; amt: Decimal[1]; fl: Float[1]; }
+###Relational
+Database d::DB ( Table O (ID INT PRIMARY KEY, AMT DECIMAL(10,2), FL DOUBLE) )
+###Mapping
+Mapping d::M ( *d::Order: Relational { ~mainTable [d::DB]O id: [d::DB]O.ID, amt: [d::DB]O.AMT, fl: [d::DB]O.FL } )
+###Connection
+RelationalDatabaseConnection d::C { store: d::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime d::RT { mappings: [d::M]; connections: [ d::DB: [ c: d::C ] ]; }
+@@q D ofADecimalColumn d::RT
+d::Order.all()->project([x|$x.id, x|$x.amt->typeName(), x|$x.amt->typePath()],['k','n','p'])
+@@a
+[1, Decimal, Decimal]
+[2, Decimal, Decimal]
+@@q D ofADecimalMade d::RT
+d::Order.all()->project([x|$x.id, x|$x.fl->toDecimal()->typeName()],['k','n'])
+@@a
+[1, Decimal]
+[2, Decimal]
+@@q D ofADecimalWorkedOut d::RT
+d::Order.all()->project([x|$x.id, x|($x.amt * 2)->typeName()],['k','n'])
+@@a
+[1, Decimal]
+[2, Decimal]
+@@on sqlite
+!! DialectCapability: a Decimal's arithmetic (TIMES) reached SQLite, which holds no exact decimal (a decimal is a REAL there): refused, never approximated
+@@q D ofADecimalLiteralAlone d::RT
+d::Order.all()->project([x|$x.id, x|1.5D->typePath()],['k','n'])
+@@a
+[1, Decimal]
+[2, Decimal]

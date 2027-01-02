@@ -985,9 +985,10 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   a subclass: nothing of the subclass is added to it, and nothing that only a `match` arm reads. What legend-engine
   shows there was not asked.
 - **Refused by name, for now:** `typeName()` and `typePath()` of a value whose type does not say its class (a
-  `Number`, and a `Date` that a JSON record holds: Pure names the value's own class, legend-engine the property's); a
-  `match` over a list; a set whose source is a subclass of another set's. **Fails as "not mapped", for now:** a line that reads an object a subclass holds
-  (`$src->cast(@Sub).lead.name`).
+  `Number`, and a `Date` that a JSON record holds: Pure names the value's own class, legend-engine the property's),
+  of a table's row, of one item of a list taken by its place, and of an object that a mapping written in Pure
+  makes; a `match` over a list; a set whose source is a subclass of another set's. **Fails as "not mapped", for
+  now:** a line that reads an object a subclass holds (`$src->cast(@Sub).lead.name`).
 - **Measured:** legend-engine 4.145.0, 2026-12-30
   (`docs/records/parity-program-2026-12-23/model-to-model/step-5/answers.txt`).
 
