@@ -119,8 +119,10 @@ public final class DuckDbSessions {
         @Override
         void asks(com.legend.caller.Shared shared, String person) {
             asks.set(new DuckDbStatements.Asks(shared, person));
-            try {
-                c.run(com.legend.duckdb.check.ReaderCheck.asking(person));
+            try (com.legend.duckdb.DuckStatement named = c.prepare(com.legend.duckdb.check.ReaderCheck.ASKS_AS)) {
+                named.bindText(1, person);
+                named.execute().close();
+                c.run(com.legend.duckdb.check.ReaderCheck.ASKING);
             } catch (DuckException e) {
                 throw connectionError(e);
             }

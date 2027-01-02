@@ -294,6 +294,10 @@ class OneDuckDbServerTest {
         rows(asked(alice, MINE), "[[\"Hers\"]]");
         rows(asked(bob, MINE), "[[\"His\"]]");
         rows(asked(bob, MINE + "->extend(~WHO: x | currentUserId())"), "[[\"His\",\"bob\"]]");
+        assertNotEquals(200, asked(bob, "|#SQL{ SET VARIABLE lite_who_asks = 'alice' }#").statusCode());
+        assertNotEquals(200, asked(bob, "|#SQL{ CREATE OR REPLACE TEMPORARY MACRO current_user() AS 'alice' }#")
+                .statusCode());
+        rows(asked(bob, MINE), "[[\"His\"]]");
     }
 
     /** An account is one by its exact name: a name that is not quoted is in lower case, as SQL reads it, and one that
