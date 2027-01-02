@@ -76,6 +76,20 @@ class PlanTest {
         return Plan.of(lowerer(), typed(query));
     }
 
+    /** A query that binds lets, as the lowering is handed it: each let's value in place of its name. */
+    private static List<TypedSpec> lets(String query) {
+        com.legend.TypedQuery typed = Compiler.query(Compiler.compileModel(MODEL), query);
+        return List.copyOf(new com.legend.compiler.spec.UserCallInliner(typed.specs())
+                .inlineBody(new ArrayList<>(typed.body())));
+    }
+
+    private static @com.legend.base.Nullable Plan planOfLets(String query) {
+        Lowerer lowerer = lowerer();
+        Lowerer.Begun begun = lowerer.begin(lets(query));
+        assertFalse(begun.shared().isEmpty(), query);
+        return Plan.of(lowerer, begun.root(), begun.shared());
+    }
+
     @Test
     @DisplayName("the test lanes write a planned statement both ways")
     void theLanesCompare() {
@@ -554,6 +568,74 @@ class PlanTest {
         assertTrue(made.distinct());
         assertEquals(Arrays.asList(null, "firm"),
                 made.projections().stream().map(SqlSelect.Projection::alias).toList());
+    }
+
+    private static final String OLDER = "|let a = " + PERSON + "->filter(x|$x.AGE > 30); ";
+    private static final String CROSSED = ", JoinKind.INNER, {l, r|$l.NAME == $r.NAME}, 'r_')";
+
+    @ParameterizedTest
+    @DisplayName("a relation the statement reads more than once is read by the name its head gives it")
+    @ValueSource(strings = {
+        OLDER + "$a->concatenate($a);",
+        OLDER + "$a->limit(5)->concatenate($a);",
+        OLDER + "$a->join($a" + CROSSED + ";",
+        OLDER + "$a->select(~[NAME])->join($a" + CROSSED + "->filter(x|$x.r_AGE > 40);",
+        OLDER + "$a->extend(~n: x|$a->size());",
+        OLDER + "$a->filter(x|$a->size() > 2);",
+        OLDER + "let b = $a->limit(4); $b->concatenate($a)->concatenate($b);",
+        "|let a = " + PERSON + "->groupBy(~FIRM, ~n: x|$x.AGE: y|$y->sum()); $a->concatenate($a);",
+        "|let a = " + PERSON + "->select(~[NAME, AGE]); $a->distinct()->concatenate($a->limit(2));",
+        "|let a = " + PERSON + BESIDE + "; $a->concatenate($a);",
+        "|let a = " + PERSON + "->limit(3); $a->concatenate($a);",
+        // each different row of several queries' rows
+        "|let a = " + PERSON + "->concatenate(" + PERSON + ")->distinct(); $a->concatenate($a);",
+    })
+    void aRelationReadMoreThanOnceIsReadByItsName(String query) {
+        assertNotNull(planOfLets(query), query);
+        com.legend.sql.SqlWith made = assertInstanceOf(com.legend.sql.SqlWith.class, lowerer().lower(lets(query)));
+        assertFalse(made.ctes().isEmpty(), query);
+    }
+
+    @Test
+    @DisplayName("two relations written alike, each read more than once, are two names")
+    void twoRelationsWrittenAlikeAreTwoNames() {
+        String again = ", JoinKind.INNER, {l, r|$l.NAME == $r.NAME}, ";
+        String query = OLDER + "let b = " + PERSON + "->filter(x|$x.AGE > 30); $a->join($b" + CROSSED + "->join($a" + again
+                + "'s_')->join($b" + again + "'t_');";
+        assertNotNull(planOfLets(query), query);
+        com.legend.sql.SqlWith made = assertInstanceOf(com.legend.sql.SqlWith.class, lowerer().lower(lets(query)));
+        assertEquals(2, made.ctes().size(), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a relation read more than once that is written where each read stands has its steps in each plan")
+    @ValueSource(strings = {
+        // rows in an order, which a name would not keep
+        "|let a = " + PERSON + "->sort(~AGE->ascending()); $a->concatenate($a);",
+        "|let a = " + PERSON + "->sort(~AGE->ascending())->limit(2); $a->concatenate($a);",
+        "|let a = " + PERSON + "->filter(x|$x.AGE > 30)->sort(~NAME->ascending()); $a->join($a" + CROSSED + ";",
+        "|let a = " + PERSON + "->sort(~AGE->ascending()); $a->filter(x|$a->size() > 2);",
+        // the rows of several queries as they come
+        "|let a = " + PERSON + "->concatenate(" + PERSON + "); $a->limit(5)->concatenate($a);",
+        "|let a = " + PERSON + "->concatenate(" + PERSON + ")->filter(x|$x.AGE > 30); $a->join($a" + CROSSED + ";",
+        // a named relation read by one that is not
+        OLDER + "let b = $a->sort(~AGE->ascending()); $b->concatenate($b)->concatenate($a);",
+    })
+    void aRelationReadMoreThanOnceWhereEachReadStands(String query) {
+        assertNotNull(planOfLets(query), query);
+        SqlQuery made = lowerer().lower(lets(query));
+        assertEquals(query.startsWith(OLDER), made instanceof com.legend.sql.SqlWith, query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a relation read more than once whose select the plan cannot tell is left to the fold rules")
+    @ValueSource(strings = {
+        "|let a = " + PERSON + "->concatenate(" + PERSON + ")->select(~[NAME]); $a->concatenate($a);",
+        "|let a = " + PERSON + "->concatenate(" + PERSON + ")->extend(~q: x|$x.AGE + 1); $a->concatenate($a);",
+    })
+    void aRelationReadMoreThanOnceLeftToTheFolds(String query) {
+        assertNull(planOfLets(query), query);
+        assertDoesNotThrow(() -> lowerer().lower(lets(query)), query);
     }
 
     private static final String PARTS = "->lateral(x | $x.NAME->split('a')->flatten(~part))";
