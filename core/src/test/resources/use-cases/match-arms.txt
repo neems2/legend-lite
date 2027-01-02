@@ -1,4 +1,4 @@
-A match's arm that gives nothing ([]), of a row, of an object a record holds, of a list's item and of a JSON column's object; and an object that a subclass holds, read through a cast or an arm. Legend-engine answers as lite does wherever both answer (asked 2027-01-02: the questions over JSON records; those over tables and a JSON column were not asked).
+A match's arm that gives nothing ([]), of a row, of an object a record holds, of a list's item and of a JSON column's object; and an object that a subclass holds, read through a cast or an arm. Legend-engine answers as lite does wherever both answer (asked 2027-01-02: the questions over JSON records; those over tables and a JSON column were not asked). A list read through a cast by more than one read, and a list beside an arm of nothing, are refused by name; a whole-list question of a list through a cast or a value arm is wrong on main (FOLLOW-UPS.md).
 @@model N
 ###Pure
 Class n::Road { }
@@ -178,11 +178,11 @@ h::L1.all()->graphFetch(#{h::L1{t}}#)->serialize(#{h::L1{t}}#)
 @@q H listThroughAnArm h::RA
 h::L2.all()->graphFetch(#{h::L2{t}}#)->serialize(#{h::L2{t}}#)
 @@a
-!! NotImplementedException: a value a fetched object holds, worked out of its list 'stc_h__Car___type' and of a value of its own, is not supported yet
+!! NotImplementedException: a match of an object with an arm that gives nothing beside an arm that gives a list is not supported yet
 @@q H listOfObjectsThroughACast h::RC
 h::L3.all()->graphFetch(#{h::L3{n}}#)->serialize(#{h::L3{n}}#)
 @@a
-!! NotImplementedException: a value a fetched object holds, worked out of its list 'stc_h__Car___parts' and of a value of its own, is not supported yet
+!! NotImplementedException: a list read through a cast of an object by more than one read ('name', through a cast to h::Car) is not supported yet
 @@model R
 ###Pure
 Class r::Part { name: String[1]; }
@@ -640,3 +640,226 @@ rt::Out.all()->project([x|$x.id, x|$x.e],['k','e'])->sort('k')
 [1, V8]
 [2, null]
 [3, electric]
+@@seed WL
+O|1|{"v":{"@type":"Moto","id":1,"series":"MT-01"},"m":{"@type":"Car","lead":{"name":"Q"}}}
+O|2|{"v":{"@type":"Car","id":2,"series":"G30","tags":["a","b"],"ps":[{"name":"p1"},{"name":"p2"}],"own":{"name":"o2","maker":{"city":"X"}},"lead":{"@type":"Bolt","size":"M4","name":"L","maker":{"city":"Ulm"}},"parts":[{"name":"p1"},{"name":"p2","maker":{"city":"Y"}}]}}
+O|3|{"v":{"@type":"Car","id":3}}
+O|4|{"v":{"id":4}}
+O|5|{"v":{"@type":"Sport","id":5,"series":"S","lead":{"name":"SL","maker":{"city":"Bonn"}},"top":{"name":"T"}}}
+@@model WL
+###Pure
+Class w::Order { id: Integer[1]; doc: w::Vehicle[1]; }
+Class w::Vehicle { v: w::Road[1]; m: w::Road[0..1]; }
+Class w::Road { id: Integer[1]; own: w::Part[0..1]; ps: w::Part[*]; }
+Class w::Car extends w::Road { series: String[0..1]; lead: w::Part[0..1]; parts: w::Part[*]; tags: String[*]; }
+Class w::Sport extends w::Car { top: w::Part[0..1]; }
+Class w::Moto extends w::Road { series: String[0..1]; }
+Class w::Part { name: String[1]; maker: w::Maker[0..1]; nm() { $this.name + '!' }: String[1]; }
+Class w::Bolt extends w::Part { size: String[0..1]; }
+Class w::Maker { city: String[1]; }
+###ExternalFormat
+Binding w::Json { contentType: 'application/json'; modelIncludes: [ w ]; }
+###Relational
+Database w::DB ( Table O (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping w::M ( *w::Order: Relational { ~mainTable [w::DB]O id: [w::DB]O.ID, doc: Binding w::Json : [w::DB]O.DOC } )
+###Connection
+RelationalDatabaseConnection w::Conn { store: w::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime w::RT { mappings: [ w::M ]; connections: [ w::DB: [ c: w::Conn ] ]; }
+@@q WL plainSize w::RT
+w::Order.all()->filter(x|$x.doc.v->instanceOf(w::Car))->project([x|$x.id, x|$x.doc.v.ps.name->size()],['k','n'])
+@@a
+[2, 2]
+[3, 0]
+[5, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q WL plainJoin w::RT
+w::Order.all()->filter(x|$x.doc.v->instanceOf(w::Car))->project([x|$x.id, x|$x.doc.v.ps.name->joinStrings(',')],['k','n'])
+@@a
+[2, p1,p2]
+[3, ]
+[5, ]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q WL plainObjSize w::RT
+w::Order.all()->filter(x|$x.doc.v->instanceOf(w::Car))->project([x|$x.id, x|$x.doc.v.ps->size()],['k','n'])
+@@a
+[2, 2]
+[3, 0]
+[5, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q WL subSize w::RT
+w::Order.all()->filter(x|$x.doc.v->instanceOf(w::Car))->project([x|$x.id, x|$x.doc.v->subType(@w::Car).parts.name->size()],['k','n'])
+@@a
+[2, 2]
+[3, 0]
+[5, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q WL subJoin w::RT
+w::Order.all()->filter(x|$x.doc.v->instanceOf(w::Car))->project([x|$x.id, x|$x.doc.v->subType(@w::Car).parts.name->joinStrings(',')],['k','n'])
+@@a
+[2, p1,p2]
+[3, ]
+[5, ]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q WL castTagsSize w::RT
+w::Order.all()->filter(x|$x.doc.v->instanceOf(w::Car))->project([x|$x.id, x|$x.doc.v->cast(@w::Car).tags->size()],['k','n'])
+@@a
+[2, 1]
+[2, 1]
+[3, 0]
+[5, 0]
+@@wrong a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@wrong a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
+@@q WL castTagsJoin w::RT
+w::Order.all()->filter(x|$x.doc.v->instanceOf(w::Car))->project([x|$x.id, x|$x.doc.v->cast(@w::Car).tags->joinStrings(',')],['k','n'])
+@@a
+!! DataError: Binder Error: No function matches the given name and argument types 'list_aggregate(VARCHAR, STRING_LITERAL, STRING_LITERAL)'. You might need to add explicit type casts. Candidate functions: list_aggregate(list ANY[], function_name VARCHAR, *args ANY) -> ANY
+@@wrong a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@wrong a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
+@@q WL castSize w::RT
+w::Order.all()->filter(x|$x.doc.v->instanceOf(w::Car))->project([x|$x.id, x|$x.doc.v->cast(@w::Car).parts.name->size()],['k','n'])
+@@a
+!! NotImplementedException: a list read through a cast of an object by more than one read ('name', through a cast to w::Car) is not supported yet
+@@q WL castOwnListSize w::RT
+w::Order.all()->filter(x|$x.doc.v->instanceOf(w::Car))->project([x|$x.id, x|$x.doc.v->cast(@w::Car).ps.name->size()],['k','n'])
+@@a
+!! NotImplementedException: a list read through a cast of an object by more than one read ('name', through a cast to w::Car) is not supported yet
+@@q WL armSize w::RT
+w::Order.all()->filter(x|$x.doc.v->instanceOf(w::Car))->project([x|$x.id, x|$x.doc.v->match([c:w::Car[1]|$c.parts.name,d:Any[1]|'x'])->size()],['k','n'])
+@@a
+[2, 2]
+[2, 2]
+[3, 0]
+[5, 0]
+@@wrong a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@wrong a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
+@@q WL armNothingSize w::RT
+w::Order.all()->filter(x|$x.doc.v->instanceOf(w::Car))->project([x|$x.id, x|$x.doc.v->match([c:w::Car[1]|$c.parts.name,d:Any[1]|[]])->size()],['k','n'])
+@@a
+!! NotImplementedException: a match of an object with an arm that gives nothing beside an arm that gives a list is not supported yet
+@@q WL armNothingJoin w::RT
+w::Order.all()->filter(x|$x.doc.v->instanceOf(w::Car))->project([x|$x.id, x|$x.doc.v->match([c:w::Car[1]|$c.parts.name,d:Any[1]|[]])->joinStrings(',')],['k','n'])
+@@a
+!! NotImplementedException: a match of an object with an arm that gives nothing beside an arm that gives a list is not supported yet
+@@q WL armJoin w::RT
+w::Order.all()->filter(x|$x.doc.v->instanceOf(w::Car))->project([x|$x.id, x|$x.doc.v->match([c:w::Car[1]|$c.parts.name,d:Any[1]|'x'])->joinStrings(',')],['k','n'])
+@@a
+!! DataError: Binder Error: No function matches the given name and argument types 'list_aggregate(VARCHAR, STRING_LITERAL, STRING_LITERAL)'. You might need to add explicit type casts. Candidate functions: list_aggregate(list ANY[], function_name VARCHAR, *args ANY) -> ANY
+@@wrong a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@wrong a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
+@@q WL armNothingTags w::RT
+w::Order.all()->filter(x|$x.doc.v->instanceOf(w::Car))->project([x|$x.id, x|$x.doc.v->match([c:w::Car[1]|$c.tags,d:Any[1]|[]])->size()],['k','n'])
+@@a
+!! NotImplementedException: a match of an object with an arm that gives nothing beside an arm that gives a list is not supported yet
+@@q WL armInsideSize w::RT
+w::Order.all()->filter(x|$x.doc.v->instanceOf(w::Car))->project([x|$x.id, x|$x.doc.v->match([c:w::Car[1]|$c.parts.name->size(),d:Any[1]|0])],['k','n'])
+@@a
+[2, 2]
+[3, 0]
+[5, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q WL castMaxCount w::RT
+w::Order.all()->filter(x|$x.doc.v->instanceOf(w::Car))->project([x|$x.id, x|$x.doc.v->cast(@w::Car).parts.name->count()],['k','n'])
+@@a
+!! NotImplementedException: a list read through a cast of an object by more than one read ('name', through a cast to w::Car) is not supported yet
+@@q WL castEmpty w::RT
+w::Order.all()->filter(x|$x.doc.v->instanceOf(w::Car))->project([x|$x.id, x|$x.doc.v->cast(@w::Car).parts.name->isEmpty()],['k','n'])
+@@a
+!! NotImplementedException: a list read through a cast of an object by more than one read ('name', through a cast to w::Car) is not supported yet
+@@q WL castCountFilter w::RT
+w::Order.all()->filter(x|$x.doc.v->instanceOf(w::Car))->filter(x|$x.doc.v->cast(@w::Car).parts.name->size() == 2)->project([x|$x.id],['k'])
+@@a
+!! NotImplementedException: a list read through a cast of an object by more than one read ('name', through a cast to w::Car) is not supported yet
+@@q WL castTags w::RT
+w::Order.all()->filter(x|$x.doc.v->instanceOf(w::Car))->project([x|$x.id, x|$x.doc.v->cast(@w::Car).tags],['k','n'])
+@@a
+[2, a]
+[2, b]
+[3, null]
+[5, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q WL castParts w::RT
+w::Order.all()->filter(x|$x.doc.v->instanceOf(w::Car))->project([x|$x.id, x|$x.doc.v->cast(@w::Car).parts.name],['k','n'])
+@@a
+!! NotImplementedException: a list read through a cast of an object by more than one read ('name', through a cast to w::Car) is not supported yet
+@@seed TL
+CAR|1|Sedan|V8
+CAR|3|Hatch|electric
+BIKE|2|Roadster|21
+OWNER|ann|1
+TAG|1|a
+TAG|1|b
+OWNER|bob|2
+@@model TL
+###Pure
+Class rt::Vehicle { id: Integer[1]; name: String[1]; }
+Class rt::Car extends rt::Vehicle { engineType: String[1]; tags: String[*]; }
+Class rt::Bicycle extends rt::Vehicle { gears: Integer[1]; }
+Class rt::Owner { name: String[1]; vehicle: rt::Vehicle[0..1]; }
+###Relational
+Database rt::DB (
+  Table CAR (ID INTEGER PRIMARY KEY, NAME VARCHAR(64), ENGINE VARCHAR(20))
+  Table BIKE (ID INTEGER PRIMARY KEY, NAME VARCHAR(64), GEARS INTEGER)
+  Table OWNER (NAME VARCHAR(20) PRIMARY KEY, VID INTEGER)
+  Table TAG (CID INTEGER, T VARCHAR(20))
+  Join CT (CAR.ID = TAG.CID)
+  Join OC (OWNER.VID = CAR.ID)
+  Join OB (OWNER.VID = BIKE.ID)
+)
+###Mapping
+Mapping rt::M (
+  *rt::Vehicle : Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  rt::Car[car] : Relational { ~mainTable [rt::DB] CAR id: CAR.ID, name: CAR.NAME, engineType: CAR.ENGINE, tags: @CT | TAG.T }
+  rt::Bicycle[bike] : Relational { ~mainTable [rt::DB] BIKE id: BIKE.ID, name: BIKE.NAME, gears: BIKE.GEARS }
+  *rt::Owner : Relational { ~mainTable [rt::DB] OWNER name: OWNER.NAME, vehicle[car]: [rt::DB]@OC, vehicle[bike]: [rt::DB]@OB }
+)
+###Connection
+RelationalDatabaseConnection rt::Conn { store: rt::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime rt::RT { mappings: [ rt::M ]; connections: [ rt::DB: [ c: rt::Conn ] ]; }
+@@q TL tags rt::RT
+rt::Vehicle.all()->project([v|$v.id, v|$v->match([c:rt::Car[1]|$c.tags,d:Any[1]|[]])],['k','e'])->sort('k')
+@@a
+!! NotImplementedException: a match over a mapped row with an arm that gives nothing beside an arm that gives a list is not supported yet
+@@q TL tagsSize rt::RT
+rt::Vehicle.all()->project([v|$v.id, v|$v->match([c:rt::Car[1]|$c.tags,d:Any[1]|[]])->size()],['k','e'])->sort('k')
+@@a
+!! NotImplementedException: a match over a mapped row with an arm that gives nothing beside an arm that gives a list is not supported yet
+@@q TL tagsSizeVal rt::RT
+rt::Vehicle.all()->project([v|$v.id, v|$v->match([c:rt::Car[1]|$c.tags,d:Any[1]|'x'])->size()],['k','e'])->sort('k')
+@@a
+[1, 1]
+[1, 1]
+[2, 1]
+[3, 0]
+@@wrong a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
+@@on h2
+!! DataError: Invalid value "'a'" for parameter "array"
+@@wrong a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@wrong a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)

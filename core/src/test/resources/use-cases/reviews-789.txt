@@ -692,16 +692,11 @@ s::Order.all()->project([x|$x.id, x|$x.customer.address->subType(@s::Both).tags]
 @@q H_2 castLines t::RT
 s::Order.all()->filter(x|$x.id==1)->project([x|$x.id, x|$x.customer.address->cast(@s::Both).lines.n],['k','a'])
 @@a
-[1, Z1]
-[1, q]
-@@on h2
-!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+!! NotImplementedException: a list read through a cast of an object by more than one read ('n', through a cast to s::Both) is not supported yet
 @@q H_2 castLinesAll t::RT
 s::Order.all()->project([x|$x.id, x|$x.customer.address->cast(@s::Both).lines.n],['k','a'])
 @@a
-!! DataError: Cast exception: <computed> cannot be cast to Both
-@@on h2
-!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+!! NotImplementedException: a list read through a cast of an object by more than one read ('n', through a cast to s::Both) is not supported yet
 @@q H_2 castTagsAll t::RT
 s::Order.all()->project([x|$x.id, x|$x.customer.address->cast(@s::Both).tags],['k','a'])
 @@a

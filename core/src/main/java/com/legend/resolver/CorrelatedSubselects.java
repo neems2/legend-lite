@@ -2368,6 +2368,10 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
                 && navigated(cast.source()) instanceof Type.ClassType rows
                 && Type.asClassType(cast.target()) instanceof Type.ClassType asked
                 && sources.ctx().subtree(rows.fqn()).contains(asked.fqn())) {
+            if (read.source() != cast && read.info().multiplicity().isMany()) {
+                throw new NotImplementedException("a list read through a cast of an object by more than one read ('"
+                        + read.property() + "', through a cast to " + asked.fqn() + ") is not supported yet");
+            }
             return new TypedIf(isOf(cast.source(), asked.fqn(), isNotEmpty),
                     throughTheCast(read, cast, rows, asked.fqn()),
                     Optional.of(ChainDispatch.typeRaise(com.legend.sql.RaiseKind.CAST_IMPOSSIBLE,
@@ -2381,6 +2385,10 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
         List<TypedSpec> tests = new ArrayList<>();
         List<TypedSpec> values = new ArrayList<>();
         TypedSpec otherwise = null;
+        if (match.givesAListOrNothing()) {
+            throw new NotImplementedException("a match of an object with an arm that gives nothing beside an arm that"
+                    + " gives a list is not supported yet");
+        }
         for (var arm : match.arms()) {
             if (arm.givesObjects() || Type.isRelation(arm.body().info().type())) {
                 return null;

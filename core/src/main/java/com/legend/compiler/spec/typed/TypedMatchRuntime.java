@@ -36,9 +36,21 @@ public record TypedMatchRuntime(
         /** Whether the arm answers objects. An arm of nothing ({@code []}) is typed the class under every other,
          *  and answers none. */
         public boolean givesObjects() {
-            return Type.asClassType(body.info().type()) instanceof Type.ClassType of
-                    && !PlatformTypes.NIL.equals(of.fqn());
+            return Type.asClassType(body.info().type()) != null && !givesNothing();
         }
+
+        /** Whether the arm answers nothing ({@code []}). */
+        public boolean givesNothing() {
+            return Type.asClassType(body.info().type()) instanceof Type.ClassType of
+                    && PlatformTypes.NIL.equals(of.fqn());
+        }
+    }
+
+    /** Whether an arm answers nothing beside one that answers a list: what the match gives is then a list or
+     *  nothing, and a list is planned only where every arm gives a value. */
+    public boolean givesAListOrNothing() {
+        return arms.stream().anyMatch(Arm::givesNothing)
+                && arms.stream().anyMatch(arm -> arm.body().info().multiplicity().isMany());
     }
 
     public TypedMatchRuntime {

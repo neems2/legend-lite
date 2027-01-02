@@ -883,9 +883,11 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
     also reads the object through an association);
   - in a checked fetch, of a held object too: refused by name (`'lead' of a JSON record read as 's::Sub', a class
     under its own, in a fetch's tree is not supported yet`);
-  - a list that a subclass holds (`->cast(@Sub).tags`, a `match` arm's `$s.tags`, `->cast(@Sub).parts.name`):
-    refused by name (`a value a fetched object holds, worked out of its list … and of a value of its own`).
-    `alloy::match::checkMatchReturnMultiplicity` rides on it.
+  - a list that a subclass holds (`->cast(@Sub).tags`, a `match` arm's `$s.tags`, `->cast(@Sub).parts.name`): in a
+    mapping's line, refused by name (`a value a fetched object holds, worked out of its list … and of a value of
+    its own`); `alloy::match::checkMatchReturnMultiplicity` rides on it. In a query over a JSON column, a list read
+    through a cast by more than one read (`->cast(@Car).parts.name`) is refused by name, and one read by one
+    (`->cast(@Car).tags`) answers as on `main`: the entry after the next.
 - **A `match` arm that gives nothing** (`d: Any[1]|[]`, the usual last arm) answers, of a row, of an object that a
   record or a JSON column holds, and of a list's item (2027-01-02; `use-cases/match-arms`). It was taken for an arm
   of objects: `[]` is typed the class under every other. Left:
@@ -902,6 +904,19 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
   - a checked fetch through a `match`, of a record none of whose object's values an arm reads: legend-engine's
     answer is not JSON there (its own test runner fails reading it), so the two cannot be compared. Up to that
     record the two texts are the same (`N/nothingChecked`, run 2027-01-02).
+- **A whole-list question of a list read through a cast, or given by a `match`'s arm, is wrong, on `main`** (found
+  by the review of piece 7's second slice, 2027-01-02; not fixed with it). A cast and a `match` are written as an
+  `if`, and a list in an `if`'s branch is read one row an item, where a plain read and `subType` keep it a list. In
+  a query's column that is right (one row an item). Asked of as a whole it is wrong: over a JSON column,
+  `$x.doc.v->cast(@Car).tags->size()` counts 1 for two and repeats the row, and
+  `->match([c: Car[1]|$c.parts.name, d: Any[1]|'x'])->size()` repeats it; their `->joinStrings(',')` fails inside
+  the database (`list_aggregate(VARCHAR, …)`); over rows of tables, `$v->match([c: Car[1]|$c.tags, d:
+  Any[1]|'x'])->size()` counts 1 for two, and on H2 and SQLite fails inside the database. Marked wrong in
+  `use-cases/match-arms` (`WL/castTagsSize`, `WL/castTagsJoin`, `WL/armSize`, `WL/armJoin`, `TL/tagsSizeVal`). The
+  fix is the cause: the list kept a list inside the `if`, or the whole-list question handed into its branches.
+  Until then the second slice refuses by name what it would have opened to the fault: a list read through a cast by
+  more than one read (`->cast(@Car).parts.name`, a column included), and a `match` with an arm of nothing beside an
+  arm that gives a list (of a held object and over rows of tables).
 - **A checked fetch of a record read as a class and as one under it** shows every value read, where legend-engine
   shows what was read as one of the two classes, the first by their names (register row
   `checked-source-of-nested-classes`: **waits for the user's word**).

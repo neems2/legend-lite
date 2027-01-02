@@ -1598,9 +1598,8 @@ reviews-789: H_2/capT on h2	refused	DialectCapability: a list's places over a li
 reviews-789: H_2/noCapT on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-789: H_2/linesBill on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-789: H_2/tags on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-789: H_2/castLines on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-789: H_2/castLinesAll	fails inside	DataError: Cast exception: <computed> cannot be cast to Both
-reviews-789: H_2/castLinesAll on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-789: H_2/castLines	refused	NotImplementedException: a list read through a cast of an object by more than one read ('n', through a cast to
+reviews-789: H_2/castLinesAll	refused	NotImplementedException: a list read through a cast of an object by more than one read ('n', through a cast to
 reviews-789: H_2/castTagsAll	fails inside	DataError: Cast exception: <computed> cannot be cast to Both
 reviews-789: H_2/castTagsAll on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-789: H_2/castSizeAll	refused	NotImplementedException: milestone column 'u_held_customer_address_stc_s__Both___lines' is not on the substitu
@@ -3512,8 +3511,8 @@ match-arms: H/objectThroughAnArmChecked	refused	NotImplementedException: 'lead' 
 match-arms: H/twoObjectsThroughAnArm on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 match-arms: H/twoObjectsThroughAnArm on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
 match-arms: H/listThroughACast	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'stc_h__Car___type' and of a v
-match-arms: H/listThroughAnArm	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'stc_h__Car___type' and of a v
-match-arms: H/listOfObjectsThroughACast	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'stc_h__Car___parts' and of a 
+match-arms: H/listThroughAnArm	refused	NotImplementedException: a match of an object with an arm that gives nothing beside an arm that gives a list i
+match-arms: H/listOfObjectsThroughACast	refused	NotImplementedException: a list read through a cast of an object by more than one read ('name', through a cast
 match-arms: R/rootNothing on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 match-arms: R/rootNothing on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
 match-arms: R/rootCastObject	refused	MappingResolutionException: property 'lead' of class 'r::Car' is not mapped in mapping 'r::M'
@@ -3543,3 +3542,36 @@ match-arms: B/ownTwoObjectsThroughACast on h2	refused	NotImplementedException: t
 match-arms: B/ownTwoObjectsThroughACast on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
 match-arms: B/ownObjectThroughACastToItsOwnClass on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 match-arms: B/ownObjectThroughACastToItsOwnClass on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+match-arms: WL/plainSize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+match-arms: WL/plainJoin on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+match-arms: WL/plainObjSize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+match-arms: WL/subSize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+match-arms: WL/subJoin on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+match-arms: WL/castTagsSize	wrong	a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
+match-arms: WL/castTagsSize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+match-arms: WL/castTagsSize on sqlite	wrong	a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
+match-arms: WL/castTagsJoin	wrong	a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
+match-arms: WL/castTagsJoin on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+match-arms: WL/castTagsJoin on sqlite	wrong	a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
+match-arms: WL/castSize	refused	NotImplementedException: a list read through a cast of an object by more than one read ('name', through a cast
+match-arms: WL/castOwnListSize	refused	NotImplementedException: a list read through a cast of an object by more than one read ('name', through a cast
+match-arms: WL/armSize	wrong	a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
+match-arms: WL/armSize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+match-arms: WL/armSize on sqlite	wrong	a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
+match-arms: WL/armNothingSize	refused	NotImplementedException: a match of an object with an arm that gives nothing beside an arm that gives a list i
+match-arms: WL/armNothingJoin	refused	NotImplementedException: a match of an object with an arm that gives nothing beside an arm that gives a list i
+match-arms: WL/armJoin	wrong	a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
+match-arms: WL/armJoin on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+match-arms: WL/armJoin on sqlite	wrong	a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
+match-arms: WL/armNothingTags	refused	NotImplementedException: a match of an object with an arm that gives nothing beside an arm that gives a list i
+match-arms: WL/armInsideSize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+match-arms: WL/castMaxCount	refused	NotImplementedException: a list read through a cast of an object by more than one read ('name', through a cast
+match-arms: WL/castEmpty	refused	NotImplementedException: a list read through a cast of an object by more than one read ('name', through a cast
+match-arms: WL/castCountFilter	refused	NotImplementedException: a list read through a cast of an object by more than one read ('name', through a cast
+match-arms: WL/castTags on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+match-arms: WL/castParts	refused	NotImplementedException: a list read through a cast of an object by more than one read ('name', through a cast
+match-arms: TL/tags	refused	NotImplementedException: a match over a mapped row with an arm that gives nothing beside an arm that gives a l
+match-arms: TL/tagsSize	refused	NotImplementedException: a match over a mapped row with an arm that gives nothing beside an arm that gives a l
+match-arms: TL/tagsSizeVal	wrong	a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
+match-arms: TL/tagsSizeVal on h2	wrong	a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
+match-arms: TL/tagsSizeVal on sqlite	wrong	a list through a cast or a match's arm, asked of as a whole, is read one row an item (FOLLOW-UPS.md)
