@@ -60,6 +60,8 @@ class OneDuckDbServerTest {
     private static EmbeddedKerberos realm;
     private static Served.Carried lite;
     private static AutoCloseable one;
+    private static Path lake;
+    private static List<String> catalogs;
     private static HttpClient client;
     private static String model;
     private static Path served;
@@ -131,8 +133,9 @@ class OneDuckDbServerTest {
         lite = Served.on(LegendHttpServer.LITE, LegendHttpServer.NO_SOURCES, Transport.Listen.DEFAULT_STALL,
                 Transport.Listen.DEFAULT_KEEP_ALIVE, Transport.Limits.named(null, null, null, null, null),
                 LegendHttpServer.BUSY_WAIT, realm.keytab());
-        one = LegendHttpServer.shared(file.toString(), "carol", List.of("uri=" + Polaris.uri() + " warehouse="
-                + warehouse), realm.keytab(), SIGNS_IN);
+        lake = file;
+        catalogs = List.of("uri=" + Polaris.uri() + " warehouse=" + warehouse);
+        one = LegendHttpServer.shared(file.toString(), "carol", catalogs, realm.keytab(), SIGNS_IN);
         lite.server().start();
         client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
         alice = EmbeddedKerberos.signIn("alice");
@@ -303,6 +306,42 @@ class OneDuckDbServerTest {
         assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{ GRANT SELECT ON desk__book.mine TO \"Bob\" }#").body());
         refused(asked(bob, MINE), "permission denied: bob");
         assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{ GRANT SELECT ON desk__book.mine TO Bob }#").body());
+        rows(asked(bob, MINE), "[[\"His\"]]");
+    }
+
+    /** What was given stays given in a server that starts again, what was taken away stays taken, and a right given
+     *  twice is one: the record holds no more than what it leaves given, however many changes made it. A record whose
+     *  last line was cut short starts no server, and says which file to mend. */
+    @Test
+    @Order(11)
+    void whatWasGivenIsKeptByAServerThatStartsAgain() throws Exception {
+        Path record = Path.of(lake + ".entitlements");
+        assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{ REVOKE SELECT ON desk__book.mine FROM alice }#").body());
+        assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{ GRANT SELECT ON desk__book.mine TO bob }#").body());
+        List<String> changes = Files.readAllLines(record);
+        assertTrue(changes.stream().anyMatch(line -> line.startsWith("-\t")), changes.toString());
+        one.close();
+        one = LegendHttpServer.shared(lake.toString(), "carol", catalogs, realm.keytab(), SIGNS_IN);
+        List<String> given = Files.readAllLines(record);
+        assertTrue(given.size() < changes.size(), given.toString());
+        assertEquals(given.stream().distinct().filter(line -> line.startsWith("+\t")).toList(), given);
+        rows(asked(bob, MINE), "[[\"His\"]]");
+        rows(asked(alice, PRODUCT), "[[1],[2],[3]]");
+        refused(asked(alice, MINE), "permission denied: alice");
+
+        one.close();
+        byte[] whole = Files.readAllBytes(record);
+        Files.writeString(record, "+\tread\t\tdesk__book\tids\tbo", java.nio.file.StandardOpenOption.APPEND);
+        try {
+            IllegalStateException cut = org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                    () -> LegendHttpServer.shared(lake.toString(), "carol", catalogs, realm.keytab(), SIGNS_IN));
+            assertTrue(cut.getMessage().contains("cut short") && cut.getMessage().contains(record.toString()),
+                    cut.getMessage());
+        } finally {
+            Files.write(record, whole);
+            one = LegendHttpServer.shared(lake.toString(), "carol", catalogs, realm.keytab(), SIGNS_IN);
+        }
+        refused(asked(alice, MINE), "permission denied: alice");
         rows(asked(bob, MINE), "[[\"His\"]]");
     }
 }

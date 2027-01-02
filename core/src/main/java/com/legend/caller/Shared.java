@@ -7,10 +7,13 @@ import com.legend.base.Nullable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -19,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -26,8 +30,10 @@ import java.util.concurrent.atomic.AtomicReference;
  * file, the catalogs beside it that the server was started with, the realm of its people, the one account that gives
  * and takes their rights, and what each of them was given. The database has no accounts of its own, so the server
  * keeps them: a right given or taken is one line added to a text file beside the database's, and the lines in their
- * order say what everybody has. It is configuration, never part of a plan: said once as the server starts and read by
- * every run of the process, whatever way its request came in. A process that said none opens what a model names.
+ * order say what everybody has. The file is read once, as the server starts, and left holding only what is given; a
+ * question is answered from memory, and a change costs the same however many rights there are. It is configuration,
+ * never part of a plan: said once as the server starts and read by every run of the process, whatever way its request
+ * came in. A process that said none opens what a model names.
  */
 public final class Shared implements AutoCloseable {
 
@@ -43,8 +49,8 @@ public final class Shared implements AutoCloseable {
     private final String entitlements;
     private final Map<String, String> environment;
     private final Path given;
-    /** How many lines of {@link #given} were read, and the rights they leave given. */
-    private final AtomicReference<Map.Entry<Integer, Set<String>>> held;
+    /** The rights that the lines of {@link #given} leave given. */
+    private final Set<String> held = ConcurrentHashMap.newKeySet();
     private final AtomicReference<@Nullable Set<String>> needNoGrant = new AtomicReference<>();
 
     private Shared(Path file, List<Map.Entry<String, String>> catalogs, String realm, String entitlements,
@@ -62,7 +68,7 @@ public final class Shared implements AutoCloseable {
         this.entitlements = entitlements;
         this.environment = Collections.unmodifiableMap(new LinkedHashMap<>(environment));
         this.given = Path.of(this.file + ".entitlements");
-        this.held = new AtomicReference<>(read(true));
+        this.held.addAll(read());
     }
 
     /**
@@ -144,7 +150,7 @@ public final class Shared implements AutoCloseable {
      *  it: {@code catalog} is empty, or the file's own name, for a thing of the database's file, and the catalog's
      *  name for a table there. An account is one by its exact name, as its ticket has it. */
     public boolean reads(String account, String catalog, String schema, String name) {
-        return held.get().getValue().contains(right(account, catalog, schema, name));
+        return held.contains(right(account, catalog, schema, name));
     }
 
     /**
@@ -161,16 +167,36 @@ public final class Shared implements AutoCloseable {
             throw new IllegalArgumentException("a right is given to an account, on a thing named by its schema and its"
                     + " name");
         }
-        String line = (gives ? "+" : "-") + "\t" + right(account, catalog, schema, name) + "\n";
-        try {
-            // one write of one whole line at the file's end: two changes at once never mix
-            Files.write(given, line.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE,
-                    StandardOpenOption.APPEND, StandardOpenOption.DSYNC);
-        } catch (IOException e) {
-            throw new UncheckedIOException("the record of who was given what (" + given + ") did not take the change", e);
+        String right = right(account, catalog, schema, name);
+        byte[] line = ((gives ? "+" : "-") + "\t" + right + "\n").getBytes(StandardCharsets.UTF_8);
+        // one change at a time: the file's order is the order in which memory takes them
+        synchronized (held) {
+            if (gives == held.contains(right)) {
+                return;
+            }
+            try (FileChannel file = FileChannel.open(given, StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
+                long end = file.size();
+                try {
+                    file.position(end);
+                    for (ByteBuffer left = ByteBuffer.wrap(line); left.hasRemaining();) {
+                        file.write(left);
+                    }
+                    file.force(true);
+                } catch (IOException cut) {
+                    // a line cut short would be joined to the next change's: the file ends where it did
+                    file.truncate(end);
+                    throw cut;
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException("the record of who was given what (" + given + ") did not take the change",
+                        e);
+            }
+            if (gives) {
+                held.add(right);
+            } else {
+                held.remove(right);
+            }
         }
-        // the file's order is the order: whoever read more of its lines knows what is given now
-        held.accumulateAndGet(read(false), (a, b) -> a.getKey() >= b.getKey() ? a : b);
     }
 
     private String right(String account, String catalog, String schema, String name) {
@@ -178,23 +204,22 @@ public final class Shared implements AutoCloseable {
         return READ + "\t" + (in.equals(own) ? "" : in) + "\t" + lower(schema) + "\t" + lower(name) + "\t" + account;
     }
 
-    /** What {@link #given} holds now. A last line with no end is another change on its way, left for whoever wrote it;
-     *  in a file read {@code whole}, as the server starts, it is a change that was cut short, refused by name. */
-    private Map.Entry<Integer, Set<String>> read(boolean whole) {
+    /** The rights that {@link #given} leaves given, as the server starts. A line that is no right given or taken, a
+     *  last one that was cut short among them, is refused by name: nothing is guessed about who may read what. */
+    private Set<String> read() {
         String text;
         try {
             text = Files.exists(given) ? Files.readString(given, StandardCharsets.UTF_8) : "";
         } catch (IOException e) {
             throw new UncheckedIOException("the record of who was given what (" + given + ") could not be read", e);
         }
-        int end = text.lastIndexOf('\n') + 1;
-        if (whole && end != text.length()) {
+        if (!text.isEmpty() && !text.endsWith("\n")) {
             throw new IllegalStateException("the record of who was given what (" + given + ") ends in a line that was"
                     + " cut short: mend or remove that line");
         }
         Set<String> rights = new LinkedHashSet<>();
         int lines = 0;
-        for (int at = 0; at < end; lines++) {
+        for (int at = 0; at < text.length(); lines++) {
             int next = text.indexOf('\n', at);
             String line = text.substring(at, next);
             at = next + 1;
@@ -210,7 +235,27 @@ public final class Shared implements AutoCloseable {
                 rights.remove(line.substring(2));
             }
         }
-        return Map.entry(lines, Collections.unmodifiableSet(rights));
+        if (lines > rights.size()) {
+            onlyWhatIsGiven(rights);
+        }
+        return rights;
+    }
+
+    /** The record rewritten as {@code rights} alone, so that it is no longer than what it leaves given however many
+     *  changes made it. Written beside it and put in its place whole: a stop half-way leaves the record as it was. */
+    private void onlyWhatIsGiven(Set<String> rights) {
+        StringBuilder text = new StringBuilder();
+        for (String right : rights) {
+            text.append("+\t").append(right).append('\n');
+        }
+        Path beside = Path.of(given + ".next");
+        try {
+            Files.writeString(beside, text, StandardCharsets.UTF_8, StandardOpenOption.CREATE,
+                    StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE, StandardOpenOption.DSYNC);
+            Files.move(beside, given, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new UncheckedIOException("the record of who was given what (" + given + ") could not be rewritten", e);
+        }
     }
 
     /** A thing's name as it is kept and compared: the database tells no case apart. */
