@@ -589,10 +589,15 @@ LAKE_ID=... LAKE_SECRET=... java -jar server_deploy.jar 8080 --duckdb /data/lake
 
 The model's connection names that file and says `auth: DelegatedKerberos;`. The account that `--entitlements` names, and
 nobody else, gives and takes a right, in the SQL a database takes, sent to the call that a query is sent to:
-`#SQL{ GRANT SELECT ON desk__book.ids TO bob }#`, and `REVOKE ... FROM bob`. `legend-lite rights` lists the statements for
-each reader of a deployment. Every statement sent for a person is checked first, by DuckDB's own reading of it, against
-what they were given; a query on any other database inside the server is refused by name. The server reads today; a
-deploy, a load and a refresh on that file are still the command line's.
+`#SQL{ GRANT SELECT ON desk__book.ids TO bob }#`, `GRANT EXECUTE ON FUNCTION ...` for a function, and `REVOKE ... FROM
+bob`. `legend-lite rights` lists the statements for each reader of a deployment. Every statement sent for a person is
+checked first, by DuckDB's own reading of it, against what they were given; a query on any other database inside the
+server is refused by name. The server reads today; a deploy, a load and a refresh on that file are still the command
+line's.
+
+What was given is kept as a database keeps it: in a DuckDB file beside the server's (`/data/lake.duckdb.entitlements`),
+one row for each right given or taken, with who gave it and when, and rows are only added. Back the two files up
+together: with the record lost, nobody reads anything until rights are given again.
 
 **Check a data quality rule** wherever a query runs, from a page (`engine-client/src/doors/rule-check.ts`) or from
 Python (`ll.check_rule`): each validation, how many rows break it, and those asked for; of a rule on a class, each

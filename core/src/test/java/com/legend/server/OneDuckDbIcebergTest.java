@@ -136,6 +136,13 @@ class OneDuckDbIcebergTest {
         return asked(model("DelegatedKerberos"), query, as(principal));
     }
 
+    /** The entitlements account gives or takes a right, in the SQL a database takes: {@code statement} answers its
+     *  first word. */
+    private void security(String statement) throws Exception {
+        List<String> said = asked("|#SQL{ " + statement + " }#", "security@LITE.TEST");
+        assertEquals(statement.substring(0, statement.indexOf(' ')), said.get(said.size() - 1), said.toString());
+    }
+
     /** A person reads the product they were given and is refused the one they were not, and the desk's own tables
      *  until those are given too. Taken away, it is refused again. */
     @Test
@@ -143,7 +150,7 @@ class OneDuckDbIcebergTest {
         DataError nothingYet = assertThrows(DataError.class, () -> asked(PRODUCT, "risk_bob@LITE.TEST"));
         assertTrue(nothingYet.getMessage().contains("permission denied: risk_bob"), nothingYet.getMessage());
 
-        one.change(true, "risk_bob", "", "desk__book", "ids");
+        security("GRANT SELECT ON desk__book.ids TO risk_bob");
         assertEquals(List.of("ID", "1", "2", "3"), asked(PRODUCT, "risk_bob@LITE.TEST"));
 
         DataError notTheirs = assertThrows(DataError.class, () -> asked(PRODUCT, "fin_cat@LITE.TEST"));
@@ -153,15 +160,15 @@ class OneDuckDbIcebergTest {
         DataError notTheTable = assertThrows(DataError.class, () -> asked(TABLE, "risk_bob@LITE.TEST"));
         assertTrue(notTheTable.getMessage().contains("permission denied: risk_bob"), notTheTable.getMessage());
 
-        one.change(false, "risk_bob", "", "desk__book", "ids");
+        security("REVOKE SELECT ON desk__book.ids FROM risk_bob");
         assertThrows(DataError.class, () -> asked(PRODUCT, "risk_bob@LITE.TEST"));
     }
 
     /** One product, two people: each reads their own rows of it, by the product's own text and in a question's. */
     @Test
     void eachPersonReadsTheirOwnRows() throws Exception {
-        one.change(true, "risk_bob", "", "desk__book", "own");
-        one.change(true, "fin_cat", "", "desk__book", "own");
+        security("GRANT SELECT ON desk__book.own TO risk_bob");
+        security("GRANT SELECT ON desk__book.own TO fin_cat");
         assertEquals(List.of("1", "2", "ID"), asked(OWN, "risk_bob@LITE.TEST").stream().sorted().toList());
         assertEquals(List.of("3", "ID"), asked(OWN, "fin_cat@LITE.TEST").stream().sorted().toList());
         assertEquals(List.of("ID,WHO", "3,fin_cat"), asked(OWN + "->extend(~WHO: x | currentUserId())", "fin_cat@LITE.TEST"));
@@ -172,7 +179,7 @@ class OneDuckDbIcebergTest {
      *  next question is answered as before. */
     @Test
     void oneEngineAndOneSignInHoweverAModelSpellsThem() throws Exception {
-        one.change(true, "risk_bob", "", "desk__book", "ids");
+        security("GRANT SELECT ON desk__book.ids TO risk_bob");
         assertEquals(List.of("ID", "1", "2", "3"), asked(PRODUCT, "risk_bob@LITE.TEST"));
         String spelled = model("DelegatedKerberos").replace("/lake.duckdb", "/./lake.duckdb").replace("'LAKE_ID'",
                 "'OTHER_ID'");
@@ -185,9 +192,9 @@ class OneDuckDbIcebergTest {
     /** Nobody is answered who did not show who they are: no ticket, one this server does not take, a name of another
      *  realm. */
     @Test
-    void nobodyIsAnsweredWhoDidNotSignIn() {
+    void nobodyIsAnsweredWhoDidNotSignIn() throws Exception {
         String model = model("DelegatedKerberos");
-        one.change(true, "risk_bob", "", "desk__book", "ids");
+        security("GRANT SELECT ON desk__book.ids TO risk_bob");
         assertThrows(NotSignedIn.class, () -> asked(model, PRODUCT, null));
         assertThrows(NotSignedIn.class, () -> asked(model, PRODUCT, new SignIn.Asking(Caller.unproven("", "forged"))));
         NotSignedIn elsewhere = assertThrows(NotSignedIn.class, () -> asked(PRODUCT, "risk_bob@OTHER.TEST"));

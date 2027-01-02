@@ -105,9 +105,12 @@ public final class ReaderCheck {
      *  {@code current_user} is the same for everybody. The first keeps the person's name, its one parameter, in a
      *  variable of the connection's own; the second, sent as it is, has {@code current_user} answer it, in a view or a
      *  function read on that connection too. No statement that the check lets a person run changes either. */
-    public static final String ASKS_AS = "SET VARIABLE lite_who_asks = ?::VARCHAR";
+    public static final String ASKS_AS = "SET VARIABLE " + ReaderCheck.WHO_ASKS + " = ?::VARCHAR";
     /** See {@link #ASKS_AS}. */
-    public static final String ASKING = "CREATE OR REPLACE TEMPORARY MACRO current_user() AS getvariable('lite_who_asks')";
+    public static final String ASKING = "CREATE OR REPLACE TEMPORARY MACRO current_user() AS getvariable('"
+            + ReaderCheck.WHO_ASKS + "')";
+    /** The variable of a connection's own that holds who is asking on it. */
+    static final String WHO_ASKS = "lite_who_asks";
 
     /** The database that a statement will run on, asked on the connection that will run it; {@code E} is how asking
      *  it fails. */
@@ -122,8 +125,20 @@ public final class ReaderCheck {
     /** What whoever asks was given. */
     @FunctionalInterface
     public interface Given {
-        /** Whether they may read {@code name} of {@code schema} in {@code catalog}, each as the statement writes it. */
+        /** Whether they may read the table or view {@code name} of {@code schema} in {@code catalog}, each as the
+         *  statement writes it. */
         boolean reads(String catalog, String schema, String name);
+
+        /** Whether they may call the function {@code name} of {@code schema} in {@code catalog}. The one right, where
+         *  a database keeps one for both. */
+        default boolean calls(String catalog, String schema, String name) {
+            return reads(catalog, schema, name);
+        }
+
+        /** The right that {@link #calls} asks for, as a refusal names it. */
+        default String calling() {
+            return "SELECT";
+        }
     }
 
     /** DuckDB's own functions (duckdb_functions() where internal): what needs no grant. */
@@ -225,7 +240,7 @@ public final class ReaderCheck {
         private void table(Json.Obj ref, Set<String> ctes) throws Denied {
             String c = text(ref, "catalog_name"), s = text(ref, "schema_name"), name = text(ref, "table_name");
             if (c.isEmpty() && s.isEmpty() && ctes.contains(norm(name))) return;   // a CTE in scope
-            object(c, s, name, "table or view");
+            object(c, s, name, "table or view", false);
         }
 
         private void tableFunction(Json.Obj ref) throws Denied {
@@ -233,7 +248,7 @@ public final class ReaderCheck {
             String c = text(fn, "catalog"), s = text(fn, "schema"), name = norm(text(fn, "function_name"));
             if (NEVER.contains(name)) throw new Denied(name + "() reads a table named in a string: readers may not call it", false);
             if (c.isEmpty() && s.isEmpty() && GENERATORS.contains(name)) return;
-            object(c, s, name, "table function");
+            object(c, s, name, "table function", true);
             if (!values(fn)) throw givenMore(name);
         }
 
@@ -242,7 +257,7 @@ public final class ReaderCheck {
             if (DENIED_FUNCTIONS.contains(name)) throw new Denied("readers may not call " + name + "()", false);
             if (duckDbs(call, name)) return;
             String c = text(call, "catalog"), s = text(call, "schema");
-            object(c, s, name, "function");
+            object(c, s, name, "function", true);
             if (!values(call) && !computes(s.isEmpty() ? "main" : norm(s), name)) throw givenMore(name);
         }
 
@@ -291,11 +306,12 @@ public final class ReaderCheck {
         }
 
         /** A named object: granted to one of the reader's principals, or denied. */
-        private void object(String c, String s, String name, String what) throws Denied {
+        private void object(String c, String s, String name, String what, boolean called) throws Denied {
             String cat = c.isEmpty() ? catalog : c;
             String schema = s.isEmpty() ? "main" : s;
-            if (!given.reads(cat, schema, name)) {
-                throw new Denied("no SELECT granted on " + what + " " + cat + "." + schema + "." + name, false);
+            if (!(called ? given.calls(cat, schema, name) : given.reads(cat, schema, name))) {
+                throw new Denied("no " + (called ? given.calling() : "SELECT") + " granted on " + what + " " + cat + "."
+                        + schema + "." + name, false);
             }
         }
 

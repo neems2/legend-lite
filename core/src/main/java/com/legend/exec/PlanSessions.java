@@ -121,24 +121,25 @@ public final class PlanSessions {
     private record Shared(com.legend.caller.@com.legend.base.Nullable SignIn signIn) implements Source {
         @Override
         public Sessions.Session open(ExecutionPlan.Target target) {
-            Sessions.Session theirs = signedIn(target, signIn);
+            Sessions.Session theirs = signedIn(target, signIn, false);
             return theirs != null ? theirs : openShared(target, signIn);
         }
 
         @Override
         public Sessions.Session openToChange(ExecutionPlan.Target target) {
-            Sessions.Session theirs = signedIn(target, signIn);
+            Sessions.Session theirs = signedIn(target, signIn, true);
             return theirs != null ? theirs : openOwn(target, signIn);
         }
     }
 
-    /** The session of a connection that signs in, as {@code signIn} says, for this use alone; null for any other. */
+    /** The session of a connection that signs in, as {@code signIn} says, for this use alone; null for any other.
+     *  {@code changes}: it is opened to change its database. */
     private static Sessions.@com.legend.base.Nullable Session signedIn(ExecutionPlan.Target target,
-            com.legend.caller.@com.legend.base.Nullable SignIn signIn) {
+            com.legend.caller.@com.legend.base.Nullable SignIn signIn, boolean changes) {
         com.legend.caller.Shared shared = com.legend.caller.Shared.started();
         if (shared != null) {
             Sessions.Session theirs = onTheShared(shared, target, signIn instanceof com.legend.caller.SignIn.Asking a
-                    ? a.who() : null);
+                    ? a.who() : null, changes);
             if (theirs != null) {
                 return theirs;
             }
@@ -158,7 +159,7 @@ public final class PlanSessions {
      *  inside the process is a way into the server: refused by name, before anything is opened. Null for a database
      *  that is reached elsewhere, which opens as on any server. */
     private static Sessions.@com.legend.base.Nullable Session onTheShared(com.legend.caller.Shared shared,
-            ExecutionPlan.Target target, com.legend.caller.@com.legend.base.Nullable Caller caller) {
+            ExecutionPlan.Target target, com.legend.caller.@com.legend.base.Nullable Caller caller, boolean changes) {
         String only = ": this server answers several people, each as themselves, on the one DuckDB it was started with"
                 + " (--duckdb), and on no other database inside it";
         if (target.database() instanceof ExecutionPlan.Database.Platform p) {
@@ -197,7 +198,7 @@ public final class PlanSessions {
         });
         // by the server's own spelling of its file: one engine and one sign-in to each catalog, however a model writes it
         Sessions.Session theirs = Sessions.open(new Sessions.Opening.Url(shared.file()), connector, target.settings(),
-                false, target.plannedSession(), catalogs(d, shared.environment()));
+                changes, target.plannedSession(), catalogs(d, shared.environment()), shared.record());
         Sessions.root(theirs).asks(shared, caller.user());
         return theirs;
     }
@@ -683,7 +684,7 @@ public final class PlanSessions {
             throw new IllegalArgumentException("the server's project databases run a plan the server planned "
                     + "(TypedQuery.projectPlan); this plan's target names no project: " + target.database());
         }
-        Sessions.Session theirs = signedIn(target, signIn);
+        Sessions.Session theirs = signedIn(target, signIn, false);
         if (theirs != null) {
             return theirs;
         }

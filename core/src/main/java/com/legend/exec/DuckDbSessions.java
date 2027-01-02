@@ -68,6 +68,16 @@ public final class DuckDbSessions {
         }
 
         @Override
+        public void keepsRights(String file) {
+            try {
+                database.attach(new com.legend.duckdb.DuckDatabase.Catalog(com.legend.duckdb.check.Entitlements.DATABASE,
+                        file, java.util.List.of()), connection -> com.legend.duckdb.check.Entitlements.open(connection, file));
+            } catch (DuckException e) {
+                throw connectionError(e);
+            }
+        }
+
+        @Override
         public void close() {
             database.close();
         }
@@ -114,10 +124,10 @@ public final class DuckDbSessions {
         @Override
         void asks(com.legend.caller.Shared shared, String person) {
             try {
-                com.legend.duckdb.check.PersonGuard.on(c, person, new com.legend.duckdb.check.PersonGuard.Rights() {
+                com.legend.duckdb.check.PersonGuard.on(c, person, new com.legend.duckdb.check.PersonGuard.Server() {
                     @Override
-                    public boolean reads(String who, String catalog, String schema, String name) {
-                        return shared.reads(who, catalog, schema, name);
+                    public boolean entitles(String account) {
+                        return shared.entitles(account);
                     }
 
                     @Override

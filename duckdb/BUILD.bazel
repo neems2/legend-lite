@@ -40,7 +40,8 @@ jar_entry(
     visibility = ["//visibility:public"],
 )
 
-# the binding's own rules (no reflection, downcalls only) and a round trip through the library
+# the binding's own rules (no reflection, downcalls only), a round trip through the library, and the record of who was
+# given what with the guard that asks it
 junit_test(
     name = "duckdb_test",
     size = "small",
@@ -58,6 +59,7 @@ junit_test(
     select = ["--select-package=com.legend.duckdb"],
     deps = [
         ":duckdb",
+        ":duckdb_check",
         "//base",
         "//json",
         "//testing",

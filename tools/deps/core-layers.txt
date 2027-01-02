@@ -136,6 +136,8 @@ setup	base cache compiler error execution_plan model protocol sql sql_dialect
 # DuckDB that several people share, and the check it makes, read from DuckDB's own parse (the warehouse's, moved into a
 # library that both use). The connection asks its guard before it sends a statement; exec puts the guard on a person's
 # connection as it opens and does nothing else with it. No other layer of core reaches it.
+# 2027-01-02 (the same page, "Entitlements"): the record of who was given what is in that library too, and exec opens
+# it with the server's file, before anybody's connection.
 exec	//duckdb:duckdb_check @@+product_jars+commons_pool2//jar:jar base cache caller diagnostics duckdb error execution_plan json result sql values
 # 2026-11-08 (docs/PLAN_AS_DATA_2026_11_07.md, step 3, the user's ruling): `exec_program`, the program runner -- the exec
 # package's program half, its own target; the driver reaches it.

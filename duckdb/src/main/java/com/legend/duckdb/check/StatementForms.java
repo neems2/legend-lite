@@ -21,8 +21,8 @@ import java.util.regex.Pattern;
 public final class StatementForms {
 
     /** What a statement's form leaves to be checked: the read in it, which is checked as a query is, or null for a
-     *  form that reads nothing. */
-    public record Checked(@Nullable String read) {
+     *  form that reads nothing; and whether it gives or takes a right, which one account alone does. */
+    public record Checked(@Nullable String read, boolean changesRights) {
     }
 
     /** The settings of a session that a plan names: each changes how this connection writes a value, and nothing that
@@ -33,18 +33,29 @@ public final class StatementForms {
      *  several Iceberg tables asks each one's last batch so. */
     private static final Pattern ASKED = Pattern.compile("SET VARIABLE lite_asked_[0-9]+ = \\((.*)\\)", Pattern.DOTALL);
 
+    /** A right given or taken: one row added to the record of who was given what ({@link Entitlements}), its six
+     *  columns named in their order, from one read. The database writes the row's other columns, so who gave the
+     *  right is who the connection says is asking. No form changes or removes a row of the record. */
+    private static final Pattern CHANGE = Pattern.compile("INSERT INTO " + Pattern.quote('"' + Entitlements.DATABASE
+            + "\".\"" + Entitlements.SCHEMA + "\".\"" + Entitlements.TABLE + "\" (" + String.join(", ", Entitlements.GIVEN)
+            + ") ") + "(VALUES .*?);?", Pattern.DOTALL);
+
     private StatementForms() {
     }
 
     /** What is left to check of {@code sql}: all of it, a query, where it is in no other form of the list. */
     public static Checked of(String sql) {
         if (SESSION.contains(sql)) {
-            return new Checked(null);
+            return new Checked(null, false);
         }
         Matcher asked = ASKED.matcher(sql);
         if (asked.matches()) {
-            return new Checked(asked.group(1));
+            return new Checked(asked.group(1), false);
         }
-        return new Checked(sql);
+        Matcher change = CHANGE.matcher(sql);
+        if (change.matches()) {
+            return new Checked(change.group(1), true);
+        }
+        return new Checked(sql, false);
     }
 }

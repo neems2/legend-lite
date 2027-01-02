@@ -931,6 +931,12 @@ class JavaEvalLedgerTest {
                     // planned statements of a load or a refresh do with each table they name; model text and planned trees in,
                     // text out, no row and no value: no database is asked, and none is sent any of it
                     "NeededRights.java", "TableUses.java",
+                    // 2027-01-02 (docs/designs/2027-01-01-one-duckdb-for-several-people.md, "Entitlements", the user the
+                    // same day: "Now that we have the right design build it"): the plan of a GRANT or a REVOKE on a
+                    // database whose rights lite's server keeps -- the typed statement and the database its query runs on
+                    // in, one statement out, which adds a row to the database's record; no row and no value: the database
+                    // writes the row, its order, its time and who gave it
+                    "RightsChange.java",
                     // 2026-12-22 (the same design, its dates and times added that day; the user: "Why not do it properly
                     // right now"): how an ingest's files write their dates and times, read from its format's own settings
                     // into the fields a dialect writes; model text alone, no row and no value: the database reads every one

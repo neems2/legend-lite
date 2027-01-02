@@ -790,60 +790,11 @@ public class LegendHttpServer {
             // busy (D13, the user's ruling of 2026-12-15: the wait is the door's; legend-engine's names none)
             LiteV1Planning.Runner runner = ConnectionResolver.liteRunner(sources,
                     () -> response.control().busyAfter(busyWait), () -> asking(kerberos, exchange));
-            boolean posted = "POST".equals(exchange.method());
-            // a right given or taken is sent to the call a query is sent to, and is no query: it is answered here
-            LiteV1Api.Answer given = posted && path.equals("/api/lite/v1/query/run") && GIVES.matcher(body).find()
-                    ? LiteV1Api.answer(() -> access(body, exchange)) : null;
-            LiteV1Api.Answer answer = !posted
-                    ? LiteV1Api.refuse(LiteV1Api.Kind.REQUEST, "lite's operations take POST, not "
-                            + exchange.method() + ": " + path)
-                    : given != null && !(given.status() == 200 && given.json().isEmpty()) ? given
-                    : LiteV1Api.route(path, body, runner, LiteV1Api.Models.COMPILED, response);
+            LiteV1Api.Answer answer = "POST".equals(exchange.method())
+                    ? LiteV1Api.route(path, body, runner, LiteV1Api.Models.COMPILED, response)
+                    : LiteV1Api.refuse(LiteV1Api.Kind.REQUEST, "lite's operations take POST, not "
+                            + exchange.method() + ": " + path);
             respond(exchange, answer, response);
-        }
-
-        /** The words a request that gives or takes a right holds, wherever they stand and however the request writes
-         *  what is around them: one that holds neither is a query's, read once. */
-        private static final Pattern GIVES = Pattern.compile("grant|revoke", Pattern.CASE_INSENSITIVE);
-
-        /** What a {@code query/run} request answers where its query is a {@code GRANT} or a {@code REVOKE}, on a server
-         *  that keeps its people's rights: the entitlements account alone gives or takes one, as itself, on a thing
-         *  named as the database names it. The empty text where it is a query, or the server keeps none. */
-        private String access(String body, Exchange exchange) {
-            com.legend.protocol.sql.SqlAst.Access access = LiteV1Planning.access(body);
-            com.legend.caller.Shared shared = com.legend.caller.Shared.started();
-            if (access == null || shared == null) {
-                return "";
-            }
-            String word = access.gives() ? "GRANT" : "REVOKE";
-            try (com.legend.caller.Caller who = asking(kerberos, exchange)) {
-                String stranger = who == null ? com.legend.caller.Caller.NO_TICKET : who.strangerTo(shared.realm());
-                if (who == null || stranger != null) {
-                    throw new com.legend.error.NotSignedIn("a " + word + " is the entitlements account's, as itself, and "
-                            + stranger, who != null && who.known());
-                }
-                if (!shared.entitles(who.user())) {
-                    throw new com.legend.error.DataError("permission denied: " + who.user() + " gives and takes no rights"
-                            + " on this server's DuckDB (its entitlements account does)");
-                }
-                List<String> thing = access.thing().stream().map(com.legend.protocol.sql.SqlAst.Ident::text).toList();
-                if (thing.size() != 2 && thing.size() != 3) {
-                    throw new IllegalArgumentException(word + " ... ON " + String.join(".", thing) + ": a thing is named"
-                            + " as the database names it, by its schema and its name (trades__desk.positions), or by its"
-                            + " catalog before them");
-                }
-                // as SQL reads a name: in lower case unless it is quoted
-                String account = access.account().quoted() ? access.account().text()
-                        : access.account().text().toLowerCase(java.util.Locale.ROOT);
-                try {
-                    shared.change(access.gives(), account, thing.size() == 3 ? thing.get(0) : "",
-                            thing.get(thing.size() - 2), thing.get(thing.size() - 1));
-                } catch (java.io.UncheckedIOException e) {
-                    throw new com.legend.error.DataError("the server's record of who was given what did not take the"
-                            + " change, so nothing is given or taken: " + e.getMessage(), e);
-                }
-            }
-            return LiteV1Planning.NO_ROWS;
         }
     }
 

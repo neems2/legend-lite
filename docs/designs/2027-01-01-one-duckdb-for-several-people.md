@@ -452,6 +452,35 @@ parser-equivalence ratchet takes a row for each of its two test files (`own_corp
 address or database but a load's folder, the server's catalogs and the record). The first pull request reads, and
 gives and takes rights; its check is the connection's guard. The review of #818 found no way past the check.
 
+### Asked 2027-01-02, not signed: a `GRANT` on the query's road, with no door of its own
+
+Point 2 above says, as signed, that a `GRANT` "has a door of its own, beside the one that carries a deploy and a
+load", and that each guard list naming the doors takes a row. Built so, it worked, and the one-seam scoreboard
+counted two more calls into hooks from outside their place: one into the server's runner and one into the result
+sink. Those pins rise only on the user's own word, and the goal is that they fall to none.
+
+What is built instead, and asked of the user with the landing:
+
+- **A `GRANT` or a `REVOKE` that is a query's whole body is a statement of lite's SQL, as an `INSERT` there is.** The
+  compiler types it as itself (it means nothing in Pure, so it is translated to none), the planner plans it where it
+  plans a query, and the run code runs it where it runs a query, on a connection that may change the record. One
+  compiler, one planner, one run. One that is part of a query is refused where its SQL is read, as before.
+- **The server has no code for it.** The handler and its test of the request's words are removed, and nothing stands
+  in their place: the request is a query's.
+- **It answers its own word,** `GRANT` or `REVOKE`, as a database does, where the first build answered an empty
+  table.
+- **One guard list takes a row,** the register of the planner's classes, for the class that plans it. No hook, no
+  flag and no door is added, and no one-seam pin moves.
+- The database is the one a query of that runtime or deployment runs on, found as a query's is.
+
+The downsides: a kind of typed statement more in the compiler, which one branch of the planner reads and nothing
+lowers; and a `GRANT` that names a runtime the model does not have is refused in a query's words ("runtime ... is
+not defined").
+
+In the proof, "a model whose connection or catalog names the record" is the connection alone: a catalog's name
+always holds its warehouse and its address, so it cannot be the record's, and DuckDB itself takes no second catalog
+of a name.
+
 ### The order of work to version 1
 
 Version 1 is the five pull requests of "Tier and landing" above: at its end the desk's week is played through lite's

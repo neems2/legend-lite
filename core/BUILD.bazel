@@ -2093,6 +2093,8 @@ junit_test(
         ":core",
         ":jetty_transport",
         "//base",
+        # the record of who was given what, read with DuckDB itself
+        "//duckdb",
         "//json",
         "//testing",
         "//testing:kerberos",

@@ -13,9 +13,18 @@ import java.util.List;
  * (docs/designs/2027-01-01-one-duckdb-for-several-people.md, point 4). DuckDB has no accounts, so the server keeps who
  * may read what, and its entitlements account gives and takes each right by the statements here, in Postgres's
  * spelling, sent in {@code #SQL{ }#} to the call a query is sent to. A thing is named as the database names it. Nothing
- * is given on a schema or on the database: a person finds what they were given and nothing else.
+ * is given on a schema or on the database: a person finds what they were given and nothing else. Each statement is
+ * recorded as one row added to the record of who was given what, which the server's DuckDB keeps in a file of its
+ * own and asks before it runs a person's statement ("Entitlements", on the same page).
  */
 final class DuckDbAccountRights extends AccountRights {
+
+    /** The record's table, as every statement names it, and the six columns that a change gives: the database
+     *  writes the others. The connection's guard lets one statement add to it, of exactly this form. */
+    private static final com.legend.sql.NameQuoting RECORD = com.legend.sql.NameQuoting.BARE.within(
+            new com.legend.sql.NameQuoting.Catalog("lite_entitlements", "main"));
+    private static final String CHANGES = "change";
+    private static final List<String> GIVEN = List.of("gives", "privilege", "account", "catalog", "schema", "name");
 
     private static final String BY_THE_COMMAND_LINE = "On this database a deploy, a load and a refresh are run by the command"
             + " line, on the server's machine, by whoever may open its file: the server runs none yet, so there is no right to"
@@ -67,7 +76,32 @@ final class DuckDbAccountRights extends AccountRights {
         return List.of();
     }
 
-    /** {@inheritDoc} To read a view and to call a function are the one right here, on its name. */
+    /** {@inheritDoc} A name is kept as DuckDB compares it, in lower case; an account by its exact name, one that is
+     *  not quoted in lower case, as SQL reads it. A thing of the server's own file is named by its schema and its name,
+     *  and a table of a catalog by the catalog before them. */
+    @Override
+    public com.legend.sql.SqlDml records(Change change) {
+        List<String> thing = change.thing();
+        if (thing.size() != 2 && thing.size() != 3) {
+            throw new IllegalArgumentException((change.gives() ? "GRANT" : "REVOKE") + " ... ON " + String.join(".", thing)
+                    + ": a thing is named as the database names it, by its schema and its name (trades__desk.positions), or"
+                    + " by its catalog before them");
+        }
+        List<com.legend.sql.SqlExpr> row = new ArrayList<>();
+        row.add(new com.legend.sql.SqlExpr.BoolLit(change.gives()));
+        row.add(new com.legend.sql.SqlExpr.StringLit(change.calls() ? "EXECUTE" : "SELECT"));
+        row.add(new com.legend.sql.SqlExpr.StringLit(change.account()));
+        row.add(new com.legend.sql.SqlExpr.StringLit(thing.size() == 3 ? lower(thing.get(0)) : ""));
+        row.add(new com.legend.sql.SqlExpr.StringLit(lower(thing.get(thing.size() - 2))));
+        row.add(new com.legend.sql.SqlExpr.StringLit(lower(thing.get(thing.size() - 1))));
+        return new com.legend.sql.SqlDml.InsertValues(null, CHANGES, RECORD, GIVEN, java.util.Set.of(), List.of(row));
+    }
+
+    private static String lower(String name) {
+        return name.toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** {@inheritDoc} To read a view and to call a function are two rights here, each on its name. */
     @Override
     public List<Right> reads(Whole of, String does, List<DeployedViews.Made> made) {
         List<Right> all = new ArrayList<>();

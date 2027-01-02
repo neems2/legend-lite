@@ -827,16 +827,32 @@ public final class Sessions {
     static Session open(Opening.Url url, DatabaseConnector connector,
             com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings, boolean writes,
             java.util.List<com.legend.executionplan.PlannedSql> opening, java.util.List<DatabaseConnector.Catalog> catalogs) {
+        return open(url, connector, settings, writes, opening, catalogs, null);
+    }
+
+    /** {@link #open(Opening.Url, DatabaseConnector, ExecutionPlan.DatabaseSettings, boolean, List, List)}, the file told
+     *  of the record of who was given what on it, kept in {@code rights}, before the session is on it; null: a file that
+     *  keeps none. */
+    static Session open(Opening.Url url, DatabaseConnector connector,
+            com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings, boolean writes,
+            java.util.List<com.legend.executionplan.PlannedSql> opening, java.util.List<DatabaseConnector.Catalog> catalogs,
+            @com.legend.base.Nullable String rights) {
         com.legend.base.RunScope.opening("a session opened");
         asDeclared(connector, settings);
         if (!catalogs.isEmpty() && !connector.keepsFiles()) {
             throw new IllegalStateException("a " + connector.type() + " database is told of no catalog, and its plan names "
                     + catalogs + ": a planner defect");
         }
+        if (rights != null && !connector.keepsFiles()) {
+            throw new IllegalStateException("a " + connector.type() + " database keeps no record of rights beside a file");
+        }
         if (connector.keepsFiles()) {
             Session session = ConnectionPool.inUse().<DatabaseConnector.OpenFile, Session, RuntimeException>join(
                     KEPT_FILES, new ConnectionPool.Key(java.util.List.of(url.url())),
                     () -> connector.keepFile(url.url(), writes), file -> {
+                        if (rights != null) {
+                            file.keepsRights(rights);
+                        }
                         catalogs.forEach(file::attach);
                         return file.connect(writes);
                     },

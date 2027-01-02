@@ -159,10 +159,20 @@ class OneDuckDbServerTest {
     /** What the server answers {@code person}, who sends {@code query} with their own ticket, handed on to nobody; with
      *  no ticket for null. */
     private static HttpResponse<String> asked(Subject person, String query) throws Exception {
+        return asked(person, query, model);
+    }
+
+    /** As {@link #asked(Subject, String)}, with {@code text} for the model. */
+    private static HttpResponse<String> asked(Subject person, String query, String text) throws Exception {
+        return asked(person, query, LIVE, text);
+    }
+
+    /** And with {@code place} for what names the database. */
+    private static HttpResponse<String> asked(Subject person, String query, String place, String text) throws Exception {
         Map<String, Object> request = new LinkedHashMap<>();
-        request.put("model", model);
+        request.put("model", text);
         request.put("query", Json.parse(com.legend.door.Parse.lambdaJson(query, false)));
-        request.put("runtime", LIVE);
+        request.put("runtime", place);
         request.put("format", "json");
         HttpRequest.Builder sent = HttpRequest.newBuilder().timeout(Duration.ofMinutes(2)).uri(URI.create("http://localhost:"
                 + lite.transport().port() + LiteV1Planning.API + "query/run"))
@@ -176,6 +186,13 @@ class OneDuckDbServerTest {
     private static void refused(HttpResponse<String> answer, String words) {
         assertNotEquals(200, answer.statusCode(), answer.body());
         assertTrue(answer.body().contains(words), answer.body());
+    }
+
+    /** A right given or taken answers its statement's word, as a database does. */
+    private static void done(HttpResponse<String> answer) {
+        assertEquals(200, answer.statusCode(), answer.body());
+        String body = answer.body().replace(" ", "");
+        assertTrue(body.contains("\"rows\":[[\"GRANT\"]]") || body.contains("\"rows\":[[\"REVOKE\"]]"), answer.body());
     }
 
     private static void rows(HttpResponse<String> answer, String rows) {
@@ -202,7 +219,7 @@ class OneDuckDbServerTest {
         refused(asked(null, give), "no Kerberos ticket");
         refused(asked(carol, "|#SQL{ GRANT INSERT ON desk__book.ids TO bob }#"), "SELECT");
         refused(asked(carol, "|#SQL{ GRANT SELECT ON ids TO bob }#"), "by its schema and its name");
-        assertEquals(LiteV1Planning.NO_ROWS, asked(carol, give).body());
+        done(asked(carol, give));
     }
 
     /** Bob reads the product he was given, in Pure and in SQL, and is still refused the desk's own tables, in both.
@@ -217,15 +234,20 @@ class OneDuckDbServerTest {
         refused(asked(alice, PRODUCT_IN_SQL), "permission denied: alice");
         refused(asked(null, PRODUCT), "no Kerberos ticket");
         assertNotEquals(200, asked(bob, "|#SQL{ select * from read_csv('" + served + "') }#").statusCode());
+        // a statement that writes is sent on a connection that may change the database, and is refused there all the same
+        refused(asked(bob, "|#SQL{ INSERT INTO tb('desk::Trades.TRADES') (ID, DESK) VALUES (9, 'Z') }#"),
+                "permission denied: bob");
+        refused(asked(bob, "|#SQL{ DELETE FROM tb('desk::Trades.TRADES') }#"), "permission denied: bob");
+        rows(asked(bob, PRODUCT), "[[1],[2],[3]]");
     }
 
     /** Given it, Alice reads it too; taken from Bob, he is refused again, at once. */
     @Test
     @Order(4)
     void givenAndTakenAwayAtOnce() throws Exception {
-        assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{ grant select on desk__book.ids to alice; }#").body());
+        done(asked(carol, "|#SQL{ grant select on desk__book.ids to alice; }#"));
         rows(asked(alice, PRODUCT_IN_SQL), "[[3]]");
-        assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{ REVOKE SELECT ON desk__book.ids FROM bob }#").body());
+        done(asked(carol, "|#SQL{ REVOKE SELECT ON desk__book.ids FROM bob }#"));
         refused(asked(bob, PRODUCT), "permission denied: bob");
         rows(asked(alice, PRODUCT), "[[1],[2],[3]]");
     }
@@ -243,7 +265,7 @@ class OneDuckDbServerTest {
     @Order(6)
     void aProductOverTwoTablesIsReadByItsNameAlone() throws Exception {
         refused(asked(alice, PAIR_IN_SQL), "permission denied: alice");
-        assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{ GRANT SELECT ON desk__book.named TO alice }#").body());
+        done(asked(carol, "|#SQL{ GRANT SELECT ON desk__book.named TO alice }#"));
         rows(asked(alice, PAIR_IN_SQL), "[[3]]");
         refused(asked(alice, TABLES_IN_SQL), "permission denied: alice");
     }
@@ -266,7 +288,7 @@ class OneDuckDbServerTest {
         refused(asked(bob, PAIR_IN_SQL), "permission denied: bob");
         refused(asked(bob, PRODUCT_IN_SQL), "permission denied: bob");
         for (String give : gives) {
-            assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{ " + give + " }#").body(), give);
+            done(asked(carol, "|#SQL{ " + give + " }#"));
         }
         rows(asked(bob, PAIR_IN_SQL), "[[3]]");
         rows(asked(bob, PRODUCT_IN_SQL), "[[3]]");
@@ -277,9 +299,9 @@ class OneDuckDbServerTest {
     @Order(8)
     void aGrantIsReadHoweverItIsLaidOut() throws Exception {
         refused(asked(alice, MINE), "permission denied: alice");
-        assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{ GRANT\n SELECT ON desk__book.mine\tTO alice }#").body());
+        done(asked(carol, "|#SQL{ GRANT\n SELECT ON desk__book.mine\tTO alice }#"));
         rows(asked(alice, MINE), "[[\"Hers\"]]");
-        assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{\nREVOKE\nSELECT ON desk__book.mine FROM alice }#").body());
+        done(asked(carol, "|#SQL{\nREVOKE\nSELECT ON desk__book.mine FROM alice }#"));
         refused(asked(alice, MINE), "permission denied: alice");
     }
 
@@ -288,8 +310,7 @@ class OneDuckDbServerTest {
     @Order(9)
     void eachReadsTheirOwnRows() throws Exception {
         for (String who : List.of("alice", "bob")) {
-            assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{ GRANT SELECT ON desk__book.mine TO " + who + " }#")
-                    .body());
+            done(asked(carol, "|#SQL{ GRANT SELECT ON desk__book.mine TO " + who + " }#"));
         }
         rows(asked(alice, MINE), "[[\"Hers\"]]");
         rows(asked(bob, MINE), "[[\"His\"]]");
@@ -305,47 +326,65 @@ class OneDuckDbServerTest {
     @Test
     @Order(10)
     void anAccountIsOneByItsExactName() throws Exception {
-        assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{ REVOKE SELECT ON desk__book.mine FROM Bob }#").body());
+        done(asked(carol, "|#SQL{ REVOKE SELECT ON desk__book.mine FROM Bob }#"));
         refused(asked(bob, MINE), "permission denied: bob");
-        assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{ GRANT SELECT ON desk__book.mine TO \"Bob\" }#").body());
+        done(asked(carol, "|#SQL{ GRANT SELECT ON desk__book.mine TO \"Bob\" }#"));
         refused(asked(bob, MINE), "permission denied: bob");
-        assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{ GRANT SELECT ON desk__book.mine TO Bob }#").body());
+        done(asked(carol, "|#SQL{ GRANT SELECT ON desk__book.mine TO Bob }#"));
         rows(asked(bob, MINE), "[[\"His\"]]");
     }
 
-    /** What was given stays given in a server that starts again, what was taken away stays taken, and a right given
-     *  twice is one: the record holds no more than what it leaves given, however many changes made it. A record whose
-     *  last line was cut short starts no server, and says which file to mend. */
+    /** What was given stays given in a server that starts again, and what was taken away stays taken: the record is the
+     *  database's, in a file of its own beside the server's. It says who gave and took each right, and in which order;
+     *  whoever runs the machine reads it with DuckDB itself. */
     @Test
     @Order(11)
     void whatWasGivenIsKeptByAServerThatStartsAgain() throws Exception {
-        Path record = Path.of(lake + ".entitlements");
-        assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{ REVOKE SELECT ON desk__book.mine FROM alice }#").body());
-        assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{ GRANT SELECT ON desk__book.mine TO bob }#").body());
-        List<String> changes = Files.readAllLines(record);
-        assertTrue(changes.stream().anyMatch(line -> line.startsWith("-\t")), changes.toString());
+        done(asked(carol, "|#SQL{ REVOKE SELECT ON desk__book.mine FROM alice }#"));
+        done(asked(carol, "|#SQL{ GRANT SELECT ON desk__book.mine TO bob }#"));
         one.close();
+        com.legend.exec.Sessions.releaseKeptFiles();
+        List<String> changes = new java.util.ArrayList<>();
+        try (com.legend.duckdb.DuckDatabase record = com.legend.duckdb.DuckDatabase.file(lake + ".entitlements", Map.of());
+                com.legend.duckdb.DuckConnection reads = record.connect();
+                com.legend.duckdb.DuckStatement asks = reads.prepare("SELECT concat_ws(' ', changed_by, gives, privilege,"
+                        + " account, '[' || catalog || ']', schema, name) FROM main.change ORDER BY changed_at, n");
+                com.legend.duckdb.DuckResult rows = asks.execute()) {
+            for (com.legend.duckdb.DuckChunk next; (next = rows.next()) != null; ) {
+                try (com.legend.duckdb.DuckChunk chunk = next) {
+                    for (int r = 0; r < chunk.size(); r++) {
+                        changes.add(chunk.vector(0).getString(r));
+                    }
+                }
+            }
+        }
+        assertEquals("carol true SELECT bob [] desk__book ids", changes.get(0), changes.toString());
+        assertEquals(List.of("carol false SELECT alice [] desk__book mine", "carol true SELECT bob [] desk__book mine"),
+                changes.subList(changes.size() - 2, changes.size()), changes.toString());
+        assertTrue(changes.stream().allMatch(change -> change.startsWith("carol ")), changes.toString());
+
         one = LegendHttpServer.shared(lake.toString(), "carol", catalogs, realm.keytab(), SIGNS_IN);
-        List<String> given = Files.readAllLines(record);
-        assertTrue(given.size() < changes.size(), given.toString());
-        assertEquals(given.stream().distinct().filter(line -> line.startsWith("+\t")).toList(), given);
         rows(asked(bob, MINE), "[[\"His\"]]");
         rows(asked(alice, PRODUCT), "[[1],[2],[3]]");
         refused(asked(alice, MINE), "permission denied: alice");
+        done(asked(carol, "|#SQL{ GRANT SELECT ON desk__book.mine TO alice }#"));
+        rows(asked(alice, MINE), "[[\"Hers\"]]");
+    }
 
-        one.close();
-        byte[] whole = Files.readAllBytes(record);
-        Files.writeString(record, "+\tread\t\tdesk__book\tids\tbo", java.nio.file.StandardOpenOption.APPEND);
-        try {
-            IllegalStateException cut = org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
-                    () -> LegendHttpServer.shared(lake.toString(), "carol", catalogs, realm.keytab(), SIGNS_IN));
-            assertTrue(cut.getMessage().contains("cut short") && cut.getMessage().contains(record.toString()),
-                    cut.getMessage());
-        } finally {
-            Files.write(record, whole);
-            one = LegendHttpServer.shared(lake.toString(), "carol", catalogs, realm.keytab(), SIGNS_IN);
-        }
-        refused(asked(alice, MINE), "permission denied: alice");
-        rows(asked(bob, MINE), "[[\"His\"]]");
+    /** The record is no database of a model's: a connection that names its file is refused as any other database inside
+     *  the server is. And a right is given where the server keeps rights: on a connection that opens as somebody other
+     *  than the person asking, the statement says whose tools give them. */
+    @Test
+    @Order(12)
+    void aRightIsGivenOnTheServersDuckDbAlone() throws Exception {
+        String give = "|#SQL{ GRANT SELECT ON desk__book.ids TO bob }#";
+        String itsRecord = model.replace(lake.toString().replace('\\', '/'), lake.toString().replace('\\', '/')
+                + ".entitlements");
+        assertNotEquals(model, itsRecord);
+        refused(asked(bob, PRODUCT, itsRecord), "that is not its own");
+        refused(asked(carol, give, itsRecord), "that is not its own");
+        refused(asked(carol, give, model.replace("auth: DelegatedKerberos", "auth: Test")), "the database's own tools give"
+                + " and take rights");
+        refused(asked(carol, give, LIVE + "::Nowhere", model), "is not defined");
     }
 }

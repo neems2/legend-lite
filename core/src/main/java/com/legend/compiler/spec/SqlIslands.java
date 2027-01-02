@@ -53,6 +53,33 @@ final class SqlIslands {
         return meant;
     }
 
+    /** The right that {@code query} gives or takes, where its whole body is one {@code #SQL{...}#} that is a
+     *  {@code GRANT} or a {@code REVOKE}; null for any other query. One that is part of a query is no such statement,
+     *  and the island's own reading refuses it. */
+    static com.legend.compiler.spec.typed.@com.legend.base.Nullable TypedRightsChange rightsChange(ValueSpecification query) {
+        java.util.List<ValueSpecification> body = query instanceof com.legend.protocol.spec.LambdaFunction lf ? lf.body()
+                : java.util.List.of(query);
+        if (body.size() != 1 || !(body.get(0) instanceof SqlIsland island)
+                || island.language() != com.legend.protocol.spec.IslandLanguage.SQL) {
+            return null;
+        }
+        com.legend.protocol.sql.SqlAst.Access access;
+        try {
+            access = com.legend.door.Parse.sqlAccess(island.sql());
+        } catch (com.legend.protocol.sql.SqlSyntaxException e) {
+            throw refusal(island, SqlToPure.refusal(e));
+        }
+        if (access == null) {
+            return null;
+        }
+        com.legend.protocol.sql.SqlAst.Ident to = access.account();
+        return new com.legend.compiler.spec.typed.TypedRightsChange(access.gives(), access.calls(),
+                access.thing().stream().map(com.legend.protocol.sql.SqlAst.Ident::text).toList(),
+                to.quoted() ? to.text() : to.text().toLowerCase(java.util.Locale.ROOT),
+                new com.legend.compiler.element.type.ExprType(com.legend.compiler.element.type.Type.Primitive.STRING,
+                        com.legend.compiler.element.type.Multiplicity.Bounded.ONE));
+    }
+
     /** {@code island}, a SQL island, as the relation expression the translator reads it to mean. */
     private static ValueSpecification translated(SqlIsland island, Function<ValueSpecification, TypedSpec> typeSource,
             ModelContext model, Env env) {
