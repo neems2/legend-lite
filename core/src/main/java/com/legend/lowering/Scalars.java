@@ -2367,10 +2367,13 @@ final class Scalars {
                 : new SqlExpr.Call(SqlFn.PLUS, List.of(e, new SqlExpr.IntLit(1)));
     }
 
-    /** {@code typeName} that reached here: an object's class is asked of what its rows say, which the resolver
-     *  answers where a record holds the object. Of any other value it is refused, never guessed from the type. */
+    /** {@code typeName} or {@code typePath} that reached here: an object's class is asked of what its rows say, which
+     *  the resolver answers where a record holds the object, and a value's where its type says it, which the
+     *  type-checker answers. Of any other value it is refused, never guessed from the type. */
     static NotImplementedException typeNameUnasked(TypedNativeCall n) {
-        return new NotImplementedException("typeName is answered of an object that a JSON record holds: of "
+        String asked = n.callee().qualifiedName();
+        return new NotImplementedException(asked.substring(asked.lastIndexOf(':') + 1)
+                + " is answered of an object that a JSON record holds: of "
                 + n.args().get(0).info().type() + " it is not supported yet");
     }
 

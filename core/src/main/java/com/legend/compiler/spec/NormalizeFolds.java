@@ -71,7 +71,37 @@ public final class NormalizeFolds {
                 && nc.args().get(0) instanceof com.legend.compiler.spec.typed.TypedLambda lam) {
             return lam;
         }
+        if (call instanceof TypedNativeCall asked && asked.args().size() == 1
+                && com.legend.builtin.NativeFn.SubtypeForm.asksTheClass(asked.callee().id())
+                && plainlyThere(asked.args().get(0))
+                && classOfEvery(asked.args().get(0).info().type()) instanceof String path) {
+            boolean byPath = com.legend.builtin.NativeFn.SubtypeForm.of(asked.callee().id()).orElseThrow()
+                    == com.legend.builtin.NativeFn.SubtypeForm.TYPE_PATH;
+            return new com.legend.compiler.spec.typed.TypedCString(
+                    byPath ? path : path.substring(path.lastIndexOf(':') + 1), asked.info());
+        }
         return call;
+    }
+
+    /** The primitive types that have no type under them: a value of one is of no other. */
+    private static final java.util.Set<Type.Primitive> LEAVES = java.util.EnumSet.of(Type.Primitive.STRING,
+            Type.Primitive.BOOLEAN, Type.Primitive.INTEGER, Type.Primitive.FLOAT, Type.Primitive.DECIMAL,
+            Type.Primitive.STRICT_DATE, Type.Primitive.DATE_TIME);
+
+    /** The path of the one class that every value of {@code type} is of, as Pure's {@code elementToPath} writes it:
+     *  an enumeration's, or that of a primitive with no type under it. Null where a value's class is its own to say
+     *  (an object's, a Number's, a Date's). */
+    private static @com.legend.base.Nullable String classOfEvery(Type type) {
+        return type instanceof Type.EnumType values ? values.fqn()
+                : type instanceof Type.Primitive p && LEAVES.contains(p) ? p.typeName() : null;
+    }
+
+    /** Whether {@code n} is one value that is there by what is written: a literal, a variable, or a read of
+     *  properties from one, each holding one. Nothing in it can fail, so its class is known without running it. */
+    private static boolean plainlyThere(TypedSpec n) {
+        return Multiplicity.Bounded.ONE.equals(n.info().multiplicity())
+                && (n instanceof com.legend.compiler.spec.typed.TypedPropertyAccess read ? plainlyThere(read.source())
+                        : n.children().isEmpty());
     }
 
     public static TypedSpec fold(TypedSpec call) {

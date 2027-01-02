@@ -984,7 +984,9 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **Over tables a checked fetch's source shows the declared class's values alone,** where the mapping reads a row as
   a subclass: nothing of the subclass is added to it, and nothing that only a `match` arm reads. What legend-engine
   shows there was not asked.
-- **Refused by name, for now:** `typeName()`; a `match` over a list; a set whose source is a subclass of another
+- **Refused by name, for now:** `typeName()` and `typePath()` of a value whose type does not say its class (a
+  `Number`, a `Date`: Pure names the value's own class, legend-engine the property's); a `match` over a list; a set
+  whose source is a subclass of another
   set's. **Fails as "not mapped", for now:** a line that reads an object a subclass holds
   (`$src->cast(@Sub).lead.name`).
 - **Measured:** legend-engine 4.145.0, 2026-12-30
