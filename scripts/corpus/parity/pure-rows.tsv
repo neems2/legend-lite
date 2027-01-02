@@ -745,11 +745,11 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::mode
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithMilestonedTargetAndNonMilestonedSource	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithMilestonedTargetAndNonMilestonedSourceWithAllVersions	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithMilestonedTargetAndNonMilestonedSourceWithVariableDate	same	same	
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithNestedManyMilestonedTargetAndNonMilestonedSource	same	refused	a model connection of objects as the source
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithNestedManyMilestonedTargetAndNonMilestonedSource	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithNestedMilestonedTargetAndMilestonedSource	same	refused	unnamed: TypeInferenceException: in function 'meta::pure::mapping::modelToModel::test::alloy::milestoning::mo
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithNestedMilestonedTargetAndNonMilestonedSource	same	refused	a model connection of objects as the source
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithNestedMilestonedTargetAndNonMilestonedSourceWithVariableDate	same	refused	a model connection of objects as the source
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithNestedOptionalMilestonedTargetAndNonMilestonedSource	same	refused	a model connection of objects as the source
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithNestedMilestonedTargetAndNonMilestonedSource	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithNestedMilestonedTargetAndNonMilestonedSourceWithVariableDate	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithNestedOptionalMilestonedTargetAndNonMilestonedSource	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithNonMilestonedTargetAndMilestonedSource	same	refused	unnamed: DataError: Cannot cast a collection of size N to multiplicity [N]
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithNonMilestonedTargetAndNonMilestonedSource	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithProcessingTemporalTargetAndNonMilestonedSource	same	same	

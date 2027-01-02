@@ -12,7 +12,7 @@ corpus	DuckDB	meta::pure::graphFetch::tests::XStore::ordered	0	0	0	0	0	0
 corpus	DuckDB	meta::pure::graphFetch::tests::XStoreUnion::inMemoryAndRelational	0	0	536	0	0	0
 corpus	DuckDB	meta::pure::graphFetch::tests::m2m2r::milestoning::milestonedSourceToMilestonedTargetProperty	1	517	8586	1	0	0
 corpus	DuckDB	meta::pure::graphFetch::tests::m2m2r::milestoning::milestonedSourceToNonMilestonedTargetProperty	3	1234	22934	3	0	2
-corpus	DuckDB	meta::pure::graphFetch::tests::m2m2r::milestoning::nonMilestonedSourceToMilestonedTargetProperty	1	408	7191	1	0	0
+corpus	DuckDB	meta::pure::graphFetch::tests::m2m2r::milestoning::nonMilestonedSourceToMilestonedTargetProperty	1	420	7516	1	0	0
 corpus	DuckDB	meta::pure::lineage::scanColumns::test	0	0	0	0	0	1
 corpus	DuckDB	meta::pure::lineage::scanRelations::test	0	0	0	0	0	0
 corpus	DuckDB	meta::pure::router::preeval::tests	0	0	0	0	0	1
@@ -325,7 +325,7 @@ corpus	H2	meta::pure::graphFetch::tests::XStore::ordered	0	0	0	0	0	4
 corpus	H2	meta::pure::graphFetch::tests::XStoreUnion::inMemoryAndRelational	0	0	0	0	0	4
 corpus	H2	meta::pure::graphFetch::tests::m2m2r::milestoning::milestonedSourceToMilestonedTargetProperty	1	547	9153	1	0	0
 corpus	H2	meta::pure::graphFetch::tests::m2m2r::milestoning::milestonedSourceToNonMilestonedTargetProperty	3	1316	24619	3	0	2
-corpus	H2	meta::pure::graphFetch::tests::m2m2r::milestoning::nonMilestonedSourceToMilestonedTargetProperty	1	430	7742	1	0	0
+corpus	H2	meta::pure::graphFetch::tests::m2m2r::milestoning::nonMilestonedSourceToMilestonedTargetProperty	1	446	8075	1	0	0
 corpus	H2	meta::pure::lineage::scanColumns::test	0	0	0	0	0	1
 corpus	H2	meta::pure::lineage::scanRelations::test	0	0	0	0	0	0
 corpus	H2	meta::pure::router::preeval::tests	0	0	0	0	0	1
