@@ -901,6 +901,12 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
   `$src.lead->instanceOf(Sub)`, `f($src.lead)` whose body matches. Refused by name. A list kept by its class
   (`$src.staff->filter(x|$x->instanceOf(Sub))`) and one such object handed to the subclass's set answer.
 - **A `match` over a list:** refused by name.
+- **A record that lacks a value its class requires.** A JSON record with no `name` where the class says
+  `name: String[1]` is read with nothing there (`"name": null`), checked and not. Legend-engine raises of a plain
+  fetch (`Invalid multiplicity for name: expected [1] found [0]`) and shows that as the source's defect of a checked
+  one, its value nothing. On `main` before `typePath()`; found by its trial (2027-01-02) and marked wrong in the
+  suite (`use-cases/type-names`: `X/missing`, `X/missingValue` and their checked forms). It belongs with the rules
+  of a checked fetch (the order's row 5).
 - **A checked fetch's source, of an object read only for its class.** A line that asks an object's class and no
   value of it (`$src.product->typeName()`, `$src.product->instanceOf(Fx)`) leaves the object out of the source's
   value; legend-engine shows it, empty (`"product": {}`). On `main` before `typePath()`; found by its trial
@@ -908,10 +914,11 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
   `K/isOfChecked`).
 - **`typeName()` and `typePath()`** name the class an object is read as, of an object that a JSON record holds (a
   JSON column's, or a record that a mapping written in Pure reads), and the type of a plain value whose type says its
-  class (an enumeration's value, a String, an Integer: `use-cases/type-names`, 2027-01-02). Left, each refused by name:
-  a value whose type does not say its class (a `Number` or a `Date` property: Pure names the value's own class,
-  legend-engine the property's declared type), a decimal literal, a value worked out or held to one by `toOne()`, an
-  object that a mapping written in Pure makes (legend-engine names its class). Also refused by name: of one item of a
+  class (an enumeration's value, a String, an Integer: `use-cases/type-names`, 2027-01-02), where the value is there;
+  of one that is not there it is nothing. Left, each refused by name: a value whose type does not say its class (a
+  `Number` property, and a `Date` one of a JSON record: Pure names the value's own class, legend-engine the
+  property's declared type), a decimal literal, an object that a mapping written in Pure makes (legend-engine names
+  its class). Also refused by name: of one item of a
   list taken by its place, of a row of a table, and of a source object that tables with an inheritance map
   (`object-space use of the instance variable … other than property access`). On a JSON column legend-engine's SQL
   writes the record's `"@type"` as it stands: the pending row `json-column-type-name`, on which four of its tests ride.

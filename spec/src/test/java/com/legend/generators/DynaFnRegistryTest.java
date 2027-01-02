@@ -114,8 +114,10 @@ class DynaFnRegistryTest {
      *  their bodies withheld): encodeUrl and decodeUrl's one-argument forms (PreludeGenerator's
      *  ENGINE_DECLARED_FUNCTIONS). 139 -> 138 (2026-12-24): convertTimeZone declared and lowered. 138 -> 137
      *  (2026-12-31, model to model's JSON column pieces): typeName declared (metaExtension.pure:850) and answered of an
-     *  object that a JSON record holds, which twelve of legend-engine's JSON column tests ask. */
-    static final int UNDECLARED_ENGINE_IDS_MAX = 137;
+     *  object that a JSON record holds, which twelve of legend-engine's JSON column tests ask. 137 -> 136 (2027-01-02,
+     *  model to model's rest of subtypes): typePath declared beside it (metaExtension.pure:855) and answered where
+     *  typeName is, which three of legend-engine's model to model tests ask. */
+    static final int UNDECLARED_ENGINE_IDS_MAX = 136;
 
     /** The compiler extensions' handler ids the platform declares nowhere: shrink-only, a census of its own beside
      *  Handlers.java's. 45 when the extensions' handlers joined the registry lite reads (2026-12-20: legend-engine's

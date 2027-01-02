@@ -1,4 +1,4 @@
-The class of a value by typeName() and typePath(): of an object a JSON record holds (at a record's root, inside it, in a JSON column), of one whose class has no properties of its own, and of a plain value whose type says its class. Asked of legend-engine and of legend-pure's own run (2027-01-02); refused by name where the type does not say it (a Number, a Date, a value worked out).
+The class of a value by typeName() and typePath(): of an object a JSON record holds (at a record's root, inside it, in a JSON column), of one whose class has no properties of its own, and of a plain value whose type says its class. Asked of legend-engine and of legend-pure's own run (2027-01-02); refused by name where the type does not say it (a Number, a Date of a JSON record).
 @@model Mroot
 ###Pure
 Enum troot::Side { Buy, Sell }
@@ -620,11 +620,17 @@ s::Order.all()->project([x|$x.id, x|$x.qty->typeName()],['k','n'])
 @@q T ofADate t::RT
 s::Order.all()->project([x|$x.id, x|$x.on->typePath()],['k','n'])
 @@a
-!! NotImplementedException: typePath is answered of an object that a JSON record holds: of STRICT_DATE it is not supported yet
+[1, StrictDate]
+[2, StrictDate]
+[3, StrictDate]
+[4, StrictDate]
 @@q T ofAValueHeldToOne t::RT
 s::Order.all()->project([x|$x.id, x|$x.nick->toOne()->typeName()],['k','n'])
 @@a
-!! NotImplementedException: typeName is answered of an object that a JSON record holds: of STRING it is not supported yet
+[1, String]
+[2, null]
+[3, String]
+[4, null]
 @@q T ofAValueThatMayBeAbsent t::RT
 s::Order.all()->project([x|$x.id, x|$x.nick->typeName()],['k','n'])
 @@a
@@ -632,7 +638,10 @@ s::Order.all()->project([x|$x.id, x|$x.nick->typeName()],['k','n'])
 @@q T ofAValueWorkedOut t::RT
 s::Order.all()->project([x|$x.id, x|($x.id + 1)->typeName()],['k','n'])
 @@a
-!! NotImplementedException: typeName is answered of an object that a JSON record holds: of INTEGER it is not supported yet
+[1, Integer]
+[2, Integer]
+[3, Integer]
+[4, Integer]
 @@q T inAFilterOfAValue t::RT
 s::Order.all()->filter(x|$x.side->typeName() == 'Side')->project([x|$x.id],['k'])
 @@a
@@ -689,7 +698,6 @@ e::C.all()->graphFetchChecked(#{e::C{id,tax}}#)->serialize(#{e::C{id,tax}}#)
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"product\":{\"@type\":\"Fx\",\"pair\":\"EUR/USD\"}}"},"value":{"id":1}},"value":{"id":1,"tax":"Fx[e::Fx]"}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"product\":{\"@type\":\"e::Swap\",\"leg\":\"L\"}}"},"value":{"id":2}},"value":{"id":2,"tax":"Swap[e::Swap]"}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"product\":{}}"},"value":{"id":3}},"value":{"id":3,"tax":"Prod[e::Prod]"}}]
-@@wrong the source's value leaves out the object read only for its class; legend-engine shows it, empty (FOLLOW-UPS.md)
 @@on h2
 !! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 @@on sqlite
@@ -841,7 +849,6 @@ k::C.all()->graphFetchChecked(#{k::C{id,tax}}#)->serialize(#{k::C{id,tax}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"product\":{\"@type\":\"Fx\",\"n\":\"p\",\"pair\":\"EUR/USD\"}}"},"value":{"id":1}},"value":{"id":1,"tax":"Fx"}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":3,\"product\":{\"n\":\"q\"}}"},"value":{"id":3}},"value":{"id":3,"tax":"Prod"}}]
-@@wrong the source's value leaves out the object read only for its class; legend-engine shows it, empty (FOLLOW-UPS.md)
 @@on h2
 !! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 @@on sqlite
@@ -851,7 +858,57 @@ k::I.all()->graphFetchChecked(#{k::I{id,fx}}#)->serialize(#{k::I{id,fx}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"product\":{\"@type\":\"Fx\",\"n\":\"p\",\"pair\":\"EUR/USD\"}}"},"value":{"id":1}},"value":{"id":1,"fx":true}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":3,\"product\":{\"n\":\"q\"}}"},"value":{"id":3}},"value":{"id":3,"fx":false}}]
-@@wrong the source's value leaves out the object read only for its class; legend-engine shows it, empty (FOLLOW-UPS.md)
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@model X
+###Pure
+Enum x::Side { Buy, Sell }
+Class x::Trade { id: Integer[1]; side: x::Side[1]; name: String[1]; }
+Class x::S { id: Integer[1]; s: String[1]; n: String[1]; }
+Class x::V { id: Integer[1]; name: String[1]; }
+###Mapping
+Mapping x::M (
+*x::S: Pure { ~src x::Trade id: $src.id, s: $src.side->typeName(), n: $src.name->typePath() }
+*x::V: Pure { ~src x::Trade id: $src.id, name: $src.name }
+)
+###Connection
+JsonModelConnection x::J { class: x::Trade; url: 'data:application/json,[{"id":1,"side":"Buy","name":"a"},{"id":2}]'; }
+###Runtime
+Runtime x::RT { mappings: [x::M]; connections: [ ModelStore: [ j: x::J ] ]; }
+@@q X missing x::RT
+x::S.all()->graphFetch(#{x::S{id,s,n}}#)->serialize(#{x::S{id,s,n}}#)
+@@a
+[{"id":1,"s":"Side","n":"String"}]
+[{"id":2,"s":null,"n":null}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q X missingChecked x::RT
+x::S.all()->graphFetchChecked(#{x::S{id,s,n}}#)->serialize(#{x::S{id,s,n}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"side\":\"Buy\",\"name\":\"a\"}"},"value":{"id":1,"name":"a","side":"Buy"}},"value":{"id":1,"s":"Side","n":"String"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2}"},"value":{"id":2,"name":null,"side":null}},"value":{"id":2,"s":null,"n":null}}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q X missingValue x::RT
+x::V.all()->graphFetch(#{x::V{id,name}}#)->serialize(#{x::V{id,name}}#)
+@@a
+[{"id":1,"name":"a"}]
+[{"id":2,"name":null}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q X missingValueChecked x::RT
+x::V.all()->graphFetchChecked(#{x::V{id,name}}#)->serialize(#{x::V{id,name}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"side\":\"Buy\",\"name\":\"a\"}"},"value":{"id":1,"name":"a"}},"value":{"id":1,"name":"a"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2}"},"value":{"id":2,"name":null}},"value":{"id":2,"name":null}}]
 @@on h2
 !! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 @@on sqlite
