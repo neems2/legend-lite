@@ -463,6 +463,9 @@ gives and takes rights; its check is the connection's guard. The review of #818 
 we need that", asked "May I land pull request #818 on `main` as built, with a `GRANT` riding the ordinary query road
 instead of a door of its own?". What `--entitlements` does was explained to them after.
 
+**Landed** on the user's yes, 2027-01-02: "Yes land and keep going, this is excellent work, let's get it to done!", asked
+"With `--entitlements` explained, may I land pull request #818 on `main` as built?" (#818, merged as 40e8ef0edd).
+
 Point 2 above said, as first signed, that a `GRANT` "has a door of its own, beside the one that carries a deploy and a
 load", and that each guard list naming the doors takes a row. Built so, it worked, and the one-seam scoreboard
 counted two more calls into hooks from outside their place: one into the server's runner and one into the result
@@ -487,16 +490,16 @@ What is built instead, and what point 2, the downsides and the proof above now s
 **Not signed.** Put to the user with the second pull request: "May a deploy and a load send these forms of statement
 on the server's DuckDB, each checked as below?"
 
-The second pull request ran a deploy and a load through the server's call for commands, on its DuckDB over Iceberg
-tables, with the check writing down each statement and refusing none: 68 statements (45 of the deploy, 23 of the
-load). They are of the forms below, and the list of point 5 now holds them. A statement in none of them is checked as
+The second pull request ran a deploy, a load and a refresh through the server's call for commands, on its DuckDB over
+Iceberg tables, with the check writing down each statement and refusing none: 102 statements (45 of the deploy, 23 of
+the load, 34 of the refresh). They are of the forms below, and the list of point 5 now holds them. A statement in none of them is checked as
 a read, which refuses whatever is not one.
 
 | What is sent | What its account needs |
 |---|---|
 | A read | `SELECT` on each table and view it names, `EXECUTE` on each function |
 | `SET VARIABLE` of one of four names lite uses | what its value reads |
-| The session's own temporary tables (`__made`, `__landed_<n>`, `__batch`): made, filled, dropped | what fills one reads |
+| The session's own temporary tables (`__made`, `__landed_<n>`, `__batch`, `__read`, `__rows`): made, filled, dropped | what fills one reads |
 | `CREATE SCHEMA IF NOT EXISTS` | `CREATE` on the schema |
 | `CREATE TABLE IF NOT EXISTS` with columns and their types alone; `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` | `CREATE` on its schema |
 | `CREATE OR REPLACE VIEW ... AS` a read; `CREATE OR REPLACE MACRO ... AS TABLE` a read; `COMMENT ON` one; `DROP` of a view, a function or a table | `CREATE` on its schema, and what the read names |
@@ -527,9 +530,23 @@ checked and no more.
 
 **`rights` prints this database's lists.** The deploying account: `CREATE` on each schema, `EXECUTE` on the four
 lists, `SELECT` on each table and on each view it makes (there are no owners here, so a deploy that asks what it made
-before needs the right like anybody). Each loading account: `EXECUTE` on the list of tables, and `SELECT`, `INSERT`
-and `UPDATE` on its ingest's tables as each is used. A loading account has no `CREATE`, so it makes nothing lasting
-(9.3), and a load's record says who ran it by the name in their ticket (9.12).
+before needs the right like anybody). Each account that loads or refreshes: `EXECUTE` on the list of tables, and
+`SELECT`, `INSERT` and `UPDATE` on its ingest's tables and on those its views read, as each is used. Such an account
+has no `CREATE`, so it makes nothing lasting (9.3), and a load's record says who ran it by the name in their ticket
+(9.12).
+
+**One right was missing from the list on a catalog, on every database that lands in one.** There a table's key is
+read from the record of its batches, and that read was not written down with a batch's others: whoever refreshes a
+view was not told to be given `SELECT` on the record of each table the view reads. The first refresh through the
+server by an account holding its list alone found it. The read is written down now where the check is planned, so
+the list of a refreshing account has the line, on Snowflake's Iceberg tables too.
+
+**Closing DuckDB off was tried, and is not built here.** With DuckDB told to open nothing but the catalog's address
+and the folders of the test (`allowed_directories`, then `enable_external_access = false`), every case of the
+server's test passed, a deploy and a load over Iceberg among them. Without the catalog's address in that list the
+catalog is not reached. To build it, the server must know as it starts where each catalog keeps its tables' files
+and which key signs it in, so that every catalog is opened before the lock: three more words in `--iceberg`. It turns
+no step of the 55, so by the trial's rule it is put to the user: its own pull request, next after this one.
 
 **The downsides.**
 
@@ -544,8 +561,9 @@ and `UPDATE` on its ingest's tables as each is used. A loading account has no `C
 - **`DELETE` is a right that nothing uses yet.** Only a load into the server's own file sends one: its form comes with
   the fifth pull request.
 
-**The proof:** a deploy and a load sent to the server by accounts that hold exactly their lists, and refused before;
-the loading account refused a deploy and the deploying account refused a load; the load's record naming its account;
+**The proof:** a deploy, a load and a refresh sent to the server by accounts that hold exactly their lists, and refused
+before; the loading account refused a deploy, the deploying account refused a load, and an account given nothing
+refused a refresh; the load's record naming its account;
 each form held to its head and its one read; a text set and run inside one text refused by what it reads; a file
 named in a statement refused.
 
@@ -563,7 +581,7 @@ later, and what changes this page is put to the user first.
 2. **Deploy, load and refresh as the person.** It starts from the count of every statement that a deploy and a load
    send (made on 2 January: 253 and 783 statements), tries to do without the kept text, and brings the user the list
    of forms (the section above, asked and not signed). It adds the rights to add to and change a table and to make
-   things in a schema, and closes DuckDB off.
+   things in a schema. Closing DuckDB off was tried there and is asked as a pull request of its own, next after it.
 3. **A query names what is deployed as the database does.**
 4. **The week as a test on every pull request,** over Iceberg tables.
 5. **The same week over the server's own file.**
