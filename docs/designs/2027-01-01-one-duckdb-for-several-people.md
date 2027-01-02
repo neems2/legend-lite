@@ -319,8 +319,18 @@ The server's setting (its file, its catalogs, its realm, its entitlements accoun
 process, `com.legend.caller.Shared`, in the library that already carries who is asking, which the server and the run
 both reach. It is said once as the server starts and read by every run, whatever way its request came in: a run that a
 request could start without it would open the file unchecked. So it is one row of the register of static state
-(`SystemArchitectureTest.STATIC_STATE`). The run's check of each statement is the warehouse's, now a library that both
-use, so `tools/deps/core-layers.txt` lets `exec` reach `//duckdb:duckdb_check`.
+(`SystemArchitectureTest.STATIC_STATE`).
+
+The check of each statement (point 5) is the warehouse's, now a library that both use. The connection itself asks it
+before it sends any text, as its guard (`com.legend.duckdb.check.PersonGuard`, which the binding's `DuckConnection`
+asks in the one place every text goes by), so nothing is sent past it whoever sends, and a refusal comes back as a
+database's does. DuckDB has no accounts and no hook that checks a name as it is resolved, so this is the place nearest
+to one. The guard's own questions to DuckDB (its parse of the text, a deployed function's text, its list of functions)
+are fixed texts with bound parameters and are in no plan: a plan does not know who asks, and a check carried by what
+it checks guards only the plans that carry it. The run code sends only a plan's statements, as the charter says
+(`docs/TENET_CHARTER.md`, A3), and puts the guard on a person's connection as it opens; for that alone
+`tools/deps/core-layers.txt` lets `exec` reach `//duckdb:duckdb_check` and `ArchitectureTest.EXEC_MAY_REACH` names the
+package.
 
 Two more records move with the pull request, as for every new test file of lite's own grammar: the parser-equivalence
 ratchet takes a row for each of its two test files (`own_corpus.rejected`, 0 to 1 each).

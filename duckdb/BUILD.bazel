@@ -20,13 +20,13 @@ legend_java_library(
 
 # What a person may run on a DuckDB that several people share: DuckDB's own parse of their statement, walked against
 # what they were given. One library for the warehouse and for lite's server's one DuckDB
-# (docs/designs/2027-01-01-one-duckdb-for-several-people.md, point 5). It asks the database through its caller, so it
-# needs neither binding.
+# (docs/designs/2027-01-01-one-duckdb-for-several-people.md, point 5). The check asks the database through its caller;
+# beside it is the guard that a connection of the binding asks before it sends a person's statement.
 legend_java_library(
     name = "duckdb_check",
     srcs = glob(["src/main/java/com/legend/duckdb/check/*.java"]),
     visibility = ["//core:__pkg__", "//warehouse:__pkg__"],
-    deps = ["//base", "//json"],
+    deps = [":duckdb", "//base", "//json"],
 )
 
 # DuckDB's native library for this platform, out of the pinned JDBC jar (2.0.1.0): the C API the binding calls, loaded

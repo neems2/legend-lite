@@ -132,9 +132,10 @@ setup	base cache compiler error execution_plan model protocol sql sql_dialect
 # exec reaches Apache Commons Pool's jar, the pool it keeps a server database's connections, its in-memory databases and
 # its database files' holders in, in every process that runs exec.
 # 2027-01-01 (docs/designs/2027-01-01-one-duckdb-for-several-people.md, point 5, signed 2027-01-01): exec reaches
-# //duckdb:duckdb_check (below core, beside the binding): what a person may run on a DuckDB that several
-# people share, read from DuckDB's own parse. It is the warehouse's check, moved into a library that both use, and it
-# stands where exec sends a statement; no other layer of core reaches it.
+# //duckdb:duckdb_check (below core, beside the binding): the guard of a connection that answers for one person on a
+# DuckDB that several people share, and the check it makes, read from DuckDB's own parse (the warehouse's, moved into a
+# library that both use). The connection asks its guard before it sends a statement; exec puts the guard on a person's
+# connection as it opens and does nothing else with it. No other layer of core reaches it.
 exec	//duckdb:duckdb_check @@+product_jars+commons_pool2//jar:jar base cache caller diagnostics duckdb error execution_plan json result sql values
 # 2026-11-08 (docs/PLAN_AS_DATA_2026_11_07.md, step 3, the user's ruling): `exec_program`, the program runner -- the exec
 # package's program half, its own target; the driver reaches it.

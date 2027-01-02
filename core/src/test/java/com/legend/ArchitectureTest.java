@@ -2292,11 +2292,12 @@ final class ArchitectureTest {
             // on base alone, taken out of base because the plan side sees base; it plans nothing, and nothing that plans
             // may name it (CALLER_AT_THE_RUN)
             "com.legend.caller",
-            // 2027-01-01 (docs/designs/2027-01-01-one-duckdb-for-several-people.md, point 5, its first pull request): what a
-            // person may run on a DuckDB that a server keeps for several people -- DuckDB's own parse of the statement
-            // about to be sent, walked against what they were given, and the closed list of statement forms. The
-            // warehouse's check, now a library on base and json that both use (//duckdb:duckdb_check; core-layers.txt's
-            // exec line names it): it plans nothing, and asks the database through the session that sends
+            // 2027-01-01 (docs/designs/2027-01-01-one-duckdb-for-several-people.md, point 5, its first pull request): the
+            // guard of a person's connection to a DuckDB that a server keeps for several people (PersonGuard), which exec
+            // puts on as it opens the connection and does nothing else with. The connection asks it before it sends a
+            // statement: DuckDB's own parse of the text, walked against what the person was given, and the closed list
+            // of statement forms. The warehouse's check, now a library that both use (//duckdb:duckdb_check;
+            // core-layers.txt's exec line names it): it plans nothing
             "com.legend.duckdb.check");
 
     /* EXEC_PLANNING_REFERENCES, the ratchet of exec's reaches into planning (2026-10-09 to 2026-10-30): sixteen rows at

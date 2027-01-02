@@ -95,11 +95,6 @@ public final class DuckDbSessions {
         private final boolean owning;
         private final Sessions.@Nullable FileFolder folder;
         private final SessionState state = new SessionState();
-        /** Who its statements are checked for, on a server's one DuckDB; none on any other. Said once, before the
-         *  session sends a statement. */
-        private final java.util.concurrent.atomic.AtomicReference<DuckDbStatements.@Nullable Asks> asks =
-                new java.util.concurrent.atomic.AtomicReference<>();
-
         Native(DuckConnection c, boolean owning, Sessions.@Nullable FileFolder folder) {
             this.c = c;
             this.owning = owning;
@@ -118,11 +113,23 @@ public final class DuckDbSessions {
 
         @Override
         void asks(com.legend.caller.Shared shared, String person) {
-            asks.set(new DuckDbStatements.Asks(shared, person));
-            try (com.legend.duckdb.DuckStatement named = c.prepare(com.legend.duckdb.check.ReaderCheck.ASKS_AS)) {
-                named.bindText(1, person);
-                named.execute().close();
-                c.run(com.legend.duckdb.check.ReaderCheck.ASKING);
+            try {
+                com.legend.duckdb.check.PersonGuard.on(c, person, new com.legend.duckdb.check.PersonGuard.Rights() {
+                    @Override
+                    public boolean reads(String who, String catalog, String schema, String name) {
+                        return shared.reads(who, catalog, schema, name);
+                    }
+
+                    @Override
+                    public java.util.@Nullable Set<String> needNoGrant() {
+                        return shared.needNoGrant();
+                    }
+
+                    @Override
+                    public void needNoGrant(java.util.Set<String> listed) {
+                        shared.needNoGrant(listed);
+                    }
+                });
             } catch (DuckException e) {
                 throw connectionError(e);
             }
@@ -130,7 +137,7 @@ public final class DuckDbSessions {
 
         @Override
         Statements statementsWith(SessionState state) {
-            return new DuckDbStatements(c, state, asks.get());
+            return new DuckDbStatements(c, state);
         }
 
         @Override

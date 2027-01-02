@@ -5215,7 +5215,7 @@ legend_java_library(
         "//arrow_ipc",
         "//base",
         "//duckdb",
-        # what a person may run on a DuckDB that a server keeps for several people: exec's check of each statement
+        # the guard that exec puts on a person's connection to a DuckDB that a server keeps for several people
         "//duckdb:duckdb_check",
         "//json",
         "@commons_pool2//jar",

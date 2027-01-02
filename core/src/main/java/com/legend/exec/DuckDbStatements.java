@@ -35,26 +35,14 @@ final class DuckDbStatements implements Statements {
     /** The session's state (its memo of the session statements run, cleared by a rollback: D66), the owning
      *  session's. */
     private final SessionState state;
-    private final @com.legend.base.Nullable Asks asks;
     /** The driver's facts the typed rows are read by, known once {@link #check} has checked the target; null before. */
     private DatabaseConnector.@com.legend.base.Nullable Decoding driver;
     /** The connector of the target's database, known once {@link #check} has checked it; null before. */
     private @com.legend.base.Nullable DatabaseConnector declared;
 
-    /** Who a session's statements are sent for, on the DuckDB that a server keeps for several people. */
-    record Asks(com.legend.caller.Shared shared, String person) {
-    }
-
     DuckDbStatements(DuckConnection c, SessionState state) {
-        this(c, state, null);
-    }
-
-    /** {@code asks}: who each statement is checked for before it is sent, or null for a session that is its runner's
-     *  own. */
-    DuckDbStatements(DuckConnection c, SessionState state, @com.legend.base.Nullable Asks asks) {
         this.c = c;
         this.state = state;
-        this.asks = asks;
     }
 
     /** One act of this session's: a run's (THE WALL's rule 3), on a session that holds no raise its reset failed to
@@ -515,9 +503,6 @@ final class DuckDbStatements implements Statements {
     private <T, X extends Exception> T send(PlannedSql statement, Bind bind, Send how,
             @com.legend.base.Nullable Answer<T, X> answer) throws DuckException, X {
         com.legend.base.RunControl control = com.legend.base.RunScope.control();
-        if (asks != null) {
-            allowed(asks, statement.text());
-        }
         try (var watched = control.watch(c::interrupt); DuckStatement st = c.prepare(statement.text())) {
             if (how == Send.DESCRIBE) {
                 List<Reported> out = new ArrayList<>();
@@ -691,73 +676,5 @@ final class DuckDbStatements implements Statements {
             d *= 10;
         }
         return d;
-    }
-
-    /**
-     * Refuses {@code sql}, about to be sent for the person this session asks for, unless they may run it: it is a
-     * query, or one of the fixed forms that carry a read; the read is one {@code SELECT}, and every table, view and
-     * function that DuckDB's own parse of it names was given to them. A check that cannot be made refuses too.
-     */
-    private void allowed(Asks asks, String sql) {
-        String read = com.legend.duckdb.check.StatementForms.of(sql).read();
-        if (read == null) {
-            return;
-        }
-        com.legend.caller.Shared shared = asks.shared();
-        try {
-            new com.legend.duckdb.check.ReaderCheck(ownFunctions(shared)).check(
-                    new com.legend.duckdb.check.ReaderCheck.Database<DuckException>() {
-                        @Override
-                        public String parsed(String text) throws DuckException {
-                            return java.util.Objects.requireNonNull(
-                                    texts(com.legend.duckdb.check.ReaderCheck.PARSE, text).get(0), "DuckDB's parse");
-                        }
-
-                        @Override
-                        public List<@com.legend.base.Nullable String> macros(String schema, String name)
-                                throws DuckException {
-                            return texts(com.legend.duckdb.check.ReaderCheck.MACROS, schema, name);
-                        }
-                    }, (catalog, schema, name) -> shared.reads(asks.person(), catalog, schema, name), read, "");
-        } catch (com.legend.duckdb.check.ReaderCheck.Denied denied) {
-            throw new com.legend.error.DataError("permission denied: " + asks.person() + " may not run this on the"
-                    + " server's DuckDB (" + denied.getMessage() + ")");
-        } catch (DuckException e) {
-            throw new com.legend.error.DataError("a statement of " + asks.person() + "'s could not be checked against"
-                    + " what they were given, so it was not run: " + e.getMessage(), e);
-        }
-    }
-
-    /** DuckDB's own functions, which need no grant: asked once a server. */
-    private java.util.Set<String> ownFunctions(com.legend.caller.Shared shared) throws DuckException {
-        java.util.Set<String> kept = shared.needNoGrant();
-        if (kept == null) {
-            java.util.Set<String> listed = new java.util.LinkedHashSet<>();
-            texts(com.legend.duckdb.check.ReaderCheck.BUILTINS).forEach(name -> listed.add(
-                    com.legend.duckdb.check.ReaderCheck.norm(java.util.Objects.requireNonNull(name))));
-            shared.needNoGrant(listed);
-            kept = listed;
-        }
-        return kept;
-    }
-
-    /** The first column of what {@code sql} answers, a row's null as null. */
-    private List<@com.legend.base.Nullable String> texts(String sql, String... values) throws DuckException {
-        try (DuckStatement st = c.prepare(sql)) {
-            for (int i = 0; i < values.length; i++) {
-                st.bindText(i + 1, values[i]);
-            }
-            try (DuckResult rows = st.execute()) {
-                List<@com.legend.base.Nullable String> out = new ArrayList<>();
-                for (DuckChunk chunk = rows.next(); chunk != null; chunk = rows.next()) {
-                    try (DuckChunk held = chunk) {
-                        for (int row = 0; row < held.size(); row++) {
-                            out.add(held.vector(0).valid(row) ? held.vector(0).getString(row) : null);
-                        }
-                    }
-                }
-                return out;
-            }
-        }
     }
 }
