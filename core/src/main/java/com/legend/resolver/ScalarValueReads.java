@@ -62,7 +62,7 @@ final class ScalarValueReads {
         Type.RelationType row =
                 new Type.RelationType(List.of(
                         new Type.Column(name, result.type(), cellMult)));
-        return new TypedProject(source,
+        return TypedProject.pures(source,
                 List.of(new TypedFuncCol(name, mapper)),
                 new ExprType(Type.relation(row), valueMult));
     }

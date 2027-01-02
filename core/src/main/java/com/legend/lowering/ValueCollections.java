@@ -40,7 +40,7 @@ public final class ValueCollections {
             TypedSpec source, TypedLambda ml,
             com.legend.compiler.element.type.Type cellType,
             com.legend.compiler.element.type.Multiplicity colMult) {
-        return new com.legend.compiler.spec.typed.TypedProject(source,
+        return com.legend.compiler.spec.typed.TypedProject.pures(source,
                 List.of(new com.legend.compiler.spec.typed.TypedFuncCol(
                         "value", ml)),
                 new com.legend.compiler.element.type.ExprType(

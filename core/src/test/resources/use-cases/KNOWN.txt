@@ -180,29 +180,7 @@ sheet-lists: T/WithOwnercol	wrong	not what legend-pure answers
 sheet-lists: T/WithOwnerjoined	refused	NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing 
 sheet-lists: T/Writtencol	wrong	not what legend-pure answers
 sheet-lists: T/Writtenholds on h2	refused	DialectCapability: collection exists reached a dialect without a list-predicate encoding
-sheet-lists: T/RowsSteprows	wrong	not what legend-pure answers
-sheet-lists: T/RowsSteprowsList	wrong	not what legend-pure answers
-sheet-lists: T/RowsSteprowsOne	wrong	not what legend-pure answers
-sheet-lists: T/RowsSteprowsSize	wrong	not what legend-pure answers
-sheet-lists: T/RowsFilterSteprows	wrong	not what legend-pure answers
-sheet-lists: T/RowsFilterSteprowsList	wrong	not what legend-pure answers
-sheet-lists: T/RowsFilterSteprowsOne	wrong	not what legend-pure answers
-sheet-lists: T/RowsFilterSteprowsSize	wrong	not what legend-pure answers
-sheet-lists: T/RowsMaprows	wrong	not what legend-pure answers
-sheet-lists: T/RowsMaprowsList	wrong	not what legend-pure answers
-sheet-lists: T/RowsMaprowsOne	wrong	not what legend-pure answers
-sheet-lists: T/RowsMaprowsSize	wrong	not what legend-pure answers
-sheet-lists: T/RowsStepSteprows	wrong	not what legend-pure answers
-sheet-lists: T/RowsStepOnerows	wrong	not what legend-pure answers
-sheet-lists: T/RowsSortSteprows	wrong	not what legend-pure answers: the order of its rows alone, which h2 gets right
-sheet-lists: T/RowsCutSteprows	wrong	not what legend-pure answers
-sheet-lists: T/RowsCutSteprowsList	wrong	not what legend-pure answers
-sheet-lists: T/RowsCutSteprowsOne	wrong	not what legend-pure answers
-sheet-lists: T/RowsCutSteprowsSize	wrong	not what legend-pure answers
-sheet-lists: T/RowsStepDroprows	wrong	not what legend-pure answers
-sheet-lists: T/RowsStepDroprowsList	wrong	not what legend-pure answers
-sheet-lists: T/RowsStepDroprowsOne	wrong	not what legend-pure answers
-sheet-lists: T/RowsStepDroprowsSize	wrong	not what legend-pure answers
+sheet-lists: T/RowsSortSteprows	wrong	not what legend-pure answers
 sheet-lists: J/Stepcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists: J/Stepsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists: J/Stepjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 

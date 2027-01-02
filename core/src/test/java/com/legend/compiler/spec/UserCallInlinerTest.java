@@ -186,7 +186,7 @@ class UserCallInlinerTest {
                 java.util.List.of(new com.legend.compiler.spec.typed.TypedAggCol(
                         a.name(), a.map(), a.reduce(), java.util.List.of(
                                 new com.legend.compiler.spec.typed.TypedAggCol.AggOrder(a.map(), false, null)))),
-                gb.info());
+                gb.info(), gb.function());
         var out = new UserCallInliner(specs).inlineBody(java.util.List.of(grafted));
         var g2 = org.junit.jupiter.api.Assertions.assertInstanceOf(
                 com.legend.compiler.spec.typed.TypedGroupBy.class,

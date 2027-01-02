@@ -143,7 +143,6 @@ t::T.all().extras->project(~[x: e|$e.txt])->sort(~x->ascending())
 [x]
 [y]
 [z]
-[null]
 @@q XK rel_filter_pure t::RT
 t::Extra.all()->filter(e|$e.ts->exists(t|$t.name == 'a'))->project(~[x: e|$e.txt])->sort(~x->ascending())
 @@a in order

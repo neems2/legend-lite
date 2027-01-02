@@ -833,6 +833,10 @@ public final class Pure {
         public static final String TO_ONE_AS_THE_DATABASE = PKG + "toOneAsTheDatabase";
         /** L4: legend-engine's {@code slice} of a list: the database's own slice of inverted bounds inside a store query, Pure's raise outside one. */
         public static final String SLICE_AS_THE_DATABASE = PKG + "sliceAsTheDatabase";
+        /** Legend-engine's {@code project} of objects: a row for an object that a step before it leads to none from, inside a store query; Pure's outside one. */
+        public static final String PROJECT_AS_THE_DATABASE = PKG + "projectAsTheDatabase";
+        /** Legend-engine's {@code groupBy} of objects: a row for an object that a step before it leads to none from, inside a store query; Pure's outside one. */
+        public static final String GROUP_BY_OVER_INSTANCES_AS_THE_DATABASE = PKG + "groupByOverInstancesAsTheDatabase";
         /** L4: {@code max} keeping the element its Pure body keeps of a tie of value: the last written of a list, the first of two arguments. */
         public static final String MAX_KEEPING_TIES = PKG + "maxKeepingTies";
         /** L4: A number's {@code min} as its Pure body's left fold: the last written of a tie of value in a list, the first of two arguments. */
@@ -927,6 +931,8 @@ public final class Pure {
             Lite.RANGE_AS_THE_DATABASE,
             Lite.TO_ONE_AS_THE_DATABASE,
             Lite.SLICE_AS_THE_DATABASE,
+            Lite.PROJECT_AS_THE_DATABASE,
+            Lite.GROUP_BY_OVER_INSTANCES_AS_THE_DATABASE,
             Lite.MAX_KEEPING_TIES,
             Lite.MIN_AS_A_FOLD,
             Lite.MIN_AS_A_SORT,
@@ -1014,6 +1020,8 @@ public final class Pure {
         own.add(Lite.RANGE_AS_THE_DATABASE);
         own.add(Lite.TO_ONE_AS_THE_DATABASE);
         own.add(Lite.SLICE_AS_THE_DATABASE);
+        own.add(Lite.PROJECT_AS_THE_DATABASE);
+        own.add(Lite.GROUP_BY_OVER_INSTANCES_AS_THE_DATABASE);
         own.add(Lite.MAX_KEEPING_TIES);
         own.add(Lite.MIN_AS_A_FOLD);
         own.add(Lite.MIN_AS_A_SORT);
@@ -1493,6 +1501,9 @@ public final class Pure {
     public static final NativeFunctionDefinition TO_ONE_AS_THE_DATABASE__T_MANY = signature("native function meta::legend::lite::toOneAsTheDatabase<T>(values:T[*]):T[1];");
     public static final NativeFunctionDefinition TO_ONE_AS_THE_DATABASE__T_MANY__STRING_1 = signature("native function meta::legend::lite::toOneAsTheDatabase<T>(values:T[*], message:meta::pure::metamodel::type::String[1]):T[1];");
     public static final NativeFunctionDefinition SLICE_AS_THE_DATABASE__T_MANY__INTEGER_1__INTEGER_1 = signature("native function meta::legend::lite::sliceAsTheDatabase<T>(set:T[*], start:meta::pure::metamodel::type::Integer[1], end:meta::pure::metamodel::type::Integer[1]):T[*];");
+    public static final NativeFunctionDefinition PROJECT_AS_THE_DATABASE__C_MANY__FUNC_COL_SPEC_ARRAY_1 = signature("native function meta::legend::lite::projectAsTheDatabase<C,T>(cl:C[*], x:meta::pure::metamodel::relation::FuncColSpecArray<{C[1]->meta::pure::metamodel::type::Any[*]}, T>[1]):meta::pure::metamodel::relation::Relation<T>[1];");
+    public static final NativeFunctionDefinition GROUP_BY_OVER_INSTANCES_AS_THE_DATABASE__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_1 = signature("native function meta::legend::lite::groupByOverInstancesAsTheDatabase<C,Z,K,V,R>(cl:C[*], keys:meta::pure::metamodel::relation::FuncColSpecArray<{C[1]->meta::pure::metamodel::type::Any[*]},Z>[1], aggs:meta::pure::metamodel::relation::AggColSpec<{C[1]->K[*]},{K[*]->V[0..1]},R>[1]):meta::pure::metamodel::relation::Relation<Z+R>[1];");
+    public static final NativeFunctionDefinition GROUP_BY_OVER_INSTANCES_AS_THE_DATABASE__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1 = signature("native function meta::legend::lite::groupByOverInstancesAsTheDatabase<C,Z,K,V,R>(cl:C[*], keys:meta::pure::metamodel::relation::FuncColSpecArray<{C[1]->meta::pure::metamodel::type::Any[*]},Z>[1], aggs:meta::pure::metamodel::relation::AggColSpecArray<{C[1]->K[*]},{K[*]->V[0..1]},R>[1]):meta::pure::metamodel::relation::Relation<Z+R>[1];");
     public static final NativeFunctionDefinition MAX_KEEPING_TIES__T_MANY = signature("native function meta::legend::lite::maxKeepingTies<T>(values:T[*]):T[0..1];");
     public static final NativeFunctionDefinition MAX_KEEPING_TIES__T_1_MANY = signature("native function meta::legend::lite::maxKeepingTies<T>(values:T[1..*]):T[1];");
     public static final NativeFunctionDefinition MAX_KEEPING_TIES__T_1__T_1 = signature("native function meta::legend::lite::maxKeepingTies<T>(left:T[1], right:T[1]):T[1];");
@@ -1587,6 +1598,9 @@ public final class Pure {
                 RANGE_AS_THE_DATABASE__INTEGER_1__INTEGER_1__INTEGER_1,
                 TO_ONE_AS_THE_DATABASE__T_MANY, TO_ONE_AS_THE_DATABASE__T_MANY__STRING_1,
                 SLICE_AS_THE_DATABASE__T_MANY__INTEGER_1__INTEGER_1,
+                PROJECT_AS_THE_DATABASE__C_MANY__FUNC_COL_SPEC_ARRAY_1,
+                GROUP_BY_OVER_INSTANCES_AS_THE_DATABASE__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_1,
+                GROUP_BY_OVER_INSTANCES_AS_THE_DATABASE__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1,
                 MAX_KEEPING_TIES__T_MANY, MAX_KEEPING_TIES__T_1_MANY, MAX_KEEPING_TIES__T_1__T_1, MAX_KEEPING_TIES__T_1_MANY__FUNCTION_1,
                 MIN_AS_A_FOLD__T_MANY, MIN_AS_A_FOLD__T_1_MANY, MIN_AS_A_FOLD__T_1__T_1,
                 MIN_AS_A_SORT__T_MANY, MIN_AS_A_SORT__T_1_MANY, MIN_AS_A_SORT__T_1_MANY__FUNCTION_1,
@@ -3348,6 +3362,7 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_GREATEST_KEEPING_TIES = com.legend.model.FunctionId.ofAll(GREATEST_KEEPING_TIES__T_MANY, GREATEST_KEEPING_TIES__T_1_MANY);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_GROUP_BY_COMPUTED_KEYS = com.legend.model.FunctionId.ofAll(GROUP_BY_COMPUTED_KEYS__RELATION_1__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_1, GROUP_BY_COMPUTED_KEYS__RELATION_1__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_GROUP_BY_OVER_INSTANCES = com.legend.model.FunctionId.ofAll(GROUP_BY_OVER_INSTANCES__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_1, GROUP_BY_OVER_INSTANCES__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_GROUP_BY_OVER_INSTANCES_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(GROUP_BY_OVER_INSTANCES_AS_THE_DATABASE__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_1, GROUP_BY_OVER_INSTANCES_AS_THE_DATABASE__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_HAS_SAME_ELEMENTS = com.legend.model.FunctionId.ofAll(HAS_SAME_ELEMENTS__ANY_MANY__ANY_MANY);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_IN_AS_WRITTEN = com.legend.model.FunctionId.ofAll(IN_AS_WRITTEN__ANY_1__ANY_MANY, IN_AS_WRITTEN__ANY_0_1__ANY_MANY);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_IN_AS_WRITTEN_IN_PLACE = com.legend.model.FunctionId.ofAll(IN_AS_WRITTEN_IN_PLACE__ANY_1__ANY_MANY, IN_AS_WRITTEN_IN_PLACE__ANY_0_1__ANY_MANY);
@@ -3394,6 +3409,7 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_PARSE_JSON_LENIENTLY = com.legend.model.FunctionId.ofAll(PARSE_JSON_LENIENTLY__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_PLUS_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(PLUS_AS_THE_DATABASE__DECIMAL_MANY, PLUS_AS_THE_DATABASE__FLOAT_MANY, PLUS_AS_THE_DATABASE__NUMBER_MANY, PLUS_AS_THE_DATABASE__INTEGER_MANY);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_POSITION_OF_THE_DATABASE = com.legend.model.FunctionId.ofAll(POSITION_OF_THE_DATABASE__STRING_1__STRING_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_PROJECT_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(PROJECT_AS_THE_DATABASE__C_MANY__FUNC_COL_SPEC_ARRAY_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_QUOTIENT = com.legend.model.FunctionId.ofAll(QUOTIENT__INTEGER_1__INTEGER_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_QUOTIENT_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(QUOTIENT_AS_THE_DATABASE__INTEGER_1__INTEGER_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_RANGE_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(RANGE_AS_THE_DATABASE__INTEGER_1__INTEGER_1__INTEGER_1);

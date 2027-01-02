@@ -2398,7 +2398,7 @@ public final class StoreResolver {
                                 .Bounded.ZERO_ONE));
             }
             var subRow = new Type.RelationType(subCols);
-            TypedSpec sub = new TypedGroupBy(
+            TypedSpec sub = TypedGroupBy.pures(
                     subSource, keys, aggs,
                     new ExprType(Type.relation(subRow),
                             com.legend.compiler.element.type.Multiplicity
@@ -3021,10 +3021,9 @@ public final class StoreResolver {
             }
         }
         Map<String, Substitution.AssocSub> flattenAssocs = new LinkedHashMap<>();
-        // legend-engine keeps a row for an object that leads to none; a list of values drops it by its empty value, so
-        // that a value that raises is met only by the rows the chain keeps
-        boolean aRowForNone = extent == null && !objects
-                && (top instanceof TypedProject || top instanceof TypedGroupBy);
+        // legend-engine's project and groupBy of objects keep a row for an object that leads to none, its values
+        // empty; Pure's have a row for each object reached, and a value that raises is met only by those
+        boolean aRowForNone = extent == null && !objects && keepsARowForNone(top);
         Stepped stepped = applyFlattenHops(cs, flattenHops, hopReads, flattenHopMany, flatSegs, ops, top,
                 fctx, flattenAssocs, aRowForNone);
         cs = castGate == null ? stepped.rows() : stepped.rows().withCastGate(castGate);
@@ -3086,6 +3085,21 @@ public final class StoreResolver {
         }
         temporal = dates.all();
         return shown;
+    }
+
+    /** Whether {@code top} is a project or a groupBy of objects that means legend-engine's: the rows after a step
+     *  joined on from the left. */
+    private static boolean keepsARowForNone(@com.legend.base.Nullable TypedSpec top) {
+        return top instanceof TypedProject p && Pure.AT_LEGEND_LITE_PROJECT_AS_THE_DATABASE.contains(p.function())
+                || top instanceof TypedGroupBy g
+                && Pure.AT_LEGEND_LITE_GROUP_BY_OVER_INSTANCES_AS_THE_DATABASE.contains(g.function());
+    }
+
+    /** The project of {@code read} that stands for the rows {@code grouped} groups: joined on as the groupBy's are. */
+    static TypedProject rowsGrouped(TypedGroupBy grouped, TypedSpec source, List<TypedFuncCol> read, ExprType info) {
+        return keepsARowForNone(grouped)
+                ? new TypedProject(source, read, info, Pure.AT_LEGEND_LITE_PROJECT_AS_THE_DATABASE.get(0))
+                : TypedProject.pures(source, read, info);
     }
 
     /** A query's rows once its steps are taken, and the last of the steps that leads to rows of its own: an object kept
@@ -3632,7 +3646,7 @@ public final class StoreResolver {
             case TypedProject p -> new TypedProject(base,
                     p.columns().stream().map(col -> new TypedFuncCol(col.name(),
                             sub.apply(col.fn()), col.documentation())).toList(),
-                    p.info());
+                    p.info(), p.function());
             case TypedGroupBy gb -> new TypedGroupBy(base,
                     gb.keys().stream().map(k -> new TypedGroupBy.GroupKey(k.column(),
                             Optional.of(sub.apply(k.fn().orElseThrow(() ->
@@ -3642,7 +3656,7 @@ public final class StoreResolver {
                                             + " extraction lambda is not supported"
                                             + " yet")))))).toList(),
                     gb.aggs().stream().map(subAgg).toList(),
-                    gb.info());
+                    gb.info(), gb.function());
             default -> throw new IllegalStateException("unreachable");
         };
     }

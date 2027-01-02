@@ -780,9 +780,6 @@ z::P.all()->filter(a|$a.id > 1)->filter(b|$b.firm.people.id->min() < 3).pets->pr
 @@q Z two-filters.nobody-has-a-pet z::RT
 z::P.all()->filter(a|$a.id > 1)->filter(b|$b.firm.people.id->max() > 3).pets->project([c|$c.id],['a'])
 @@a
-[null]
-[null]
-[null]
 @@q Z two-filters.a-question-each z::RT
 z::P.all()->filter(a|$a.firm.sites->size() > 1)->filter(b|$b.pets->size() > 1).pets->project([c|$c.id],['a'])
 @@a

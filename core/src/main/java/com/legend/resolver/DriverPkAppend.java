@@ -155,7 +155,7 @@ public final class DriverPkAppend {
         }
         return new TypedProject(p.source(), cols,
                 new ExprType(Type.relation(new Type.RelationType(outCols)),
-                        p.info().multiplicity()));
+                        p.info().multiplicity()), p.function());
     }
 
     /** Multiplicity-erasure wrappers (toOne) and conformance CASTS

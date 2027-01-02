@@ -66,11 +66,12 @@ final class ProjectChecker {
     }
 
     private static TypedSpec projected(Typer t, AppliedFunction modern, java.util.Map<String, String> docs, Env env) {
-        return of(t.checkGeneric(withMappedColumns(modern), env), docs);
+        Application a = t.checkGeneric(withMappedColumns(modern), env);
+        return of(a, docs).meaning(EditionsOwn.function(t, a));
     }
 
-    /** {@code project} applied as {@code a}; {@code docs}: the documentation of the columns that state one. */
-    static TypedSpec of(Application a, java.util.Map<String, String> docs) {
+    /** Pure's {@code project} applied as {@code a}; {@code docs}: the documentation of the columns that state one. */
+    static TypedProject of(Application a, java.util.Map<String, String> docs) {
         List<TypedFuncCol> cols = Args.funcCols(a.args().get(1));
         if (!docs.isEmpty()) {
             // col()'s documentation rides the typed column (the
@@ -79,7 +80,7 @@ final class ProjectChecker {
                     ? new TypedFuncCol(fc.name(), fc.fn(), docs.get(fc.name()))
                     : fc).toList();
         }
-        return new TypedProject(a.args().get(0), cols, clampTdsCells(a.out()));
+        return new TypedProject(a.args().get(0), cols, clampTdsCells(a.out()), a.chosen().id());
     }
 
     /**

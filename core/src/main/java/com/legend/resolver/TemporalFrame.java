@@ -1885,10 +1885,10 @@ final class TemporalFrame {
                     sel.columns(), sel.info());
             case TypedProject pr -> new TypedProject(
                     applyJoinTemporalFilters(pr.source(), cs, dates),
-                    pr.columns(), pr.info());
+                    pr.columns(), pr.info(), pr.function());
             case com.legend.compiler.spec.typed.TypedGroupBy g -> new com.legend.compiler.spec.typed.TypedGroupBy(
                     applyJoinTemporalFilters(g.source(), cs, dates),
-                    g.keys(), g.aggs(), g.info());
+                    g.keys(), g.aggs(), g.info(), g.function());
             case TypedConcatenate cc ->
                     new TypedConcatenate(
                             applyJoinTemporalFilters(cc.left(), cs, dates),
@@ -1991,7 +1991,7 @@ final class TemporalFrame {
                     new TypedDistinct(
                             replaceScan(d.source(), wrap), d.columns(), d.info());
             case TypedProject pr -> new TypedProject(replaceScan(pr.source(), wrap),
-                    pr.columns(), pr.info());
+                    pr.columns(), pr.info(), pr.function());
             // the values a ~distinct set is distinct by, computed over the versions the date selects
             case com.legend.compiler.spec.typed.TypedExtend e ->
                     new com.legend.compiler.spec.typed.TypedExtend(
@@ -1999,7 +1999,7 @@ final class TemporalFrame {
             // a grouped set: the versions the date selects are what it groups
             case com.legend.compiler.spec.typed.TypedGroupBy g ->
                     new com.legend.compiler.spec.typed.TypedGroupBy(
-                            replaceScan(g.source(), wrap), g.keys(), g.aggs(), g.info());
+                            replaceScan(g.source(), wrap), g.keys(), g.aggs(), g.info(), g.function());
             case TypedJoin j ->
                     new TypedJoin(
                             replaceScan(j.left(), wrap),

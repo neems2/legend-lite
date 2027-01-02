@@ -10,7 +10,7 @@ this down so we don't stray, then do it"). Amended that day, after an independen
 legend-engine itself on each question (`docs/records/parity-program-2026-12-23/model-to-model/list-of-nothing/`):
 what changed is under "Amended". Its first part is built (pull request #815): the totals and the joined
 texts (see "As built, 2027-01-01", which also changes two things this page said). The rows after a step are the
-second part.
+second part, built too (see "As built, 2027-01-02: the rows after a step").
 
 ## The problem
 
@@ -212,6 +212,48 @@ One shape answers otherwise than on `main` and has no answer of legend-engine's 
 Pure over classes of the same mapping, with no chain of mappings named in the runtime, read as columns. Legend-engine
 cannot run it (it needs the connection of a chain). Lite places such a mapping's code where legend-engine's own Java
 would run it, so it answers Pure's `0` there in every edition.
+
+## As built, 2027-01-02: the rows after a step
+
+The second part is built as point 3 of "How" says. A typed `project` and a typed `groupBy` hold the function they
+mean, as a slice does (`TypedProject.function`, `TypedGroupBy.function`). Legend-engine's edition's rows turn Pure's
+`project` and `groupBy` of objects into `meta::legend::lite::projectAsTheDatabase` and
+`groupByOverInstancesAsTheDatabase`; outside a store query they are turned back, as every function of the edition is.
+The planner joins a step's objects on from the left for those two functions alone, where it decided by the query's
+shape; a node the planner makes itself means Pure's, and the one it makes to read the rows a `groupBy` groups (a
+union of sets) is joined as the `groupBy` is.
+
+What it answers, person 2 having no orders (legend-engine's own runner on the same questions:
+`list-of-nothing/step-questions.py`, `answers.txt`):
+
+| The query | lite's and Pure's editions | legend-engine's edition, and legend-engine |
+|---|---|---|
+| `Person.all().orders->project([o\|$o.item], ['item'])`, and `project(~[...])` | a row for each order | and a row of no value for person 2 |
+| `Person.all().orders->groupBy([o\|$o.item], [agg(o\|$o.qty, y\|$y->sum())], ...)` | a group for each item | and a group of no key |
+| `Person.all()->filter(p\|$p.id == 2).orders->project(...)` | no row | one row of no value |
+| `Person.all().firm->project(...)`, a step to at most one | a row for each firm reached | and a row for each person with none |
+| `Person.all().orders.parts->project(...)`, two steps | a row for each part | and a row for each order and person with none |
+| `Person.all()->project([p\|$p.id, p\|$p.orders.item], ...)`, a column that reads a list | person 2 kept, the value empty (Pure's own `project`) | the same |
+
+Measured, on DuckDB, H2 and SQLite alike: **45 of `main`'s recorded answers move** in lite's edition, each a row of
+nothing gone (this page said 46): 22 the suite records as wrong that become right (`use-cases/sheet-lists`, judged by
+legend-pure's own answers), 22 the same questions over its dirty data, and `list-of-nothing`'s own. None becomes
+wrong. One thing differs from legend-engine in its edition, as on `main` and as ruled
+(`function-of-a-missing-object`): a column of the kept row that reads nothing of the object, a constant, is empty,
+where legend-engine's SQL writes the constant.
+
+The worked answers move the same way, and only so: 36 of them lose their rows of nothing and nothing else
+(`worked-answers/dated-steps` 22, `mapped-read-on` 12, `cuts` 1, `mapped-keys` 1). In legend-engine's edition the
+whole suite answers as `main` does, on the three databases. One recorded answer is no better for it: a sort before
+a step (`use-cases/sheet-lists`, `T/RowsSortSteprows`) is not kept by the join, on `main` as now; H2 happened to
+answer in the sorted order while the join kept a row for an owner with none, and answers as DuckDB and SQLite do
+now (`FOLLOW-UPS.md`, "A sort before a step is not kept").
+
+One shape answers otherwise than on `main` in legend-engine's edition: the step's source held in a `let` first
+(`let x = Person.all().orders; $x->project(...)`, or `let x = Person.all(); $x.orders->project(...)`). The call is
+of a variable, outside a store query, so it is Pure's there too, a row for each object reached, where `main` kept
+the row; it is the rule a total of a list held in a `let` follows since the first part. Legend-engine itself cannot
+run it ("Generics not supported (function: meta::pure::tds::project_K_MANY__...)", three questions, `answers.txt`).
 
 ## Amended, 2027-01-01
 

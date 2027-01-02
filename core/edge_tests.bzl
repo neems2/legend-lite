@@ -70,6 +70,8 @@ EDGE_TEST_SRCS = [
     "src/test/java/com/legend/edge/EngineToOneOfNothingTest.java",
     # legend-engine's total and joined text of a list of nothing: no value inside a store query, Pure's outside
     "src/test/java/com/legend/edge/EngineListOfNothingTest.java",
+    # legend-engine's row for an object that a step leads to none from: kept inside a store query, Pure's outside
+    "src/test/java/com/legend/edge/EngineRowsAfterAStepTest.java",
     # a function body's rows named by its code as written, the same in every edition (2026-12-07, the door-parity
     # lanes' move on #159): it types in legend-engine's edition, whose rows the edge installs
     "src/test/java/com/legend/resolver/FunctionBodyScopeIdTest.java",

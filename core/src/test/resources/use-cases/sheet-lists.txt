@@ -1573,37 +1573,29 @@ ask::S.all().orders->project([o|$o.item], ['v'])
 [box]
 [cup]
 [ink]
-[null]
 [pen]
-@@wrong not what legend-pure answers
 @@q T RowsSteprowsList ask::RT
 ask::S.all().orders->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
 @@a
 [box, null]
 [cup, lid]
 [ink, null]
-[null, null]
 [pen, cap]
 [pen, nib]
-@@wrong not what legend-pure answers
 @@q T RowsSteprowsOne ask::RT
 ask::S.all().orders->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
 @@a
 [box, null]
 [cup, Ikea]
 [ink, null]
-[null, null]
 [pen, Bic]
-@@wrong not what legend-pure answers
 @@q T RowsSteprowsSize ask::RT
 ask::S.all().orders->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
 @@a
 [box, 0]
 [cup, 1]
 [ink, 0]
-[null, null]
 [pen, 2]
-@@wrong not what legend-pure answers
 @@q T RowsStepFilterrows ask::RT
 ask::S.all().orders->filter(o|$o.qty > 1)->project([o|$o.item], ['v'])
 @@a
@@ -1634,91 +1626,67 @@ ask::S.all()->filter(s|$s.id > 1).orders->project([o|$o.item], ['v'])
 @@a
 [box]
 [cup]
-[null]
-@@wrong not what legend-pure answers
 @@q T RowsFilterSteprowsList ask::RT
 ask::S.all()->filter(s|$s.id > 1).orders->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
 @@a
 [box, null]
 [cup, lid]
-[null, null]
-@@wrong not what legend-pure answers
 @@q T RowsFilterSteprowsOne ask::RT
 ask::S.all()->filter(s|$s.id > 1).orders->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
 @@a
 [box, null]
 [cup, Ikea]
-[null, null]
-@@wrong not what legend-pure answers
 @@q T RowsFilterSteprowsSize ask::RT
 ask::S.all()->filter(s|$s.id > 1).orders->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
 @@a
 [box, 0]
 [cup, 1]
-[null, null]
-@@wrong not what legend-pure answers
 @@q T RowsMaprows ask::RT
 ask::S.all()->map(s|$s.orders)->project([o|$o.item], ['v'])
 @@a
 [box]
 [cup]
 [ink]
-[null]
 [pen]
-@@wrong not what legend-pure answers
 @@q T RowsMaprowsList ask::RT
 ask::S.all()->map(s|$s.orders)->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
 @@a
 [box, null]
 [cup, lid]
 [ink, null]
-[null, null]
 [pen, cap]
 [pen, nib]
-@@wrong not what legend-pure answers
 @@q T RowsMaprowsOne ask::RT
 ask::S.all()->map(s|$s.orders)->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
 @@a
 [box, null]
 [cup, Ikea]
 [ink, null]
-[null, null]
 [pen, Bic]
-@@wrong not what legend-pure answers
 @@q T RowsMaprowsSize ask::RT
 ask::S.all()->map(s|$s.orders)->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
 @@a
 [box, 0]
 [cup, 1]
 [ink, 0]
-[null, null]
 [pen, 2]
-@@wrong not what legend-pure answers
 @@q T RowsStepSteprows ask::RT
 ask::S.all().orders.parts->project([o|$o.name], ['v'])
 @@a
 [cap]
 [lid]
 [nib]
-[null]
-[null]
-[null]
-@@wrong not what legend-pure answers
 @@q T RowsStepOnerows ask::RT
 ask::S.all().orders.maker->project([o|$o.name], ['v'])
 @@a
 [Bic]
 [Ikea]
-[null]
-[null]
-[null]
-@@wrong not what legend-pure answers
 @@q T RowsSortSteprows ask::RT
 ask::S.all()->filter(s|$s.id > 2)->sortBy(s|-$s.id).orders->project([o|$o.item], ['v'])
 @@a
 [box]
 [cup]
-@@wrong not what legend-pure answers: the order of its rows alone, which h2 gets right
+@@wrong not what legend-pure answers
 @@q T RowsSortSteprowsList ask::RT
 ask::S.all()->filter(s|$s.id > 2)->sortBy(s|-$s.id).orders->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
 @@a
@@ -1738,31 +1706,23 @@ ask::S.all()->filter(s|$s.id > 2)->sortBy(s|-$s.id).orders->project([o|$o.item, 
 ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item], ['v'])
 @@a
 [ink]
-[null]
 [pen]
-@@wrong not what legend-pure answers
 @@q T RowsCutSteprowsList ask::RT
 ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
 @@a
 [ink, null]
-[null, null]
 [pen, cap]
 [pen, nib]
-@@wrong not what legend-pure answers
 @@q T RowsCutSteprowsOne ask::RT
 ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
 @@a
 [ink, null]
-[null, null]
 [pen, Bic]
-@@wrong not what legend-pure answers
 @@q T RowsCutSteprowsSize ask::RT
 ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
 @@a
 [ink, 0]
-[null, null]
 [pen, 2]
-@@wrong not what legend-pure answers
 @@q T RowsStepCutrows ask::RT
 ask::S.all().orders->sortBy(o|$o.qty)->take(2)->project([o|$o.item], ['v'])
 @@a
@@ -1799,34 +1759,26 @@ ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item], ['v'])
 @@a
 [box]
 [cup]
-[null]
 [pen]
-@@wrong not what legend-pure answers
 @@q T RowsStepDroprowsList ask::RT
 ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
 @@a
 [box, null]
 [cup, lid]
-[null, null]
 [pen, cap]
 [pen, nib]
-@@wrong not what legend-pure answers
 @@q T RowsStepDroprowsOne ask::RT
 ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
 @@a
 [box, null]
 [cup, Ikea]
-[null, null]
 [pen, Bic]
-@@wrong not what legend-pure answers
 @@q T RowsStepDroprowsSize ask::RT
 ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
 @@a
 [box, 0]
 [cup, 1]
-[null, null]
 [pen, 2]
-@@wrong not what legend-pure answers
 @@model J
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }

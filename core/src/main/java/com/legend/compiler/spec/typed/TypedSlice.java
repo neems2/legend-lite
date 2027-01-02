@@ -20,7 +20,7 @@ import java.util.List;
  *                 asking: a reader of the node's shape reads none of it
  */
 public record TypedSlice(TypedSpec source, TypedSpec start, TypedSpec stop, ExprType info, FunctionId function)
-        implements TypedRelationOp {
+        implements TypedRelationOp, MeantByItsFunction {
 
     /** Pure's slice of a list. */
     public static final FunctionId OF_A_LIST = FunctionId.of(com.legend.builtin.Pure.SLICE__T_MANY__INTEGER_1__INTEGER_1);
@@ -49,6 +49,7 @@ public record TypedSlice(TypedSpec source, TypedSpec start, TypedSpec stop, Expr
     }
 
     /** This slice meaning {@code function}. */
+    @Override
     public TypedSlice meaning(FunctionId function) {
         return new TypedSlice(source, start, stop, info, function);
     }

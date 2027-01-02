@@ -1738,7 +1738,6 @@ ask::S.all().orders->project([o|$o.item], ['v'])
 [cup]
 [ink]
 [null]
-[null]
 [pen]
 [pen]
 @@q T RowsSteprowsList ask::RT
@@ -1747,7 +1746,6 @@ ask::S.all().orders->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
 [box, null]
 [cup, lid]
 [ink, null]
-[null, null]
 [null, null]
 [pen, nib]
 [pen, nib]
@@ -1760,7 +1758,6 @@ ask::S.all().orders->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
 [cup, Ikea]
 [ink, null]
 [null, null]
-[null, null]
 [pen, Bic]
 [pen, Bic]
 @@q T RowsSteprowsSize ask::RT
@@ -1770,7 +1767,6 @@ ask::S.all().orders->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
 [cup, 1]
 [ink, 0]
 [null, 0]
-[null, null]
 [pen, 0]
 [pen, 3]
 @@q T RowsStepFilterrows ask::RT
@@ -1805,35 +1801,30 @@ ask::S.all()->filter(s|$s.id > 1).orders->project([o|$o.item], ['v'])
 [box]
 [cup]
 [ink]
-[null]
 @@q T RowsFilterSteprowsList ask::RT
 ask::S.all()->filter(s|$s.id > 1).orders->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
 @@a
 [box, null]
 [cup, lid]
 [ink, null]
-[null, null]
 @@q T RowsFilterSteprowsOne ask::RT
 ask::S.all()->filter(s|$s.id > 1).orders->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
 @@a
 [box, null]
 [cup, Ikea]
 [ink, null]
-[null, null]
 @@q T RowsFilterSteprowsSize ask::RT
 ask::S.all()->filter(s|$s.id > 1).orders->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
 @@a
 [box, 0]
 [cup, 1]
 [ink, 0]
-[null, null]
 @@q T RowsMaprows ask::RT
 ask::S.all()->map(s|$s.orders)->project([o|$o.item], ['v'])
 @@a
 [box]
 [cup]
 [ink]
-[null]
 [null]
 [pen]
 [pen]
@@ -1843,7 +1834,6 @@ ask::S.all()->map(s|$s.orders)->project([o|$o.item, o|$o.parts.name], ['v', 'p']
 [box, null]
 [cup, lid]
 [ink, null]
-[null, null]
 [null, null]
 [pen, nib]
 [pen, nib]
@@ -1856,7 +1846,6 @@ ask::S.all()->map(s|$s.orders)->project([o|$o.item, o|$o.maker.name], ['v', 'm']
 [cup, Ikea]
 [ink, null]
 [null, null]
-[null, null]
 [pen, Bic]
 [pen, Bic]
 @@q T RowsMaprowsSize ask::RT
@@ -1866,7 +1855,6 @@ ask::S.all()->map(s|$s.orders)->project([o|$o.item, o|$o.parts->size()], ['v', '
 [cup, 1]
 [ink, 0]
 [null, 0]
-[null, null]
 [pen, 0]
 [pen, 3]
 @@q T RowsStepSteprows ask::RT
@@ -1876,21 +1864,12 @@ ask::S.all().orders.parts->project([o|$o.name], ['v'])
 [nib]
 [nib]
 [null]
-[null]
-[null]
-[null]
-[null]
-[null]
 @@q T RowsStepOnerows ask::RT
 ask::S.all().orders.maker->project([o|$o.name], ['v'])
 @@a
 [Bic]
 [Bic]
 [Ikea]
-[null]
-[null]
-[null]
-[null]
 @@q T RowsSortSteprows ask::RT
 ask::S.all()->filter(s|$s.id > 2)->sortBy(s|-$s.id).orders->project([o|$o.item], ['v'])
 @@a
@@ -1919,13 +1898,11 @@ ask::S.all()->filter(s|$s.id > 2)->sortBy(s|-$s.id).orders->project([o|$o.item, 
 ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item], ['v'])
 @@a
 [null]
-[null]
 [pen]
 [pen]
 @@q T RowsCutSteprowsList ask::RT
 ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
 @@a
-[null, null]
 [null, null]
 [pen, nib]
 [pen, nib]
@@ -1935,14 +1912,12 @@ ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item, o|$o.parts.na
 ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
 @@a
 [null, null]
-[null, null]
 [pen, Bic]
 [pen, Bic]
 @@q T RowsCutSteprowsSize ask::RT
 ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
 @@a
 [null, 0]
-[null, null]
 [pen, 0]
 [pen, 3]
 @@q T RowsStepCutrows ask::RT
@@ -1987,7 +1962,6 @@ ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item], ['v'])
 [box]
 [ink]
 [null]
-[null]
 [pen]
 [pen]
 @@q T RowsStepDroprowsList ask::RT
@@ -1995,7 +1969,6 @@ ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item, o|$o.parts.n
 @@a
 [box, null]
 [ink, null]
-[null, null]
 [null, null]
 [pen, nib]
 [pen, nib]
@@ -2007,7 +1980,6 @@ ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item, o|$o.maker.n
 [box, null]
 [ink, null]
 [null, null]
-[null, null]
 [pen, Bic]
 [pen, Bic]
 @@q T RowsStepDroprowsSize ask::RT
@@ -2016,7 +1988,6 @@ ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item, o|$o.parts->
 [box, 0]
 [ink, 0]
 [null, 0]
-[null, null]
 [pen, 0]
 [pen, 3]
 @@model J

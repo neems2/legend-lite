@@ -360,7 +360,7 @@ final class ListsTogether {
         List<Type.Column> row = new ArrayList<>(Type.requireRelationSchema(p.info().type()).columns());
         on.beside().forEach(k -> row.add(column(k)));
         ExprType info = rows(row);
-        TypedSpec rows = on.done(each(t, info, l -> answer(new TypedProject(l, columns, info), t, context)));
+        TypedSpec rows = on.done(each(t, info, l -> answer(new TypedProject(l, columns, info, p.function()), t, context)));
         return new TypedSelect(rows, p.columns().stream().map(TypedFuncCol::name).toList(), p.info());
     }
 
@@ -403,7 +403,7 @@ final class ListsTogether {
             a.order().forEach(o -> beside(read, o.key()));
         }
         ExprType info = rows(read.stream().map(ListsTogether::column).toList());
-        TypedSpec rows = project(new TypedProject(t.lists().get(0), read, info), t, context);
+        TypedSpec rows = project(StoreResolver.rowsGrouped(g, t.lists().get(0), read, info), t, context);
         if (rows == null) {
             return null;
         }
@@ -417,7 +417,7 @@ final class ListsTogether {
             aggs.add(new TypedAggCol(a.name(), of, a.reduce(), a.order().stream().map(o ->
                     new TypedAggCol.AggOrder(next.get(), o.ascending(), o.nullOrder())).toList()));
         }
-        return new TypedGroupBy(rows, keys, aggs, g.info());
+        return new TypedGroupBy(rows, keys, aggs, g.info(), g.function());
     }
 
     private static boolean isTheObject(TypedLambda l) {
@@ -533,7 +533,7 @@ final class ListsTogether {
         List<TypedFuncCol> columns = new ArrayList<>(List.of(new TypedFuncCol(OBJECT, over(row, g.ofItsRow(row,
                 g.leaves().stream().filter(l -> !names.contains(l.name())).toList())))));
         columns.addAll(shown);
-        return new TypedProject(g.source(), columns, info);
+        return TypedProject.pures(g.source(), columns, info);
     }
 
     // ---- what is done to all of them ---------------------------------------

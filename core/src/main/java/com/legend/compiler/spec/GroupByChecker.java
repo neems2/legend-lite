@@ -76,7 +76,8 @@ final class GroupByChecker {
         List<TypedAggCol> aggs = d == null ? Args.aggCols(a.args().get(2))
                 : GroupLambdaAggs.withOrders(t, Args.aggCols(a.args().get(2)), d.orders(),
                         a.args().get(0), env);
-        return new TypedGroupBy(a.args().get(0), groupKeys(a.args().get(1)), aggs, a.out());
+        return new TypedGroupBy(a.args().get(0), groupKeys(a.args().get(1)), aggs, a.out(),
+                EditionsOwn.function(t, a));
     }
 
     /**
@@ -93,7 +94,8 @@ final class GroupByChecker {
      */
     /** A grouping by key columns with aggregate columns, applied as {@code a}. */
     static TypedSpec of(Application a) {
-        return new TypedGroupBy(a.args().get(0), groupKeys(a.args().get(1)), Args.aggCols(a.args().get(2)), a.out());
+        return new TypedGroupBy(a.args().get(0), groupKeys(a.args().get(1)), Args.aggCols(a.args().get(2)), a.out(),
+                a.chosen().id());
     }
 
     static TypedSpec checkWindowSubset(Typer t, AppliedFunction af, Env env) {

@@ -432,7 +432,7 @@ final class SourceQueries {
                         path.forEach(asRows::remove);
                     }
                 }
-                yield new Plain(new TypedProject(base, columns, p.info()));
+                yield new Plain(new TypedProject(base, columns, p.info(), p.function()));
             }
             case TypedGroupBy g -> {
                 Val s = eval(g.source(), env);
@@ -443,7 +443,7 @@ final class SourceQueries {
                         lambda(a.map(), s, base, env, true), a.reduce(), a.order().stream().map(o ->
                         new TypedAggCol.AggOrder(lambda(o.key(), s, base, env), o.ascending(), o.nullOrder())).toList()))
                         .toList();
-                yield new Plain(new TypedGroupBy(base, keys, aggs, g.info()));
+                yield new Plain(new TypedGroupBy(base, keys, aggs, g.info(), g.function()));
             }
             case TypedSerialize s -> new Plain(trees.serialize(s, env));
             case TypedPropertyAccess pa -> {

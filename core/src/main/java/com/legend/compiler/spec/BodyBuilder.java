@@ -205,7 +205,7 @@ public final class BodyBuilder {
                     t.functionOf(List.of(taken), one, Overloads.AT_MOST_ONE), List.of()));
             made.add(holding(aggregate.name(), one));
         }
-        return new TypedGroupBy(rows, by, reduced, ExprType.one(Type.relation(InferenceKernel.union(
+        return TypedGroupBy.pures(rows, by, reduced, ExprType.one(Type.relation(InferenceKernel.union(
                 new Type.RelationType(held), new Type.RelationType(made)))));
     }
 
