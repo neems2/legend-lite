@@ -1300,11 +1300,10 @@ class PlanTest {
         PERSON + "->select(~[NAME, FIRM])" + EMPLOYED,
         // one total of rows in an order, which each of its totals reads them in
         PERSON + "->sort(~NAME->ascending())->aggregate(~names: x|$x.NAME: y|$y->joinStrings(', '))",
-        // what is said of groups but their order and a cut
-        PERSON + GROUPED + "->filter(x|$x.n > 100)",
-        PERSON + GROUPED + "->extend(~half: x|$x.n / 2)",
-        PERSON + GROUPED + "->select(~n)",
+        // groups of groups, each different group, and a column worked out of their keys alone
         PERSON + GROUPED + "->groupBy(~n, ~firms: x|$x: y|$y->count())",
+        PERSON + GROUPED + "->distinct()",
+        PERSON + GROUPED + "->extend(~loud: x|$x.FIRM->toOne()->toUpper())",
         // a list's function that names its value as the row is named, and one whose table query reads its value
         PERSON + "->extend(~n: x|[1, 2]->map(x|$x + 1)->sum())",
         PERSON + "->extend(~n: x|[1, 2]->map(v|" + FIRM + "->limit(2)->map(f|$f.CITY->length() + $v)->sum())->sum())",
@@ -1492,6 +1491,137 @@ class PlanTest {
                 PERSON + "->aggregate(~n: x|$x.AGE: y|$y->sum())->project(~[twice: g|$g.n * 2])")) {
             assertNotNull(planOf(query), query);
             assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("a condition on groups is in their select, by a key or a total, and two are one")
+    @ValueSource(strings = {"->filter(g|$g.n > 40)", "->filter(g|$g.FIRM == 'a')",
+        "->filter(g|$g.n > 40 && $g.FIRM->isNotEmpty())", "->filter(g|$g.n > 40)->filter(g|$g.FIRM == 'a')"})
+    void aConditionOnGroups(String conditions) {
+        String query = PERSON + GROUPED + conditions;
+        Plan plan = planOf(query);
+        assertNotNull(plan, conditions);
+        assertEquals(List.of(Plan.Read.class, Plan.Group.class), steps(plan).subList(0, 2), conditions);
+        assertTrue(steps(plan).subList(2, plan.steps.size()).stream().allMatch(Plan.Filter.class::equals), conditions);
+        SqlSelect written = written(query);
+        assertNotNull(written.having(), conditions);
+        assertNull(written.where(), conditions);
+        assertEquals(1, written.groupBy().size(), conditions);
+        assertInstanceOf(SqlSource.Table.class, written.from(), conditions);
+    }
+
+    @ParameterizedTest
+    @DisplayName("what follows a condition on groups is said as it is after the groups")
+    @ValueSource(strings = {"->sort(~FIRM->ascending())", "->sort(~n->descending())", "->limit(3)",
+        "->extend(~twice: g|$g.n * 2)", "->project(~[sum: g|$g.n])", "->select(~[n])", "->distinct()",
+        "->groupBy(~n, ~firms: g|$g.FIRM: y|$y->count())", "->rename(~n, ~sum)",
+        "->sort(~n->descending())->limit(3)->extend(~twice: g|$g.n * 2)->sort(~FIRM->ascending())"})
+    void afterAConditionOnGroups(String next) {
+        String query = PERSON + GROUPED + "->filter(g|$g.n > 40)" + next;
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), next);
+    }
+
+    @Test
+    @DisplayName("a condition on groups cut, or on one row of totals, is over them as a table of their own; one that "
+            + "holds a table query is the fold rules'")
+    void aConditionOnGroupsApart() {
+        for (String query : List.of(PERSON + GROUPED + "->limit(2)->filter(g|$g.n > 40)",
+                PERSON + "->aggregate(~n: x|$x.AGE: y|$y->sum())->filter(g|$g.n > 40)")) {
+            assertNotNull(planOf(query), query);
+            SqlSelect written = written(query);
+            assertNull(written.having(), query);
+            assertInstanceOf(SqlSource.Subselect.class, written.from(), query);
+        }
+        String asks = PERSON + GROUPED + "->filter(g|" + FIRM + "->filter(f|$f.F_NAME == $g.FIRM)->size() > $g.n)";
+        assertNull(planOf(asks));
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(asks))));
+    }
+
+    @Test
+    @DisplayName("a column worked out over groups that reads a total is over the groups as a table of their own; one "
+            + "that reads only their keys, or holds a table query, is the fold rules'")
+    void aColumnWorkedOutOverGroups() {
+        for (String column : List.of("~twice: g|$g.n * 2", "~both: g|$g.FIRM->toOne() + $g.n->toString()",
+                "~[twice: g|$g.n * 2, loud: g|$g.FIRM->toOne()->toUpper()]")) {
+            for (String conditions : List.of("", "->filter(g|$g.n > 40)")) {
+                String query = PERSON + GROUPED + conditions + "->extend(" + column + ")";
+                Plan plan = planOf(query);
+                assertNotNull(plan, query);
+                Plan.Rows groups = assertInstanceOf(Plan.Rows.class, plan.steps.get(0), query);
+                assertEquals(Plan.Group.class, steps(groups.plan).get(1), query);
+                SqlSelect written = written(query);
+                assertTrue(written.groupBy().isEmpty(), query);
+            }
+        }
+        for (String column : List.of("~loud: g|$g.FIRM->toOne()->toUpper()",
+                "~more: g|" + FIRM + "->filter(f|$f.F_NAME == $g.FIRM)->size() + $g.n",
+                "~[firms: g|" + FIRM + "->size(), twice: g|$g.n * 2]")) {
+            String query = PERSON + GROUPED + "->extend(" + column + ")";
+            assertNull(planOf(query), column);
+            assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), column);
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("a choice of the groups' columns narrows their select")
+    @ValueSource(strings = {"->select(~[n])", "->select(~[n, FIRM])", "->select(~[FIRM])",
+        "->filter(g|$g.n > 40)->select(~[FIRM])", "->select(~[n])->filter(g|$g.n > 40)",
+        "->sort(~FIRM->ascending())->select(~[n])", "->select(~[FIRM, n])->sort(~FIRM->ascending())"})
+    void aChoiceOfTheGroupsColumns(String next) {
+        String query = PERSON + GROUPED + next;
+        Plan plan = planOf(query);
+        assertNotNull(plan, next);
+        assertTrue(steps(plan).contains(Plan.Choice.class), next);
+        SqlSelect written = written(query);
+        assertEquals(1, written.groupBy().size(), next);
+        assertInstanceOf(SqlSource.Table.class, written.from(), next);
+        assertEquals(next.contains("[n, FIRM]") || next.contains("[FIRM, n]") ? 2 : 1, written.projections().size(),
+                next);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a column of groups that reads no row is listed after their keys and totals")
+    @ValueSource(strings = {"->extend(~k: g|'k')", "->extend(~[k: g|'k', one: g|1])", "->extend(~k: g|'k')->select(~[k, n])",
+        "->filter(g|$g.n > 40)->extend(~k: g|'k')", "->select(~[n])->extend(~k: g|'k')->select(~[k])"})
+    void aColumnOfGroupsThatReadsNoRow(String next) {
+        String query = PERSON + GROUPED + next;
+        Plan plan = planOf(query);
+        assertNotNull(plan, next);
+        assertTrue(steps(plan).contains(Plan.Constants.class), next);
+        SqlSelect written = written(query);
+        assertEquals(1, written.groupBy().size(), next);
+        assertInstanceOf(SqlSource.Table.class, written.from(), next);
+        // one row of totals takes it in its own select too, and a choice of that row's columns is over it
+        String total = PERSON + "->aggregate(~n: x|$x.AGE: y|$y->sum())" + next.replace("FIRM", "n");
+        assertNotNull(planOf(total), total);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(total))), total);
+        // of what else may follow it, and of a column that reads a key, a plan says nothing yet
+        for (String after : List.of("->sort(~k->ascending())", "->filter(g|$g.k == 'k')", "->limit(2)",
+                "->extend(~loud: g|$g.FIRM->toOne()->toUpper())", "->rename(~k, ~c)")) {
+            String other = PERSON + GROUPED + "->extend(~k: g|'k')" + after;
+            assertNull(planOf(other), other);
+            assertDoesNotThrow(() -> lowerer().lower(List.of(typed(other))), other);
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("what follows a choice of the groups' columns is said as it is after the groups")
+    @ValueSource(strings = {"->extend(~twice: g|$g.n * 2)", "->project(~[sum: g|$g.n])", "->sort(~n->descending())",
+        "->limit(3)", "->distinct()", "->select(~[n])", "->rename(~n, ~sum)",
+        "->sort(~n->descending())->limit(3)->extend(~twice: g|$g.n * 2)"})
+    void afterAChoiceOfTheGroupsColumns(String next) {
+        String query = PERSON + GROUPED + "->select(~[n, FIRM])" + next;
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), next);
+        // a column of one row of totals asked as a value is such a choice
+        String total = PERSON + "->aggregate(~n: x|$x.AGE: y|$y->sum()).n->toOne()";
+        assertNotNull(planOf(total));
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(total))));
+        // a choice of one row of totals, and of groups cut, is over a table of their own
+        for (String apart : List.of(PERSON + "->aggregate(~[n: x|$x.AGE: y|$y->sum(), m: x|$x.AGE: y|$y->max()])",
+                PERSON + GROUPED + "->limit(2)")) {
+            String other = apart + "->select(~[n])" + next;
+            assertDoesNotThrow(() -> lowerer().lower(List.of(typed(other))), other);
         }
     }
 
@@ -1922,7 +2052,6 @@ class PlanTest {
         assertNull(planOf("[1, 2, 3]->fold({x, y|$x + $y}, 0)"));
         // a table query inside it that is no plan
         assertNull(planOf(PERSON + "->extend(~d: x|$x.AGE * 2)->sort(~AGE->ascending())->filter(x|$x.d > 1)->size()"));
-        assertNull(planOf(PERSON + "->aggregate(~n: x|$x.AGE: y|$y->sum()).n->toOne()"));
         // rows asked of what the value code would write as a table query of its own making
         assertNull(planOf(PERSON + "->select(~[NAME])->removeDuplicates()->size()"));
         // a property of rows that is no column of theirs, over rows that are no plan

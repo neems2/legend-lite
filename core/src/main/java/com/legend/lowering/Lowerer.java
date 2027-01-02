@@ -2645,6 +2645,11 @@ public final class Lowerer {
                 + " over " + base.projections().stream().map(SqlSelect.Projection::alias).toList());
     }
 
+    /** {@code base} with {@code columns}, which read no row, after the columns it lists. */
+    SqlSelect constants(SqlSelect base, List<TypedFuncCol> columns, ExprType info) {
+        return Objects.requireNonNull(tryComputedColumns(base, columns, info, true, new String[2]));
+    }
+
     /** One pass; null when any column's refs would not fold against {@code base}. */
     private @com.legend.base.Nullable SqlSelect tryComputedColumns(SqlSelect base, List<TypedFuncCol> columns,
                                          ExprType info,

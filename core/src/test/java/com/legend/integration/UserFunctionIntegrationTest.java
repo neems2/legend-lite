@@ -1286,6 +1286,19 @@ class UserFunctionIntegrationTest {
                     {
                         $data->sort(~AGE_VAL->ascending())->limit(2)->extend(~twice: x|$x.AGE_VAL->toOne() * 2)
                     }
+                    function test::often(data: Relation<(AGE_VAL:Number)>[1]):Relation<Any>[1]
+                    {
+                        $data->groupBy(~AGE_VAL, ~n: x|$x.AGE_VAL: y|$y->count())->filter(x|$x.n > 0)
+                            ->extend(~more: x|$x.n->toOne() + 1)
+                    }
+                    function test::counts(data: Relation<(AGE_VAL:Number)>[1]):Relation<Any>[1]
+                    {
+                        $data->groupBy(~AGE_VAL, ~n: x|$x.AGE_VAL: y|$y->count())->select(~[n])
+                    }
+                    function test::tagged(data: Relation<(AGE_VAL:Number)>[1]):Relation<Any>[1]
+                    {
+                        $data->aggregate(~n: x|$x.AGE_VAL: y|$y->count())->extend(~rule: x|'all')->select(~[rule, n])
+                    }
                     function test::kept(data: Relation<(AGE_VAL:Number)>[1]):Relation<(AGE_VAL:Number)>[1]
                     {
                         $data->project(~[AGE_VAL: x|$x.AGE_VAL])
@@ -1314,7 +1327,8 @@ class UserFunctionIntegrationTest {
             String joined = table + "->join(" + table + ", JoinKind.LEFT, {a, b|$a.ID == $b.ID}, 'b_')";
             // a statement is written both ways in this lane, and one the two write differently is refused
             for (String f : List.of("older", "byAge", "firstTwo", "once", "twice", "again", "listed", "spread", "both",
-                    "counted", "paired", "beside", "bound", "totalled", "twiceOfFew")) {
+                    "counted", "paired", "beside", "bound", "totalled", "twiceOfFew", "often", "counts",
+                    "tagged")) {
                 for (String rows : List.of(table, listed, cut, joined)) {
                     String query = "|test::" + f + "(" + rows + ")";
                     assertDoesNotThrow(() -> plan(model, query), query);

@@ -151,6 +151,8 @@ final class PlanWriter {
         standing.add(held);
         Plan.Step last = null;
         boolean different = false;
+        Plan.Group groups = null;
+        SqlExpr[] totals = null;
         for (Plan.Step step : steps) {
             switch (step) {
                 case Plan.Document d -> {
@@ -194,7 +196,10 @@ final class PlanWriter {
                     for (int id : f.listed) {
                         settle(id);
                     }
-                    if (f.under != null) {
+                    if (f.groups) {
+                        select = among(java.util.Objects.requireNonNull(select), f.condition,
+                                java.util.Objects.requireNonNull(groups), java.util.Objects.requireNonNull(totals));
+                    } else if (f.under != null) {
                         select = kept(java.util.Objects.requireNonNull(select), held, f.condition, f.under);
                     } else if (f.mapping) {
                         held.add(lowerer.mappingCondition(f.condition.body, reader(f.condition),
@@ -221,9 +226,24 @@ final class PlanWriter {
                         throw unanswered(refused, g.keys.isEmpty() ? "aggregate" : "groupBy");
                     }
                     held.clear();
+                    groups = g;
+                    totals = new SqlExpr[g.makes.length - g.keys.size()];
                     // a key is read, where the groups are put in its order, as the select wrote it
-                    for (int i = 0; i < g.keys.size(); i++) {
-                        placed[g.makes[i]] = select.projections().get(i).expr();
+                    for (int i = 0; i < g.makes.length; i++) {
+                        SqlExpr made = select.projections().get(i).expr();
+                        if (i < g.keys.size()) {
+                            placed[g.makes[i]] = made;
+                        } else {
+                            totals[i - g.keys.size()] = made;
+                        }
+                    }
+                }
+                case Plan.Choice c -> select = chosen(java.util.Objects.requireNonNull(select), c);
+                case Plan.Constants c -> {
+                    select = lowerer.constants(java.util.Objects.requireNonNull(select), c.columns, c.type);
+                    int first = select.projections().size() - c.makes.length;
+                    for (int i = 0; i < c.makes.length; i++) {
+                        placed[c.makes[i]] = select.projections().get(first + i).expr();
                     }
                 }
                 case Plan.Compute c -> {
@@ -267,6 +287,36 @@ final class PlanWriter {
             last = step;
         }
         return where(select, held);
+    }
+
+    /** {@code select} narrowed to the columns of {@code choice}, each as the select has it. */
+    private SqlSelect chosen(SqlSelect select, Plan.Choice choice) {
+        List<SqlSelect.Projection> columns = Fold.tryProjectAll(select, choice.columns, carried(choice.type), null);
+        if (columns == null) {
+            throw new IllegalStateException("a plan's groups do not have the columns " + choice.columns);
+        }
+        return select.withProjections(columns);
+    }
+
+    /** {@code select}, which makes the groups of {@code groups}, with {@code condition} on them: a key and a total
+     *  are read as the select wrote them, {@code totals} being how it wrote each total. */
+    private SqlSelect among(SqlSelect select, Plan.Value condition, Plan.Group groups, SqlExpr[] totals) {
+        int keys = groups.keys.size();
+        ColumnResolver columns = reader(condition);
+        ColumnResolver reads = (var, name) -> {
+            int through = var == null ? -1 : condition.through.indexOf(var);
+            if (through >= 0 && name != null) {
+                int id = condition.rows.get(through).find(name);
+                for (int i = keys; i < groups.makes.length; i++) {
+                    if (groups.makes[i] == id) {
+                        return totals[i - keys];
+                    }
+                }
+            }
+            return columns.resolve(var, name);
+        };
+        SqlExpr on = lowerer.predicate(condition.body, true, reads);
+        return select.withHaving(select.having() == null ? on : Conditions.allOf(select.having(), on));
     }
 
     /** Whether each key of {@code o} is written in the order as its select has it: a column, or a value of the row

@@ -72,7 +72,9 @@ import java.util.Map;
 final class Plan {
 
     /** One step of a plan. */
-    sealed interface Step permits Source, Filter, Compute, Window, Join, Spread, Group, Distinct, Order, OrderBy, Cut {
+    sealed interface Step permits Source, Filter, Compute, Window, Join, Spread, Group, Choice, Constants, Distinct, Order,
+            OrderBy,
+            Cut {
     }
 
     /** A step that rows begin at; {@code number} says which of the plan's reads it is, the first being 0. */
@@ -334,12 +336,17 @@ final class Plan {
         /** The columns, of tables joined under no prefix, that a list gave before the condition: each carries what
          *  it did when it was listed, whatever rows the condition leaves. */
         final int[] listed;
+        /** Whether the condition is on groups, in the select that makes them: it reads a key and a total as that
+         *  select wrote them. */
+        final boolean groups;
 
-        Filter(Value condition, boolean mapping, @com.legend.base.Nullable Listing under, int[] listed) {
+        Filter(Value condition, boolean mapping, @com.legend.base.Nullable Listing under, int[] listed,
+                boolean groups) {
             this.condition = condition;
             this.mapping = mapping;
             this.under = under;
             this.listed = listed;
+            this.groups = groups;
         }
     }
 
@@ -441,6 +448,31 @@ final class Plan {
             this.reads = reads;
             this.makes = makes;
             this.under = under;
+        }
+    }
+
+    /** Columns of groups that read no row, {@code columns}, listed after the groups' keys and totals: {@code makes}
+     *  numbers them, and the rows with them are of {@code type}. */
+    static final class Constants implements Step {
+        final List<TypedFuncCol> columns;
+        final int[] makes;
+        final ExprType type;
+
+        Constants(List<TypedFuncCol> columns, int[] makes, ExprType type) {
+            this.columns = columns;
+            this.makes = makes;
+            this.type = type;
+        }
+    }
+
+    /** The groups' columns narrowed to {@code columns}, in that order: rows of {@code type}. */
+    static final class Choice implements Step {
+        final List<String> columns;
+        final ExprType type;
+
+        Choice(List<String> columns, ExprType type) {
+            this.columns = columns;
+            this.type = type;
         }
     }
 
@@ -1102,11 +1134,28 @@ final class Plan {
             // a list of columns over groups is over a table of their own where it reads a total of theirs, which is
             // written once, in the groups' select, and where the groups are cut or one row of totals. One that reads
             // only their keys is in the groups' select by how each key is written, which a plan does not know
+            // a column of groups that reads no row is listed after their keys and totals, whatever those are; of
+            // what may follow it, a plan says a choice of columns yet
+            if (draft.constants() && !(node instanceof TypedSelect)) {
+                return null;
+            }
+            boolean constant = held.grouped && !held.kept && !held.skipped && node instanceof TypedExtend more
+                    && draft.ofGroups() && Draft.readNoRow(more.columns());
             boolean theirOwn = held.grouped && (held.kept || held.skipped || draft.totalsAlone());
-            boolean ofGroups = held.grouped && node instanceof TypedProject columns
-                    && (theirOwn || draft.readsATotal(columns));
+            boolean ofGroups = held.grouped && (node instanceof TypedProject columns
+                    ? theirOwn || draft.readsATotal(columns.columns())
+                    : node instanceof TypedExtend more && !held.kept && !held.skipped
+                            && draft.readsATotal(more.columns()));
+            // a column worked out over groups cut is over a table of their own as over any rows cut. A condition on
+            // groups is in their select; on groups cut, or one row of totals, it is over a table of their own
+            boolean ofCut = held.grouped && node instanceof TypedExtend && (held.kept || held.skipped);
+            boolean among = held.grouped && node instanceof TypedFilter;
+            // a choice of the groups' columns narrows their select; of one row of totals it is over a table of
+            // their own
+            boolean chosen = held.grouped && node instanceof TypedSelect;
             if ((keyed && !ofKeyed)
-                    || (held.grouped && !cut && !ofGroups && !(node instanceof TypedSort || node instanceof TypedJoin
+                    || (held.grouped && !cut && !ofGroups && !ofCut && !among && !chosen && !constant
+                            && !(node instanceof TypedSort || node instanceof TypedJoin
                             || node instanceof TypedExtendWindow || node instanceof TypedExtendAgg
                             || node instanceof TypedRename || node instanceof TypedNativeCall))
                     || (node instanceof TypedAggregate && !held.order.isEmpty() && !held.kept && !held.skipped)) {
@@ -1118,7 +1167,8 @@ final class Plan {
                     && draft.totalsAlone()) {
                 return null;
             }
-            boolean holds = ofGroups ? false : node instanceof TypedRename ? renamed > 0
+            boolean holds = ofGroups || ((among || chosen) && draft.totalsAlone()) ? false
+                    : node instanceof TypedRename ? renamed > 0
                     : node instanceof TypedNativeCall ? !held.listed && draft.spreads()
                     // each different row of a table shows every column of it: in the order of one, it is one select
                     : node instanceof TypedSortBy by && held.distinct ? held.once() && draft.shows(row, by)
@@ -1148,7 +1198,7 @@ final class Plan {
             // a column worked out over rows cut, or made different, is over a table of their own, the order they had
             // said again there. Rows cut take it in their own select where that order cannot be said again whole, or
             // two of their names differ by case alone: which, the fold rules find of the select they wrote
-            boolean worked = !holds && node instanceof TypedExtend;
+            boolean worked = !holds && !ofGroups && node instanceof TypedExtend;
             if (worked && !(draft.showsOrder(row) && shows(row, held.order, carried)
                     && (held.distinct || apart(((TypedExtend) node).source().info())))) {
                 return null;
@@ -1195,9 +1245,12 @@ final class Plan {
                 return null;
             }
             row = draft.step(node, row, held);
-            // a list that reads a total the fold rules write first in the groups' select, as far as the total, and
-            // a table query written there takes names the plan's takes none of: such a list is theirs
-            if (row != null && ofGroups && !theirOwn && draft.asks()) {
+            // a list or a column that reads a total the fold rules write first in the groups' select, as far as the
+            // total, and a table query written there takes names the plan's takes none of: it is theirs
+            if (row != null && ofGroups && (!theirOwn || node instanceof TypedExtend) && draft.asks()) {
+                return null;
+            }
+            if (row != null && constant && !draft.constant((TypedExtend) node)) {
                 return null;
             }
             if (row != null) {
@@ -1644,7 +1697,7 @@ final class Plan {
         @com.legend.base.Nullable Row step(TypedSpec node, Row row, Held held) {
             switch (node) {
                 case TypedFilter f -> {
-                    Filter condition = held(f, row, true);
+                    Filter condition = held.grouped ? among(f, row) : held(f, row, true);
                     if (condition == null) {
                         return null;
                     }
@@ -1738,7 +1791,11 @@ final class Plan {
                     return new Extended(more == null ? row : ((Extended) row).under, added, columns);
                 }
                 case TypedSelect sel -> {
-                    return narrowed(sel.columns(), row);
+                    Row chosen = narrowed(sel.columns(), row);
+                    if (chosen != null && held.grouped) {
+                        steps.add(new Choice(sel.columns(), sel.info()));
+                    }
+                    return chosen;
                 }
                 case TypedRename r -> {
                     return renamed(r, row);
@@ -2160,12 +2217,66 @@ final class Plan {
             return row;
         }
 
-        /** Whether a column of {@code columns} reads, of its own row, a total of the groups the select ends with. */
-        boolean readsATotal(TypedProject columns) {
-            if (!(steps.get(steps.size() - 1) instanceof Group group)) {
+        /** Whether the select is of groups with nothing said of them since but conditions and choices. */
+        boolean ofGroups() {
+            return groups() != null;
+        }
+
+        /** Whether a column that reads no row is listed after the groups' keys and totals. */
+        boolean constants() {
+            for (Step step : steps) {
+                if (step instanceof Constants) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** Whether each of {@code columns} is one value, written with no variable and no function of its own. */
+        static boolean readNoRow(List<TypedFuncCol> columns) {
+            for (TypedFuncCol column : columns) {
+                if (Fold.isManyScalarCol(column) || !fixed(LambdaBinding.last(column.fn()))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static boolean fixed(TypedSpec value) {
+            if (value instanceof TypedVariable || value instanceof TypedLambda) {
                 return false;
             }
-            for (TypedFuncCol column : columns.columns()) {
+            for (TypedSpec child : value.children()) {
+                if (!fixed(child)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /** The columns the last step worked out as columns of groups that read no row, which {@code more} gave:
+         *  false where one reads a row after all, or a table query is asked. */
+        boolean constant(TypedExtend more) {
+            if (asks() || !(steps.get(steps.size() - 1) instanceof Compute made) || made.under != null
+                    || made.list >= 0) {
+                return false;
+            }
+            for (Value value : made.values) {
+                if (value.reads.length > 0) {
+                    return false;
+                }
+            }
+            steps.set(steps.size() - 1, new Constants(more.columns(), made.makes, more.info()));
+            return true;
+        }
+
+        /** Whether a column of {@code columns} reads, of its own row, a total of the groups the select ends with. */
+        boolean readsATotal(List<TypedFuncCol> columns) {
+            Group group = groups();
+            if (group == null) {
+                return false;
+            }
+            for (TypedFuncCol column : columns) {
                 if (column.fn().parameters().size() == 1
                         && readsATotal(LambdaBinding.last(column.fn()), column.fn().parameters().get(0), group)) {
                     return true;
@@ -2236,7 +2347,8 @@ final class Plan {
 
         /** Whether {@code sort} puts the groups of the step before it in the order of one of their totals. */
         boolean byATotal(TypedSort sort) {
-            if (!(steps.get(steps.size() - 1) instanceof Group group)) {
+            Group group = groups();
+            if (group == null) {
                 return false;
             }
             for (TypedSort.TypedSortKey key : sort.keys()) {
@@ -2261,7 +2373,7 @@ final class Plan {
                 return 0;
             }
             if (held.grouped) {
-                return totals() ? 0 : -1;
+                return totals(row) ? 0 : -1;
             }
             if (held.joined) {
                 return -1;
@@ -2370,11 +2482,16 @@ final class Plan {
             return false;
         }
 
-        /** Whether the rows are groups with a total. */
-        private boolean totals() {
+        /** Whether {@code row} is of groups and still has a total of theirs under its name. */
+        private boolean totals(Row row) {
             for (Step step : steps) {
-                if (step instanceof Group group && !group.totals.isEmpty()) {
-                    return true;
+                if (step instanceof Group group) {
+                    for (int i = group.keys.size(); i < group.makes.length; i++) {
+                        int id = group.makes[i];
+                        if (row.find(names[id]) == id) {
+                            return true;
+                        }
+                    }
                 }
             }
             return false;
@@ -2484,7 +2601,37 @@ final class Plan {
                     return null;
                 }
             }
-            return new Filter(condition, mapping, under, listedOf(row));
+            return new Filter(condition, mapping, under, listedOf(row), false);
+        }
+
+        /** {@code f} as a condition on {@code row}, the groups the select makes, in that select. It reads its own
+         *  row alone: a row around the query is read from outside the groups, which the fold rules write. */
+        private @com.legend.base.Nullable Filter among(TypedFilter f, Row row) {
+            if (f.predicate().parameters().size() != 1 || f.stamp() == TypedFilter.Stamp.CORRELATION
+                    || outer != null) {
+                return null;
+            }
+            int held = queries == null ? 0 : queries.size();
+            Value condition = value(f.predicate(), LambdaBinding.last(f.predicate()), List.of(row), true);
+            if (condition == null || (queries != null && queries.size() != held)) {
+                return null;
+            }
+            return new Filter(condition, false, null, NO_COLUMNS, true);
+        }
+
+        /** The groups the select is of, where nothing follows them in it but conditions on them and choices of
+         *  their columns; null where it is of none so. */
+        private @com.legend.base.Nullable Group groups() {
+            for (int i = steps.size() - 1; i >= 0; i--) {
+                Step step = steps.get(i);
+                if (step instanceof Group group) {
+                    return group;
+                }
+                if (!(step instanceof Filter f && f.groups) && !(step instanceof Choice)) {
+                    return null;
+                }
+            }
+            return null;
         }
 
         /** The columns of {@code row} a list gave of tables joined under no prefix; none where no table is. */
