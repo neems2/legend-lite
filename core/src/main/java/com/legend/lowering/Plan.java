@@ -786,7 +786,7 @@ final class Plan {
     boolean named() {
         boolean more = listing.whole < listing.answer.length;
         for (Step step : steps) {
-            if (step instanceof Order || step instanceof OrderBy) {
+            if (step instanceof Order || step instanceof OrderBy || step instanceof Rows rows && saidAgain(rows)) {
                 return false;
             }
             more |= step instanceof Filter || step instanceof Join || step instanceof Spread || step instanceof Group
@@ -808,13 +808,27 @@ final class Plan {
     boolean whereRead() {
         boolean plain = listing.whole == listing.answer.length;
         for (Step step : steps) {
-            if (step instanceof OrderBy || step instanceof Order order && order.reads.length > 0) {
+            if (step instanceof OrderBy || step instanceof Order order && order.reads.length > 0
+                    || step instanceof Rows rows && saidAgain(rows)) {
                 return true;
             }
             plain &= step instanceof Source || step instanceof Filter || step instanceof Cut;
         }
         return plain && (steps.get(0) instanceof Combine together ? asTheyCome(together)
                 : steps.get(0) instanceof Read && steps.size() == 1);
+    }
+
+    /** Whether the select over {@code rows} says again an order they are in. */
+    private static boolean saidAgain(Rows rows) {
+        if (!rows.ordered) {
+            return false;
+        }
+        for (Step step : rows.plan.steps) {
+            if (step instanceof Order order && order.reads.length > 0) {
+                return true;
+            }
+        }
+        return rows.plan.steps.get(0) instanceof Rows under && saidAgain(under);
     }
 
     /** Whether {@code together} is written as rows in the order its queries give them. */
@@ -1059,6 +1073,8 @@ final class Plan {
         boolean keyed = false;
         // of rows with a window column, groups, each different row once and a worked-out order are not a plan's yet
         boolean windowed = false;
+        // the columns of the order said again over the rows the select begins at; none where it begins at no such rows
+        int[] carried = new int[0];
         for (; next >= 0 && row != null; next--) {
             TypedSpec node = over.get(next);
             boolean cut = node instanceof TypedLimit || node instanceof TypedDrop || node instanceof TypedSlice;
@@ -1083,8 +1099,14 @@ final class Plan {
             if (renamed < 0 || once < 0) {
                 return null;
             }
+            // a list of columns over groups is over a table of their own where it reads a total of theirs, which is
+            // written once, in the groups' select, and where the groups are cut or one row of totals. One that reads
+            // only their keys is in the groups' select by how each key is written, which a plan does not know
+            boolean theirOwn = held.grouped && (held.kept || held.skipped || draft.totalsAlone());
+            boolean ofGroups = held.grouped && node instanceof TypedProject columns
+                    && (theirOwn || draft.readsATotal(columns));
             if ((keyed && !ofKeyed)
-                    || (held.grouped && !cut && !(node instanceof TypedSort || node instanceof TypedJoin
+                    || (held.grouped && !cut && !ofGroups && !(node instanceof TypedSort || node instanceof TypedJoin
                             || node instanceof TypedExtendWindow || node instanceof TypedExtendAgg
                             || node instanceof TypedRename || node instanceof TypedNativeCall))
                     || (node instanceof TypedAggregate && !held.order.isEmpty() && !held.kept && !held.skipped)) {
@@ -1096,7 +1118,7 @@ final class Plan {
                     && draft.totalsAlone()) {
                 return null;
             }
-            boolean holds = node instanceof TypedRename ? renamed > 0
+            boolean holds = ofGroups ? false : node instanceof TypedRename ? renamed > 0
                     : node instanceof TypedNativeCall ? !held.listed && draft.spreads()
                     // each different row of a table shows every column of it: in the order of one, it is one select
                     : node instanceof TypedSortBy by && held.distinct ? held.once() && draft.shows(row, by)
@@ -1123,15 +1145,28 @@ final class Plan {
             if (!holds && draft.ordersByAWorkedOut()) {
                 return null;
             }
+            // a column worked out over rows cut, or made different, is over a table of their own, the order they had
+            // said again there. Rows cut take it in their own select where that order cannot be said again whole, or
+            // two of their names differ by case alone: which, the fold rules find of the select they wrote
+            boolean worked = !holds && node instanceof TypedExtend;
+            if (worked && !(draft.showsOrder(row) && shows(row, held.order, carried)
+                    && (held.distinct || apart(((TypedExtend) node).source().info())))) {
+                return null;
+            }
+            // each different row by named columns, of rows whose order is said again over them, is the fold rules'
+            if (carried.length > 0 && node instanceof TypedDistinct named && !named.columns().isEmpty()) {
+                return null;
+            }
             if (!holds || byATotal) {
-                // an extend over rows cut or made different has rules of its own, which are not the plan's yet.
                 // Rows cut are put in the order of a value over them as a table of their own, the order they had
-                // said again there; each different row, in the order of a value it may not show, is the fold rules'.
-                // Of rows in the order of such a value, a list of columns, a condition and a join are over a table
-                // of their own, in no order but the one inside it
+                // said again there, and so is a column worked out over rows their select does not take it in; each
+                // different row, in the order of a value it may not show, is the fold rules'. Of rows in the order
+                // of such a value, a list of columns, a condition and a join are over a table of their own, in no
+                // order but the one inside it
                 boolean starts = node instanceof TypedSortBy ? held.kept || held.skipped
-                        : !(node instanceof TypedExtend) && (!keyed || node instanceof TypedProject
-                                || node instanceof TypedFilter || node instanceof TypedJoin);
+                        : !keyed || node instanceof TypedProject || node instanceof TypedFilter
+                                || node instanceof TypedJoin;
+                List<TypedSort.TypedSortKey> said = worked ? held.order : List.of();
                 Plan made = starts ? draft.finished(row, type) : null;
                 if (made == null) {
                     return null;
@@ -1139,10 +1174,14 @@ final class Plan {
                 // a sort is stable: the order the rows had decides among the rows its own keys leave equal. Groups put
                 // in the order of a total from outside hand no key on, as the fold rules hand on none of theirs
                 draft = new Draft(lowerer, node instanceof TypedSort && !draft.ordersByATotal ? held.order : List.of(),
-                        outer, byATotal, shares);
-                held = Held.NOTHING;
+                        outer, byATotal || (worked && draft.ordersByATotal), shares);
+                held = said.isEmpty() ? Held.NOTHING : new Held(false, false, false, false, false, false, false, said);
                 windowed = false;
-                row = draft.rows(made, draft.steps, node instanceof TypedSortBy);
+                row = draft.rows(made, draft.steps, node instanceof TypedSortBy || worked);
+                carried = new int[said.size()];
+                for (int i = 0; i < carried.length; i++) {
+                    carried[i] = row.find(said.get(i).column());
+                }
             }
             // a step that adds columns to its rows says what those rows carry too: where a function it was written
             // in declares them otherwise than they are, the plan has no type for its rows
@@ -1156,6 +1195,11 @@ final class Plan {
                 return null;
             }
             row = draft.step(node, row, held);
+            // a list that reads a total the fold rules write first in the groups' select, as far as the total, and
+            // a table query written there takes names the plan's takes none of: such a list is theirs
+            if (row != null && ofGroups && !theirOwn && draft.asks()) {
+                return null;
+            }
             if (row != null) {
                 held = held.after(node, draft.steps.get(draft.steps.size() - 1));
                 type = lists(node) ? node.info() : type;
@@ -1176,6 +1220,38 @@ final class Plan {
                 == com.legend.builtin.NativeFn.LowererForm.LATERAL && call.args().size() == 2
                 && call.args().get(1) instanceof TypedLambda each && each.parameters().size() == 1
                 && LambdaBinding.last(each) instanceof TypedCollectionRelation values ? values : null;
+    }
+
+    /** Whether {@code row} still has each column of {@code carried}, the columns of an order said again over the
+     *  rows its select began at, under the name its key of {@code order} asks it by. */
+    private static boolean shows(Row row, List<TypedSort.TypedSortKey> order, int[] carried) {
+        if (carried.length == 0) {
+            return true;
+        }
+        if (order.size() != carried.length) {
+            return false;
+        }
+        for (int i = 0; i < carried.length; i++) {
+            if (row.find(order.get(i).column()) != carried[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Whether no two columns of rows of {@code rows} have names that differ by case alone. */
+    private static boolean apart(ExprType rows) {
+        Type.RelationType columns = Type.schemaView(rows.type());
+        if (columns == null) {
+            return false;
+        }
+        java.util.Set<String> seen = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        for (Type.Column column : columns.columns()) {
+            if (!seen.add(column.name())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Whether {@code node} is a step that lists its rows' columns. */
@@ -1339,7 +1415,9 @@ final class Plan {
         final BitSet windows = new BitSet();
         /** The order the rows under this plan's were in, which a sort of them keeps among equal rows. */
         private final List<TypedSort.TypedSortKey> had;
-        /** Whether the rows under this plan's are groups it puts in the order of a total of theirs. */
+        /** Whether the order this plan's rows are in is one of groups by a total of theirs, given from outside them:
+         *  the plan puts them in it, or begins at rows that were and says it again. Such an order hands no key
+         *  on. */
         private final boolean ordersByATotal;
         /** What the value this plan stands inside reads; null for a query that stands in none. */
         private final @com.legend.base.Nullable Reads outer;
@@ -1370,6 +1448,11 @@ final class Plan {
                 }
             }
             return false;
+        }
+
+        /** Whether a value of this plan's holds a table query, or is written as one. */
+        boolean asks() {
+            return queries != null || values != null;
         }
 
         /** {@code query}, a table query inside one of this plan's values, has {@code plan}. */
@@ -2077,6 +2160,60 @@ final class Plan {
             return row;
         }
 
+        /** Whether a column of {@code columns} reads, of its own row, a total of the groups the select ends with. */
+        boolean readsATotal(TypedProject columns) {
+            if (!(steps.get(steps.size() - 1) instanceof Group group)) {
+                return false;
+            }
+            for (TypedFuncCol column : columns.columns()) {
+                if (column.fn().parameters().size() == 1
+                        && readsATotal(LambdaBinding.last(column.fn()), column.fn().parameters().get(0), group)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static boolean readsATotal(TypedSpec value, String row, Group group) {
+            if (value instanceof TypedPropertyAccess read && read.source() instanceof TypedVariable of
+                    && of.name().equals(row)) {
+                for (TypedAggCol total : group.totals) {
+                    if (total.name().equals(read.property())) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            // a function inside the value that names its own row so reads that row
+            if (value instanceof TypedLambda inside && inside.parameters().contains(row)) {
+                return false;
+            }
+            for (TypedSpec child : value.children()) {
+                if (readsATotal(child, row, group)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** Whether {@code row} has every key of the order its select is in under the name the key was asked by: the
+         *  order can then be said again over the rows. An order by a value worked out of each row cannot. */
+        boolean showsOrder(Row row) {
+            for (Step step : steps) {
+                if (step instanceof OrderBy) {
+                    return false;
+                }
+                if (step instanceof Order order) {
+                    for (int i = 0; i < order.reads.length; i++) {
+                        if (row.find(order.keys.get(i).column()) != order.reads[i]) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+
         /** Whether the rows are one row of totals: groups under no key. */
         boolean totalsAlone() {
             for (Step step : steps) {
@@ -2373,10 +2510,11 @@ final class Plan {
          *  again; null where the plan has no such step. */
         private @com.legend.base.Nullable Listing copied(Row row, ExprType type) {
             // rows in an order, cut or made different are made a table of their own by other rules than rows as
-            // their tables have them: a column written again over those is not the plan's yet
+            // their tables have them: a column written again over those is not the plan's yet. Rows whose order is
+            // said again over them are in an order
             for (Step step : steps) {
                 if (step instanceof Order || step instanceof OrderBy || step instanceof Cut
-                        || step instanceof Distinct) {
+                        || step instanceof Distinct || step instanceof Rows rows && saidAgain(rows)) {
                     return null;
                 }
             }

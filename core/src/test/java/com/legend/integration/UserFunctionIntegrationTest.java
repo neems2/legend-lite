@@ -1277,6 +1277,15 @@ class UserFunctionIntegrationTest {
                     {
                         $data->join($data->select(~[AGE_VAL])->rename(~AGE_VAL, ~other), JoinKind.INNER, {a, b|$a.AGE_VAL == $b.other})
                     }
+                    function test::totalled(data: Relation<(AGE_VAL:Number)>[1]):Relation<Any>[1]
+                    {
+                        $data->groupBy(~AGE_VAL, ~n: x|$x.AGE_VAL: y|$y->count())
+                            ->project(~[age: x|$x.AGE_VAL, more: x|$x.n->toOne() + 1])
+                    }
+                    function test::twiceOfFew(data: Relation<(AGE_VAL:Number)>[1]):Relation<Any>[1]
+                    {
+                        $data->sort(~AGE_VAL->ascending())->limit(2)->extend(~twice: x|$x.AGE_VAL->toOne() * 2)
+                    }
                     function test::kept(data: Relation<(AGE_VAL:Number)>[1]):Relation<(AGE_VAL:Number)>[1]
                     {
                         $data->project(~[AGE_VAL: x|$x.AGE_VAL])
@@ -1305,7 +1314,7 @@ class UserFunctionIntegrationTest {
             String joined = table + "->join(" + table + ", JoinKind.LEFT, {a, b|$a.ID == $b.ID}, 'b_')";
             // a statement is written both ways in this lane, and one the two write differently is refused
             for (String f : List.of("older", "byAge", "firstTwo", "once", "twice", "again", "listed", "spread", "both",
-                    "counted", "paired", "beside", "bound")) {
+                    "counted", "paired", "beside", "bound", "totalled", "twiceOfFew")) {
                 for (String rows : List.of(table, listed, cut, joined)) {
                     String query = "|test::" + f + "(" + rows + ")";
                     assertDoesNotThrow(() -> plan(model, query), query);

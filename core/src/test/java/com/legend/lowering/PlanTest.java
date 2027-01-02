@@ -600,6 +600,8 @@ class PlanTest {
         "|let a = " + PERSON + "->select(~[NAME, AGE]); $a->distinct()->concatenate($a->limit(2));",
         "|let a = " + PERSON + BESIDE + "; $a->concatenate($a);",
         "|let a = " + PERSON + "->limit(3); $a->concatenate($a);",
+        "|let a = " + PERSON + "->limit(3)->extend(~older: x|$x.AGE + 1); $a->concatenate($a);",
+        "|let a = " + PERSON + "->distinct()->extend(~older: x|$x.AGE + 1); $a->concatenate($a);",
         // each different row of several queries' rows
         "|let a = " + PERSON + "->concatenate(" + PERSON + ")->distinct(); $a->concatenate($a);",
     })
@@ -628,6 +630,12 @@ class PlanTest {
         "|let a = " + PERSON + "->sort(~AGE->ascending())->limit(2); $a->concatenate($a);",
         "|let a = " + PERSON + "->filter(x|$x.AGE > 30)->sort(~NAME->ascending()); $a->join($a" + CROSSED + ";",
         "|let a = " + PERSON + "->sort(~AGE->ascending()); $a->filter(x|$a->size() > 2);",
+        // rows whose order is said again over them, beside a column worked out of them
+        "|let a = " + PERSON + "->sort(~AGE->ascending())->limit(2)->extend(~older: x|$x.AGE + 1); $a->concatenate($a);",
+        "|let a = " + PERSON + "->sort(~AGE->ascending())->limit(2)->extend(~older: x|$x.AGE + 1); "
+                + "$a->select(~[NAME])->join($a" + CROSSED + ";",
+        "|let a = " + PERSON + "->sort(~AGE->ascending())->limit(2)->extend(~older: x|$x.AGE + 1)->limit(1)"
+                + "->extend(~oldest: x|$x.older + 1); $a->concatenate($a);",
         // the rows of several queries as they come
         "|let a = " + PERSON + "->concatenate(" + PERSON + "); $a->limit(5)->concatenate($a);",
         "|let a = " + PERSON + "->concatenate(" + PERSON + ")->filter(x|$x.AGE > 30); $a->join($a" + CROSSED + ";",
@@ -645,6 +653,9 @@ class PlanTest {
     @ValueSource(strings = {
         "|let a = " + PERSON + "->concatenate(" + PERSON + ")->select(~[NAME]); $a->concatenate($a);",
         "|let a = " + PERSON + "->concatenate(" + PERSON + ")->extend(~q: x|$x.AGE + 1); $a->concatenate($a);",
+        // a column worked out over rows whose order is said again, read by the next step
+        "|let a = " + PERSON + "->sort(~AGE->ascending())->limit(3)->extend(~firms: x|" + THEIR_FIRMS + "->size())"
+                + "->filter(x|$x.firms > 1); $a->concatenate($a);",
     })
     void aRelationReadMoreThanOnceLeftToTheFolds(String query) {
         assertNull(planOfLets(query), query);
@@ -848,9 +859,6 @@ class PlanTest {
         PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~older->ascending())->groupBy(~FIRM, ~n: x|$x.AGE: y|$y->sum())",
         // a count that is worked out
         PERSON + "->limit(1 + 1)",
-        // new columns beside rows cut or made different
-        PERSON + "->limit(2)->extend(~older: x|$x.AGE + 1)",
-        PERSON + "->distinct()->extend(~older: x|$x.AGE + 1)",
     })
     void lastPartsLeftToTheFolds(String query) {
         assertNull(planOf(query), query);
@@ -1444,6 +1452,127 @@ class PlanTest {
             assertEquals(List.of(Plan.Rows.class, Plan.Group.class),
                     plan.steps.stream().map(Object::getClass).toList(), rows);
         }
+    }
+
+    @Test
+    @DisplayName("a list of columns that reads a total of groups is over the groups as a table of their own; one that "
+            + "reads only their keys is the fold rules'")
+    void columnsOverGroups() {
+        for (String columns : List.of("~[firm: g|$g.FIRM, twice: g|$g.n * 2]", "~[twice: g|$g.n + $g.n]",
+                "~[firm: g|$g.FIRM, sum: g|$g.n]", "~[sum: g|$g.n]")) {
+            String query = PERSON + GROUPED + "->project(" + columns + ")";
+            Plan plan = planOf(query);
+            assertNotNull(plan, columns);
+            Plan.Rows groups = assertInstanceOf(Plan.Rows.class, plan.steps.get(0), columns);
+            assertEquals(List.of(Plan.Read.class, Plan.Group.class), steps(groups.plan), columns);
+            assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), columns);
+        }
+        // a total is written once, in the groups' select
+        SqlSelect twice = written(PERSON + GROUPED + "->project(~[firm: g|$g.FIRM, twice: g|$g.n + $g.n])");
+        assertTrue(twice.groupBy().isEmpty());
+        assertEquals(1, assertInstanceOf(SqlSelect.class,
+                assertInstanceOf(SqlSource.Subselect.class, twice.from()).inner()).groupBy().size());
+        for (String columns : List.of("~[firm: g|$g.FIRM]", "~[firm: g|$g.FIRM->isEmpty()]",
+                "~[firm: g|$g.FIRM, again: g|$g.FIRM]")) {
+            String query = PERSON + GROUPED + "->project(" + columns + ")";
+            assertNull(planOf(query), columns);
+            assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), columns);
+        }
+        // a table query in such a list the fold rules write before they find the total: theirs
+        for (String columns : List.of("~[firms: g|" + FIRM + "->size(), sum: g|$g.n]",
+                "~[sum: g|$g.n, firms: g|" + FIRM + "->size()]",
+                "~[older: g|" + PERSON + "->filter(y|$y.AGE > $g.n)->size()]")) {
+            String query = PERSON + GROUPED + "->project(" + columns + ")";
+            assertNull(planOf(query), columns);
+            assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), columns);
+        }
+        // groups cut, and one row of totals, are a table of their own whatever the list reads
+        for (String query : List.of(PERSON + GROUPED + "->limit(2)->project(~[firm: g|$g.FIRM])",
+                PERSON + GROUPED + "->limit(2)->project(~[firms: g|" + FIRM + "->size(), sum: g|$g.n])",
+                PERSON + "->aggregate(~n: x|$x.AGE: y|$y->sum())->project(~[twice: g|$g.n * 2])")) {
+            assertNotNull(planOf(query), query);
+            assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+        }
+    }
+
+    @Test
+    @DisplayName("a column worked out over rows cut is over them as a table of their own, the order they had said "
+            + "again there")
+    void aColumnWorkedOutOverRowsCut() {
+        String query = PERSON + "->sort(~AGE->descending())->limit(10)->extend(~older: x|$x.AGE + 1)";
+        Plan plan = planOf(query);
+        assertNotNull(plan);
+        Plan.Rows cut = assertInstanceOf(Plan.Rows.class, plan.steps.get(0));
+        assertTrue(cut.ordered);
+        assertEquals(List.of(Plan.Read.class, Plan.Order.class, Plan.Cut.class), steps(cut.plan));
+        SqlSelect written = written(query);
+        assertNull(written.limit());
+        assertEquals(List.of("AGE desc"), keys(query));
+        SqlSelect under = assertInstanceOf(SqlSelect.class,
+                assertInstanceOf(SqlSource.Subselect.class, written.from()).inner());
+        assertEquals(10L, under.limit());
+        assertEquals(1, under.orderBy().size());
+
+        // rows in no order, and each different row, likewise
+        for (String rows : List.of("->limit(10)", "->distinct()", "->sort(~AGE->descending())->distinct()",
+                "->sort(~AGE->descending())->drop(2)")) {
+            String other = PERSON + rows + "->extend(~older: x|$x.AGE + 1)";
+            Plan over = planOf(other);
+            assertNotNull(over, rows);
+            assertInstanceOf(Plan.Rows.class, over.steps.get(0), rows);
+            assertDoesNotThrow(() -> lowerer().lower(List.of(typed(other))), rows);
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("what follows a column worked out over rows cut is said as it is after any rows in an order")
+    @ValueSource(strings = {"->sort(~NAME->ascending())", "->sort(~older->ascending())->limit(3)", "->limit(3)",
+        "->filter(x|$x.older > 40)", "->distinct()", "->groupBy(~FIRM, ~n: x|$x.older: y|$y->sum())",
+        "->aggregate(~n: x|$x.older: y|$y->sum())", "->select(~[NAME, older])", "->extend(~oldest: x|$x.older + 1)",
+        "->rename(~older, ~next)", "->distinct(~[FIRM])", "->limit(3)->extend(~oldest: x|$x.older + 1)"})
+    void afterAColumnWorkedOutOverRowsCut(String next) {
+        String query = PERSON + "->sort(~AGE->descending())->limit(10)->extend(~older: x|$x.AGE + 1)" + next;
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), next);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a column worked out over rows cut whose order cannot be said again over them is the fold rules'")
+    @ValueSource(strings = {
+        // the order's key is a column the rows no longer have
+        PERSON + "->sort(~AGE->descending())->select(~[NAME, FIRM])->limit(10)->extend(~loud: x|$x.NAME->toUpper())",
+        // or have under another name
+        PERSON + "->sort(~AGE->descending())->rename(~AGE, ~years)->limit(10)->extend(~older: x|$x.years + 1)",
+        // each different row by named columns, after such a column
+        PERSON + "->sort(~AGE->descending())->limit(10)->extend(~older: x|$x.AGE + 1)->distinct(~[FIRM])",
+        // the order said again, its key then dropped, before rows cut again take another column
+        PERSON + "->sort(~AGE->descending())->limit(10)->extend(~older: x|$x.AGE + 1)->select(~[NAME, older])->limit(3)"
+                + "->extend(~oldest: x|$x.older + 1)",
+        // such a column read by the next step is written again there, or the rows made a table of their own that
+        // keeps no order, by how it is written
+        PERSON + "->sort(~AGE->descending())->limit(10)->extend(~older: x|$x.AGE + 1)->extend(~oldest: x|$x.older + 1)",
+        PERSON + "->sort(~AGE->ascending())->limit(3)->extend(~firms: x|" + THEIR_FIRMS + "->size())"
+                + "->extend(~more: x|$x.firms + 1)->sort(~NAME->ascending())",
+        PERSON + "->sort(~AGE->ascending())->limit(3)->extend(~firms: x|" + THEIR_FIRMS + "->size())"
+                + "->filter(x|$x.firms > 1)->sort(~NAME->ascending())",
+        PERSON + "->sort(~AGE->ascending())->distinct()->extend(~firms: x|" + THEIR_FIRMS + "->size())"
+                + "->project(~[name: x|$x.NAME, more: x|$x.firms + 1])->sort(~name->ascending())",
+    })
+    void aColumnWorkedOutOverRowsCutLeftToTheFolds(String query) {
+        assertNull(planOf(query), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("groups in the order of a total hand no key on, past a column worked out over them cut too")
+    @ValueSource(strings = {"->limit(3)->extend(~more: g|$g.n + 1)->sort(~FIRM->ascending())",
+        "->limit(3)->extend(~more: g|$g.n + 1)->sort(~more->ascending())",
+        "->distinct()->extend(~more: g|$g.n + 1)->sort(~FIRM->ascending())",
+        "->limit(3)->extend(~more: g|$g.n + 1)->limit(2)->extend(~most: g|$g.n + 2)->sort(~FIRM->ascending())"})
+    void groupsInTheOrderOfATotalThenAColumnWorkedOut(String next) {
+        String query = PERSON + GROUPED + "->sort(~n->descending())" + next;
+        assertNotNull(planOf(query), next);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), next);
+        assertEquals(1, written(query).orderBy().size(), next);
     }
 
     // ------------------------------------------------------------------ a table query inside a value
