@@ -1060,6 +1060,11 @@ The page: `docs/designs/2026-12-31-a-list-of-nothing.md`. Its first part is buil
   last person). Two more of the kind answer wrongly on `main` still:
   `S.all()->sortBy(s|$s.id).firm->last().name` (null on DuckDB, Pure says the last person's firm that exists) and
   `S.all()->sortBy(s|$s.id).orders->sortBy(o|$o.id)->last().item` (null on both).
+  Where each owner holds one object at most, `main`'s answer was right, and that is refused now too: the platform's
+  own `rootClassMappingByClass` was written so (a last through `.classMappings`, a mapping having one root set of a
+  class at most) and now says its order itself; a program's own query of that shape is refused. What answers it
+  rightly is the items' places as the sort's last key (the tie entry above), since a list through a second list is
+  then in one order that can be turned about.
 - **The last of a list in no order stays refused** (`$src.orders->last().item`, and `->last()` handed to a set:
   `use-cases/sorted-first-in-a-line`, `LastPlainJ`, `LastPlainT`): a document's list has an order and a table's
   rows have none, so it is the document's alone to answer, with the items' places.
