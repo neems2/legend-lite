@@ -224,7 +224,15 @@ final class PlanWriter {
                     } else {
                         for (int i = 0; i < c.makes.length; i++) {
                             Plan.Value v = c.values.get(i);
-                            placed[c.makes[i]] = lowerer.scalar(v.body, reader(v));
+                            SqlExpr made = lowerer.scalar(v.body, reader(v));
+                            if (i == c.list) {
+                                com.legend.sql.SqlType each = PureSql.type(java.util.Objects.requireNonNull(c.each));
+                                SqlSource.Join beside = lowerer.besideEach(
+                                        java.util.Objects.requireNonNull(select).from(), v.body, made, each);
+                                select = select.withFrom(beside);
+                                made = Lowerer.eachValue(beside, each);
+                            }
+                            placed[c.makes[i]] = made;
                         }
                     }
                 }
