@@ -144,7 +144,7 @@ public final class ChainNormalizer {
                     TypedLambda fn = ofItsValues(c.fn());
                     return fn == c.fn() ? c : new TypedFuncCol(c.name(), fn, c.documentation());
                 }).toList();
-                yield columns.equals(p.columns()) ? p : new TypedProject(p.source(), columns, p.info());
+                yield columns.equals(p.columns()) ? p : new TypedProject(p.source(), columns, p.info(), p.function());
             }
             case TypedGroupBy g -> {
                 List<TypedGroupBy.GroupKey> keys = g.keys().stream().map(k -> {
@@ -157,7 +157,7 @@ public final class ChainNormalizer {
                     TypedLambda map = ofItsValues(a.map());
                     return map == a.map() ? a : new TypedAggCol(a.name(), map, a.reduce(), a.order());
                 }).toList();
-                yield keys.equals(g.keys()) && aggs.equals(g.aggs()) ? g : new TypedGroupBy(g.source(), keys, aggs, g.info());
+                yield keys.equals(g.keys()) && aggs.equals(g.aggs()) ? g : new TypedGroupBy(g.source(), keys, aggs, g.info(), g.function());
             }
             default -> n;
         });

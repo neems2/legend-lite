@@ -50,7 +50,7 @@ record GraphValues(List<TypedGraphTree> tree, @Nullable List<TypedGraphTree.Rule
             columns.add(new TypedFuncCol(name, f, null));
             row.add(new Type.Column(name, value.type(), value.multiplicity()));
         }
-        return new TypedProject(objects, columns, ExprType.one(new Type.RelationType(row)));
+        return TypedProject.planned(objects, columns, ExprType.one(new Type.RelationType(row)));
     }
 
     /** These, each as the column of {@code projection} it is. */

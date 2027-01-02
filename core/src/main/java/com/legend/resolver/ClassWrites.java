@@ -172,7 +172,7 @@ final class ClassWrites {
             cols.add(none(fk, rowType, valueCol.type()));
         }
         out.add(new Type.Column(fk, valueCol.type(), Multiplicity.Bounded.ZERO_ONE));
-        return new TypedProject(pairs, cols, ExprType.one(Type.relation(new Type.RelationType(out))));
+        return TypedProject.planned(pairs, cols, ExprType.one(Type.relation(new Type.RelationType(out))));
     }
 
     /** The rows renamed to the table's columns: the key column to the primary key, each other column (a property of
@@ -206,7 +206,7 @@ final class ClassWrites {
             cols.add(read(into, rowType, c));
             out.add(new Type.Column(into, c.type(), c.multiplicity()));
         }
-        return new TypedProject(rows, cols, ExprType.one(Type.relation(new Type.RelationType(out))));
+        return TypedProject.planned(rows, cols, ExprType.one(Type.relation(new Type.RelationType(out))));
     }
 
     /** {@code t | $rows->filter(r | $r.key == $t.pk)->isNotEmpty()}: the table's row is one a row of the rows keys. */

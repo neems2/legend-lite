@@ -42,3 +42,12 @@ textplusFT: [{"k": 1, "v": "inkpen"}, {"k": 2, "v": ""}, {"k": 3, "v": "cup"}]
 textplusCT: [[1, "penink"], [2, null], [3, "cup"]]
 root (root-questions.py, 26 questions: sum, plus, times, a text's plus, joinStrings in its three forms, and, or, max, size, of some and of none, and a total and a joined text of one value): !! each one, as a service's test and as a function's test alike: java.lang.ClassCastException: DataTypeBuilder cannot be cast to TDSBuilder, at RelationalResultToPureFormatSerializer.stream(RelationalResultToPureFormatSerializer.java:68). legend-engine's test runner writes a table read from tables, and not one value: its answer at a query's root is not read here.
 a list held in a let and then asked (root-questions.py's let.pure, 5 questions: sum of none and of some, a text's plus, joinStrings(','), times, of none; `let q = s::P.all()->filter(p|$p.id == 2).orders.qty->from(s::M, s::R); $q->sum();`): !! each one: java.lang.RuntimeException: Failed in node: root.n2, caused by java.lang.IllegalArgumentException: Unable to convert RelationalResult to java.util.List<java.lang.Long> (java.lang.String for the texts). legend-engine cannot run it.
+the rows after a step (step-questions.py, 7 questions, run 2027-01-02; Ann has two orders and a firm, Bob no orders, Cy one order and no firm):
+stepProject: [["pen", 2], ["ink", 1], [null, null], ["cup", 30]]
+stepColSpec: [["pen", 2], ["ink", 1], [null, null], ["cup", 30]]
+stepConst: [[1], [1], [1], [1]]
+stepGroup: [[null, null], ["cup", 30], ["ink", 1], ["pen", 2]]
+stepNone: [[null]]
+stepToOne: [["Acme"], ["Bolt"], [null]]
+ownerCols: [[1, "pen"], [1, "ink"], [2, null], [3, "cup"]]
+the step's source held in a let first (3 questions, run 2027-01-02: `{| let x = s::P.all().orders; $x->project([o|$o.item], ['item']);}`, `{| let x = s::P.all(); $x.orders->project(...);}`, and the groupBy): !! each one: Error initializing test suite session <- Assert failure, "Generics not supported (function: meta::pure::tds::project_K_MANY__Function_MANY__String_MANY__TabularDataSet_1_ ..." (groupBy_K_MANY__... for the groupBy). legend-engine cannot run it.

@@ -217,3 +217,11 @@ and a joined text that is legend-engine's edition's alone now, inside a store qu
 engine door/edition"): in lite's and Pure's editions they are `0` and `''`, as Pure has them, over tables as over
 JSON. A maximum of no values stays no value: it is Pure's own answer. The row a query's own root keeps for an object
 that leads to none is unchanged until that page's second part.
+
+## Amended 2027-01-02: the row a query's own root keeps
+
+Under "Kept as legend-engine has it" this page says "the row a query's own root keeps for an object that leads to
+none, its values empty". That is legend-engine's edition's alone now (the second part of
+`docs/designs/2026-12-31-a-list-of-nothing.md`, signed by the user 2027-01-02; register: `rows-after-a-step`): in
+lite's and Pure's editions a `project` and a `groupBy` after a step have a row for each object reached, as Pure has
+them.

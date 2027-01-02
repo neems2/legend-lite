@@ -941,8 +941,9 @@ abstract class DeployedAccessPoints {
                 List.of("AAA"));
         asked.put("->project(~[key: x|$x.key, n: x|$x.parts->filter(y|$y.held.parts->size() > 2)->size()])", List.of("AAA,3", "BBB,0", "CCC,0"));
         asked.put("->limit(3)->project(~[key: x|$x.key, n: x|$x.parts->size()])", List.of("AAA,3", "BBB,0", "CCC,0"));
-        asked.put("->map(x|$x.parts)->project(~[id: x|$x.id, qty: x|$x.qty])", List.of(",", ",", "1,11", "2,20", "4,7"));
-        asked.put("->limit(3)->map(x|$x.parts)->project(~[id: x|$x.id, qty: x|$x.qty])", List.of(",", ",", "1,11", "2,20", "4,7"));
+        // the rows after a step: none for a key with no parts
+        asked.put("->map(x|$x.parts)->project(~[id: x|$x.id, qty: x|$x.qty])", List.of("1,11", "2,20", "4,7"));
+        asked.put("->limit(3)->map(x|$x.parts)->project(~[id: x|$x.id, qty: x|$x.qty])", List.of("1,11", "2,20", "4,7"));
         asked.put("->project(~[key: x|$x.key, qty: x|$x.parts.qty])", List.of("AAA,11", "AAA,20", "AAA,7", "BBB,", "CCC,"));
         List<String> wrong = new java.util.ArrayList<>();
         asked.forEach((query, rows) -> {

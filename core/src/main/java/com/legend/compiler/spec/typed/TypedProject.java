@@ -1,6 +1,7 @@
 package com.legend.compiler.spec.typed;
 
 import com.legend.compiler.element.type.ExprType;
+import com.legend.model.FunctionId;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,11 +19,49 @@ import java.util.List;
  * @param source  the relation or class collection being projected
  * @param columns the projected columns (alias + checked lambda each), in output order
  * @param info    the result &mdash; {@code Relation<Z>} resolved to the concrete schema
+ * @param function the project function it means: Pure's, of a relation or of objects, or the edition's own the
+ *                 type-checker chose for a project of objects (legend-engine's {@code projectAsTheDatabase}, which
+ *                 keeps a row for an object that a step before it leads to none from). A function, never who is
+ *                 asking: a reader of the node's shape reads none of it
  */
 public record TypedProject(TypedSpec source, List<TypedFuncCol> columns,
-        ExprType info) implements TypedRelationOp {
+        ExprType info, FunctionId function) implements TypedRelationOp, MeantByItsFunction {
+
+    /** Pure's project of objects. */
+    public static final FunctionId OF_OBJECTS =
+            FunctionId.of(com.legend.builtin.Pure.PROJECT__C_MANY__FUNC_COL_SPEC_ARRAY_1);
+
+    /** Pure's project of a relation. */
+    public static final FunctionId OF_A_RELATION =
+            FunctionId.of(com.legend.builtin.Pure.PROJECT__RELATION_1__FUNC_COL_SPEC_ARRAY_1);
+
+    /** The database's project of objects: a row kept for an object that a step leads to none from. */
+    public static final FunctionId AS_THE_DATABASE =
+            com.legend.builtin.Pure.AT_LEGEND_LITE_PROJECT_AS_THE_DATABASE.get(0);
+
     public TypedProject {
         columns = List.copyOf(columns);
+        java.util.Objects.requireNonNull(function, "a project names the project function it means");
+    }
+
+    /** A project the planner makes for itself, to read values of {@code source}: Pure's of a relation where it is
+     *  one; of objects, the database's, which keeps a row for an object that a step leads to none from, for the
+     *  reader of the values to drop. One that stands for a project the user wrote carries that one's function. */
+    public static TypedProject planned(TypedSpec source, List<TypedFuncCol> columns, ExprType info) {
+        return new TypedProject(source, columns, info, rows(source) ? OF_A_RELATION : AS_THE_DATABASE);
+    }
+
+    /** Whether {@code source} is a relation's rows, not objects. */
+    static boolean rows(TypedSpec source) {
+        com.legend.compiler.element.type.Type of = source.info().type();
+        return com.legend.compiler.element.type.Type.isRelation(of)
+                || of instanceof com.legend.compiler.element.type.Type.RelationType;
+    }
+
+    /** This project meaning {@code function}. */
+    @Override
+    public TypedProject meaning(FunctionId function) {
+        return new TypedProject(source, columns, info, function);
     }
 
     @Override
@@ -62,10 +101,10 @@ public record TypedProject(TypedSpec source, List<TypedFuncCol> columns,
             TypedFuncCol c = columns.get(i);
             cs.add(new TypedFuncCol(c.name(), (TypedLambda) kids.get(1 + i), c.documentation()));
         }
-        return new TypedProject(kids.get(0), cs, info);
+        return new TypedProject(kids.get(0), cs, info, function);
     }
     @Override
     public TypedSpec withInfo(ExprType info) {
-        return new TypedProject(source, columns, info);
+        return new TypedProject(source, columns, info, function);
     }
 }

@@ -6,7 +6,7 @@ dynafn.unsupported	27
 engine.extensions.undeclared	25
 engine.handlers.undeclared	137
 implementation.kinds.Body	2016
-implementation.kinds.Form	248
+implementation.kinds.Form	251
 implementation.kinds.Intrinsic	866
 implementation.kinds.PlatformPure	35
 implementation.kinds.Refused	133

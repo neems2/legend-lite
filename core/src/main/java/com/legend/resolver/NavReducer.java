@@ -109,7 +109,7 @@ final class NavReducer {
         var projFn = new Type.FunctionType(
                 List.of(new Type.Param(targetRow, Multiplicity.Bounded.ONE)),
                 new Type.Param(valueType, valueMult));
-        TypedSpec proj = new TypedProject(rel,
+        TypedSpec proj = TypedProject.planned(rel,
                 List.of(new TypedFuncCol("v", new TypedLambda(List.of(rowVar), List.of(value),
                         new ExprType(projFn, Multiplicity.Bounded.ONE)))),
                 new ExprType(Type.relation(oneCol), Multiplicity.Bounded.ZERO_MANY));
@@ -130,7 +130,7 @@ final class NavReducer {
                 new ExprType(reduceFn, Multiplicity.Bounded.ONE));
         Type.RelationType aggCol = new Type.RelationType(List.of(
                 new Type.Column("agg", rc.info().type(), Multiplicity.Bounded.ONE)));
-        return new TypedGroupBy(proj, List.of(),
+        return TypedGroupBy.planned(proj, List.of(),
                 List.of(new TypedAggCol("agg", map, reduce, List.of())),
                 new ExprType(Type.relation(aggCol), Multiplicity.Bounded.ONE));
     }

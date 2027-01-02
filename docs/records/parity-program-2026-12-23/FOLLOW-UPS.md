@@ -973,11 +973,19 @@ on each question of a fetch in `use-cases/serializer-options` that it can be ask
 
 ### What is left of a total and a joined text of a list of nothing (the order's second table, row 1)
 
-The page: `docs/designs/2026-12-31-a-list-of-nothing.md`. Its first part is built (2027-01-01); what it leaves:
+The page: `docs/designs/2026-12-31-a-list-of-nothing.md`. Both its parts are built (2027-01-01 and 2027-01-02: the
+rows after a step have no row for an owner with none in lite's and Pure's editions, and legend-engine's edition keeps
+it); what they leave:
 
-- **The rows after a step**, the page's second part: `Firm.all().employees->project(...)` and `->groupBy(...)` keep a
-  row for an owner with none in every edition, where Pure has none. The edition's choice has to be held by the node
-  (`TypedProject`, `TypedGroupBy`), as a slice holds its function; 46 of the suite's answers move.
+- **A sort before a step is not kept.** `S.all()->sortBy(s|-$s.id).orders->project(...)` has its rows in the order of
+  the sorted owners by Pure, and lite writes the sort inside and a join outside, with no order of the join's rows
+  (`use-cases/sheet-lists`: `T/RowsSortSteprows`, marked wrong). DuckDB and SQLite answered in another order on
+  `main` already; H2 happened to answer in the right one while the join kept a row for an owner with none, and does
+  not now. The way: the sort's keys are read again after the join, as an order of the outer query.
+- **A step whose source is held in a `let` first**, in legend-engine's edition, has Pure's rows (no row for an owner
+  with none): what is held in a `let` is worked out outside a store query, where the edition's functions are Pure's.
+  Legend-engine's own runner cannot run the shape ("Generics not supported"), so there is no answer of its own to
+  keep (`model-to-model/list-of-nothing/answers.txt`).
 - **A group's total whose every value is absent** is no value in every edition, where Pure answers `0` (register
   `group-total-of-nothing`; `use-cases/list-of-nothing`: `Grp/sum`, `Grp/sumPlus`, `Grp/join`, `Grp/relSum`,
   `Own/groupNote`, each marked wrong). The SQL door writes Pure's `sum` and `joinStrings` for SQL's own (`SqlToPure`),

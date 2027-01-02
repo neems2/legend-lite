@@ -339,7 +339,7 @@ final class FlattenOps {
         if (pipe instanceof com.legend.compiler.spec.typed.TypedProject p) {
             TypedSpec src = innerizeOrNull(p.source(), prefix, acc);
             return src == null ? null : new com.legend.compiler.spec.typed
-                    .TypedProject(src, p.columns(), p.info());
+                    .TypedProject(src, p.columns(), p.info(), p.function());
         }
         if (pipe instanceof com.legend.compiler.spec.typed.TypedLimit l) {
             TypedSpec src = innerizeOrNull(l.source(), prefix, acc);

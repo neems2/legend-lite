@@ -365,7 +365,11 @@ class CatalogUpstreamDiffTest {
     // text of a list as its edition rows name them (the database's own answer of a list of nothing inside a store query,
     // as sqrtAsTheDatabase's) -- compiler-own, upstream declares no such function. Ten overloads; the measure stood two
     // under its ceiling
-    private static final int NOT_UPSTREAM_MAX = 203;
+    // 203 -> 206 (2027-01-02, the second part of the same design, "A step's rows", signed by the user that day;
+    // register: rows-after-a-step): meta::legend::lite::projectAsTheDatabase (1) and groupByOverInstancesAsTheDatabase
+    // (2), legend-engine's project and groupBy of objects as its edition rows name them (a row kept for an object that
+    // leads to none) -- compiler-own, upstream declares no such function
+    private static final int NOT_UPSTREAM_MAX = 206;
     private static final int MISSING_MAX = 191;
     private static final int UNREADABLE_MAX = 16;
 

@@ -236,7 +236,7 @@ public final class ResultEnvelopeSplice {
             var cntRow = new Type.RelationType(
                     List.of(new Type.Column("cnt", intT, one1)),
                     List.of());
-            TypedSpec proj = new TypedProject(
+            TypedSpec proj = TypedProject.planned(
                     rp0.source(),
                     List.of(new TypedFuncCol("cnt", lam)),
                     new ExprType(Type.relation(cntRow), one1));

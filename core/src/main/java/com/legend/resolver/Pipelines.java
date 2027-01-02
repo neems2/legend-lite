@@ -354,7 +354,7 @@ public final class Pipelines {
                         .filter(c -> keptNames.contains(c.name())).toList();
                 yield new TypedProject(pr.source(), kept,
                         new ExprType(Type.relation(new Type.RelationType(cols)),
-                                pr.info().multiplicity()));
+                                pr.info().multiplicity()), pr.function());
             }
             default -> pipeline;
         };
@@ -905,7 +905,7 @@ public final class Pipelines {
                                     body, col.fn().info()),
                             col.documentation()));
                 }
-                yield new TypedProject(src, cols, pr.info());
+                yield new TypedProject(src, cols, pr.info(), pr.function());
             }
             // View ~groupBy above slots — see groupByOverSlots
             case TypedGroupBy g when containsSlot(g.source()) ->
@@ -1178,7 +1178,7 @@ public final class Pipelines {
                             a.map().info()),
                     a.reduce(), a.order()));
         }
-        return new TypedGroupBy(gSrc, gKeys, gAggs, g.info());
+        return new TypedGroupBy(gSrc, gKeys, gAggs, g.info(), g.function());
     }
 
     /**
@@ -1432,7 +1432,7 @@ public final class Pipelines {
                                     prefixes, stripped, varRewrite),
                             fc.documentation()))
                             .toList(),
-                    tp.info());
+                    tp.info(), tp.function());
             case TypedFilter tf -> tf.rebuilt(tf.source(),
                     (TypedLambda) rewriteRowReads(tf.predicate(), rowVar,
                             prefixes, stripped, varRewrite),
@@ -1450,7 +1450,7 @@ public final class Pipelines {
                             (TypedLambda) rewriteRowReads(a.map(), rowVar, prefixes, stripped, varRewrite),
                             (TypedLambda) rewriteRowReads(a.reduce(), rowVar, prefixes, stripped, varRewrite),
                             a.order())).toList(),
-                    tg.info());
+                    tg.info(), tg.function());
             // EMBEDDED ctor (same-row instance): every property value is
             // an ordinary row read — rewrite each (#71 ctor transplants)
             case com.legend.compiler.spec.typed.TypedNewInstance ni -> {
@@ -1741,7 +1741,7 @@ public final class Pipelines {
                 new ExprType(new Type.FunctionType(
                         java.util.List.of(new Type.Param(elementType, one)),
                         new Type.Param(Type.Primitive.INTEGER, one)), one));
-        return new TypedProject(chain,
+        return TypedProject.planned(chain,
                 java.util.List.of(new com.legend.compiler.spec.typed
                         .TypedFuncCol("c", fn)),
                 new ExprType(Type.relation(new Type.RelationType(java.util.List.of(

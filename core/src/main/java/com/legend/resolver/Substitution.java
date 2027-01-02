@@ -3439,7 +3439,7 @@ final class Substitution {
                             inner.info()),
                     c.documentation()));
         }
-        return new TypedProject(ct.rel(), cols, tp.info());
+        return new TypedProject(ct.rel(), cols, tp.info(), tp.function());
     }
 
     /**

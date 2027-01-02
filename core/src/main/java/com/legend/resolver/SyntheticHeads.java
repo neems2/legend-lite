@@ -767,7 +767,7 @@ final class SyntheticHeads {
                                                     enabled && !valuesLambdas
                                                             .contains(c.fn()))))
                                     .toList(),
-                            p.info());
+                            p.info(), p.function());
             case TypedFilter f -> {
                 // each predicate STATEMENT gets its own conjoin scope;
                 // the statement root is Boolean[1], so the wrapper
@@ -924,7 +924,7 @@ final class SyntheticHeads {
                                                     (TypedLambda) liftFilteredHeads(o.key(), enabled),
                                                     o.ascending(), o.nullOrder())).toList()))
                                     .toList(),
-                            gb.info());
+                            gb.info(), gb.function());
             default -> n;
         };
     }
@@ -1851,7 +1851,7 @@ final class SyntheticHeads {
                                     new TypedFuncCol(
                                             c.name(), (TypedLambda) f.apply(c.fn())))
                                     .toList(),
-                            p.info());
+                            p.info(), p.function());
             case TypedFilter fl -> fl.rebuilt(f.apply(fl.source()),
                     (TypedLambda) f.apply(fl.predicate()), fl.info());
             case TypedGroupBy gb -> new TypedGroupBy(f.apply(gb.source()),
@@ -1863,7 +1863,7 @@ final class SyntheticHeads {
                             a.order().stream().map(o -> new TypedAggCol.AggOrder(
                                     (TypedLambda) f.apply(o.key()), o.ascending(), o.nullOrder())).toList()))
                             .toList(),
-                    gb.info());
+                    gb.info(), gb.function());
             case TypedSortBy sb -> new TypedSortBy(f.apply(sb.source()),
                     (TypedLambda) f.apply(sb.key()), sb.ascending(),
                     sb.keyAlias(), sb.info());

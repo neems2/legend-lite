@@ -2163,7 +2163,7 @@ final class GraphEmission {
         Type.RelationType oneCol = new Type.RelationType(List.of(
                 new Type.Column(leaf.property(), leafBind.info().type(),
                         leafBind.info().multiplicity())));
-        TypedSpec proj = new com.legend.compiler.spec.typed.TypedProject(
+        TypedSpec proj = com.legend.compiler.spec.typed.TypedProject.planned(
                 hr.rel(),
                 List.of(new TypedFuncCol(leaf.property(),
                         new TypedLambda(List.of(hr.target().rowVar()),
@@ -2456,7 +2456,7 @@ final class GraphEmission {
                 new Type.Column("v", value.info().type(), value.info().multiplicity())));
         var fn = new ExprType(new Type.FunctionType(List.of(new Type.Param(hr.targetRow(), one)),
                 new Type.Param(value.info().type(), value.info().multiplicity())), one);
-        TypedSpec values = new com.legend.compiler.spec.typed.TypedProject(ordered,
+        TypedSpec values = com.legend.compiler.spec.typed.TypedProject.planned(ordered,
                 List.of(new TypedFuncCol("v", new TypedLambda(List.of(row), List.of(value), fn))),
                 new ExprType(Type.relation(answer), com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_MANY));
         return new com.legend.compiler.spec.typed.TypedLimit(values,
@@ -2827,7 +2827,7 @@ final class GraphEmission {
                     new Type.Column(leaf.property(), leaf.info().type(),
                             com.legend.compiler.element.type
                                     .Multiplicity.Bounded.ZERO_ONE)));
-            TypedSpec nProj = new com.legend.compiler.spec.typed.TypedProject(
+            TypedSpec nProj = com.legend.compiler.spec.typed.TypedProject.planned(
                     ih.rel(),
                     List.of(new TypedFuncCol(leaf.property(),
                             new TypedLambda(List.of(iVar), List.of(nested),
@@ -2902,7 +2902,7 @@ final class GraphEmission {
         Type.RelationType oneCol = new Type.RelationType(List.of(
                 new Type.Column(leafName, leafBind.info().type(),
                         leafBind.info().multiplicity())));
-        TypedSpec proj = new com.legend.compiler.spec.typed.TypedProject(rel,
+        TypedSpec proj = com.legend.compiler.spec.typed.TypedProject.planned(rel,
                 List.of(new TypedFuncCol(leafName,
                         new TypedLambda(List.of(rowVar),
                                 List.of(leafBind),

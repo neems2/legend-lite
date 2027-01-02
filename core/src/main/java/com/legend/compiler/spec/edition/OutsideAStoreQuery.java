@@ -80,15 +80,16 @@ public final class OutsideAStoreQuery {
     }
 
     /** {@code n}, whose children are already as they are outside any store query, as it is there itself: a call
-     *  ({@link #call}), and a list's slice as Pure's (legend-engine's {@code sliceAsTheDatabase} is a slice node's
-     *  function, not a call; L4, 2026-12-02); any other node as it is. */
+     *  ({@link #call}), and a list's slice, a project and a groupBy as Pure's (legend-engine's
+     *  {@code sliceAsTheDatabase}, {@code projectAsTheDatabase} and {@code groupByOverInstancesAsTheDatabase} are
+     *  a node's function, not a call); any other node as it is. */
     public static TypedSpec node(TypedSpec n, ModelContext ctx) {
         if (n instanceof TypedNativeCall c) {
             return call(c, ctx);
         }
-        if (n instanceof com.legend.compiler.spec.typed.TypedSlice s) {
-            FunctionId pures = EditionRules.puresOwn(s.function());
-            return pures == null ? s : s.meaning(pures);
+        if (n instanceof com.legend.compiler.spec.typed.MeantByItsFunction step) {
+            FunctionId pures = EditionRules.puresOwn(step.function());
+            return pures == null ? n : step.meaning(pures);
         }
         return n;
     }

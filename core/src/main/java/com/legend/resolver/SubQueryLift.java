@@ -221,7 +221,7 @@ final class SubQueryLift {
                                 read.info().multiplicity())), one));
         Type.RelationType row = new Type.RelationType(List.of(
                 new Type.Column(pa.property(), read.info().type(), one)));
-        TypedProject proj = new TypedProject(pa.source(),
+        TypedProject proj = TypedProject.planned(pa.source(),
                 List.of(new TypedFuncCol(pa.property(), mapper)),
                 new ExprType(Type.relation(row), Multiplicity.Bounded.ZERO_MANY));
         Optional<TypedPackageableRef> m = context.explicitMapping() == null
@@ -260,7 +260,7 @@ final class SubQueryLift {
                         new Type.Param(mark.info().type(), one)), one));
         Type.RelationType row = new Type.RelationType(List.of(
                 new Type.Column("_ex", mark.info().type(), one)));
-        TypedProject proj = new TypedProject(chain,
+        TypedProject proj = TypedProject.planned(chain,
                 List.of(new TypedFuncCol("_ex", mapper)),
                 new ExprType(Type.relation(row), Multiplicity.Bounded.ZERO_MANY));
         Optional<TypedPackageableRef> m = context.explicitMapping() == null
@@ -298,7 +298,7 @@ final class SubQueryLift {
         Type.RelationType row = new Type.RelationType(List.of(
                 new Type.Column(pa.property(), read.info().type(),
                         read.info().multiplicity())));
-        TypedProject proj = new TypedProject(chain,
+        TypedProject proj = TypedProject.planned(chain,
                 List.of(new TypedFuncCol(pa.property(), mapper)),
                 new ExprType(Type.relation(row), optional));
         // recursion through a FRESH resolver (shared per-chain state —
@@ -324,7 +324,7 @@ final class SubQueryLift {
         // (filteredNavLeafRead idiom): value = the single column
         if (resolved instanceof TypedProject rp) {
             return new TypedProject(rp.source(), rp.columns(),
-                    new ExprType(rp.info().type(), optional));
+                    new ExprType(rp.info().type(), optional), rp.function());
         }
         return resolved;
     }

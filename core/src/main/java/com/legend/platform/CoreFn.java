@@ -66,7 +66,7 @@ public enum CoreFn {
     /** {@code tableToTDS(tableReference(...))} &mdash; the engine's Table&rarr;TDS wrapper; identity over the relation carrier. */
     TABLE_TO_TDS("tableToTDS"),
     /** {@code project} &mdash; builds a relation schema from projection lambdas / colspecs. */
-    PROJECT("project"),
+    PROJECT("project", "projectAsTheDatabase"),
     /** Relation {@code sort(asc(~col), &hellip;)}; collection sort delegates to the generic path. */
     SORT("sort"),
     /** Relation {@code rename(~old, ~new)} &mdash; schema surgery {@code T-Z+V}. */
@@ -119,7 +119,7 @@ public enum CoreFn {
     /** Relation {@code extend(~newCol:x|…)} &mdash; adds computed columns ({@code T+Z}). */
     EXTEND("extend"),
     /** {@code groupBy(~keys, ~agg:map:reduce)} &mdash; grouped aggregation ({@code Z+R}); relation + class source. */
-    GROUP_BY("groupBy", "groupByOverInstances", "groupByComputedKeys"),
+    GROUP_BY("groupBy", "groupByOverInstances", "groupByComputedKeys", "groupByOverInstancesAsTheDatabase"),
     /** Legacy TDS {@code groupByWithWindowSubset(set, functions, aggValues,
      * ids, subSelectIds, subAggIds)} (tds.pure:867) &mdash; the store's rule
      * (pureToSQLQuery processObjectGroupByWithWindowSubSet) subsets the
@@ -311,6 +311,7 @@ public enum CoreFn {
         m.put(TABLE_TO_TDS, java.util.Set.of(
                 "meta::pure::tds::tableToTDS"));
         m.put(PROJECT, java.util.Set.of(
+                "meta::legend::lite::projectAsTheDatabase",
                 "meta::pure::functions::relation::project",
                 "meta::pure::tds::project"));
         m.put(SORT, java.util.Set.of(
@@ -375,6 +376,7 @@ public enum CoreFn {
         m.put(GROUP_BY, java.util.Set.of(
                 "meta::legend::lite::groupByComputedKeys",
                 "meta::legend::lite::groupByOverInstances",
+                "meta::legend::lite::groupByOverInstancesAsTheDatabase",
                 "meta::pure::functions::collection::groupBy",
                 "meta::pure::functions::relation::groupBy",
                 "meta::pure::tds::groupBy"));

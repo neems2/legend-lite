@@ -450,7 +450,7 @@ final class StackBuilder {
                 }
                 pcols.add(funcCol(c.name(), v, aRow, a.rowVar()));
             }
-            TypedSpec arm = new TypedProject(arms.get(i).pipe(), pcols,
+            TypedSpec arm = TypedProject.planned(arms.get(i).pipe(), pcols,
                     new ExprType(Type.relation(rowType), many));
             union = union == null ? arm
                     : new TypedConcatenate(union, arm, TypedConcatenate.Of.SETS, new ExprType(Type.relation(rowType), many));
@@ -2215,7 +2215,7 @@ final class StackBuilder {
         }
         return new TypedProject(p.source(), newCols,
                 new ExprType(Type.relation(new Type.RelationType(outCols)),
-                        Multiplicity.Bounded.ONE));
+                        Multiplicity.Bounded.ONE), p.function());
     }
 
     private static TypedSpec read(TypedVariable row, Type.Column src) {

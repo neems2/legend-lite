@@ -88,6 +88,13 @@ public final class EngineEditionRows implements EditionRows {
         pairs(m, Pure.AT_MATH_BIT_SHIFT_RIGHT, Pure.AT_LEGEND_LITE_BIT_SHIFT_RIGHT_AS_THE_DATABASE);
         m.put(FunctionId.of(Pure.RANGE__INTEGER_1__INTEGER_1__INTEGER_1), Pure.AT_LEGEND_LITE_RANGE_AS_THE_DATABASE.get(0));
         m.put(FunctionId.of(Pure.SLICE__T_MANY__INTEGER_1__INTEGER_1), Pure.AT_LEGEND_LITE_SLICE_AS_THE_DATABASE.get(0));
+        // the rows after a step: legend-engine's SQL joins the step's objects on from the left, so its project and
+        // groupBy of objects keep a row for an object that leads to none, where Pure has a row for each object reached
+        m.put(FunctionId.of(Pure.PROJECT__C_MANY__FUNC_COL_SPEC_ARRAY_1), Pure.AT_LEGEND_LITE_PROJECT_AS_THE_DATABASE.get(0));
+        m.put(FunctionId.of(Pure.GROUP_BY_OVER_INSTANCES__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_1), FunctionId.of(
+                Pure.GROUP_BY_OVER_INSTANCES_AS_THE_DATABASE__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_1));
+        m.put(FunctionId.of(Pure.GROUP_BY_OVER_INSTANCES__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1), FunctionId.of(
+                Pure.GROUP_BY_OVER_INSTANCES_AS_THE_DATABASE__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1));
         // a String property mapped to a column of another kind (the honest-verdicts build's part 2, M1, 2026-12-05; the
         // user's ruling of that day, each edition answers as its upstream does; the orchestrator's option A):
         // legend-engine types the value String, casts it where the value is consumed (inside an expression, on a

@@ -1121,14 +1121,12 @@ t::Prod.all(%2021-06-01)->filter(p|$p.kind == 'k20').emb(%2021-06-01).kind
 @@q D step.p1283 t::RT
 t::Maker.all().prods(%2020-06-01)->project([x|$x.name, x|$x.kind],['n','k'])
 @@a
-[null, null]
 [old, z20]
 [prod, k20]
 @@q D step.p1416 t::RT
 t::Maker.all().prods(%2021-06-01)->project([x|$x.name, x|$x.kind],['n','k'])
 @@a
 [new, null]
-[null, null]
 [prod, k21]
 @@q D step.v0318 t::RT
 t::Prod.all(%2020-06-01)->filter(p|$p.name == 'prod').emb(%2021-06-01).labels
@@ -1142,7 +1140,6 @@ t::Prod.all(%2020-06-01)->filter(p|$p.parts.kind->contains('p20')).emb->size()
 @@q D step.p0653 t::RT
 t::Prod.all(%2021-06-01).parts.whole->project([x|$x.name, x|$x.kind],['n','k'])
 @@a
-[null, null]
 [prod, k21]
 [prod, k21]
 @@q D step.v0355 t::RT
@@ -1221,7 +1218,6 @@ t::Prod.all(%2020-06-01).parts->filter(p|$p.kind == 'p21').whole(%2021-06-01).bo
 t::Prod.all(%2020-06-01).parts(%2021-06-01)->project([x|$x.name, x|$x.kind],['n','k'])
 @@a
 [late, q21]
-[null, null]
 [part21, p21]
 @@q D step.m0682 t::RT
 t::Prod.all(%2021-06-01).parts->filter(p|$p.kind == 'p21').whole->map(x|$x.name + '!')
@@ -1256,7 +1252,6 @@ t::Prod.all(%2020-06-01)->filter(p|$p.parts(%2021-06-01).name->contains('late'))
 @@q D step.p0669 t::RT
 t::Prod.all(%2021-06-01).parts.whole(%2020-06-01)->project([x|$x.name, x|$x.kind],['n','k'])
 @@a
-[null, null]
 [prod, k20]
 [prod, k20]
 @@q D step.v1346 t::RT
@@ -1308,14 +1303,12 @@ t::Prod.all(%2021-06-01).parts(%2021-06-01)->filter(p|$p.whole(%2021-06-01).name
 @@q D step.f1286 t::RT
 t::Maker.all().prods(%2020-06-01)->project([x|$x.name, x|$x.box.name, x|$x.box.kind],['n','v','k'])
 @@a
-[null, null, null]
 [old, null, null]
 [prod, box20, x20]
 @@q D step.f1419 t::RT
 t::Maker.all().prods(%2021-06-01)->project([x|$x.name, x|$x.box.name, x|$x.box.kind],['n','v','k'])
 @@a
 [new, crate21, y21]
-[null, null, null]
 [prod, box21, x21]
 @@q D step.f0008 t::RT
 t::Prod.all(%2020-06-01).parts->project([x|$x.name, x|$x.whole.name, x|$x.whole.kind],['n','v','k'])
@@ -1351,7 +1344,6 @@ t::Prod.all(%2021-06-01)->filter(p|$p.parts(%2021-06-01).name->contains('late'))
 @@q D step.p0083 t::RT
 t::Prod.all(%2020-06-01).parts(%2021-06-01).whole(%2021-06-01)->project([x|$x.name, x|$x.kind],['n','k'])
 @@a
-[null, null]
 [prod, k21]
 [prod, k21]
 @@q D step.p1321 t::RT
@@ -1371,7 +1363,6 @@ t::Maker.all().prods(%2020-06-01).parts(%2021-06-01)->filter(p|$p.whole.kind == 
 t::Prod.all(%2020-06-01).parts(%2021-06-01)->project([x|$x.name, x|$x.whole.name, x|$x.whole.kind],['n','v','k'])
 @@a
 [late, prod, k21]
-[null, null, null]
 [part21, prod, k21]
 @@q D step.m0755 t::RT
 t::Prod.all(%2021-06-01).parts(%2021-06-01)->filter(p|$p.whole(%2021-06-01).name == 'prod')->map(x|$x.name + '!')
@@ -1381,12 +1372,10 @@ t::Prod.all(%2021-06-01).parts(%2021-06-01)->filter(p|$p.whole(%2021-06-01).name
 @@q D step.f0015 t::RT
 t::Prod.all(%2020-06-01).parts.whole(%2021-06-01)->project([x|$x.name, x|$x.box.name, x|$x.box.kind],['n','v','k'])
 @@a
-[null, null, null]
 [prod, box21, x21]
 @@q D step.f0077 t::RT
 t::Prod.all(%2020-06-01).parts(%2021-06-01).whole->project([x|$x.name, x|$x.box.name, x|$x.box.kind],['n','v','k'])
 @@a
-[null, null, null]
 [prod, box21, x21]
 [prod, box21, x21]
 @@q D step.m0212 t::RT
@@ -1405,14 +1394,12 @@ t::Maker.all().prods(%2021-06-01)->filter(p|$p.linked(%2021-06-01).kind == 'y21'
 @@q D step.f1285 t::RT
 t::Maker.all().prods(%2020-06-01)->project([x|$x.name, x|$x.box(%2021-06-01).name, x|$x.box(%2021-06-01).kind],['n','v','k'])
 @@a
-[null, null, null]
 [old, null, null]
 [prod, box21, x21]
 @@q D step.f1418 t::RT
 t::Maker.all().prods(%2021-06-01)->project([x|$x.name, x|$x.box(%2021-06-01).name, x|$x.box(%2021-06-01).kind],['n','v','k'])
 @@a
 [new, crate21, y21]
-[null, null, null]
 [prod, box21, x21]
 @@q D step.f0007 t::RT
 t::Prod.all(%2020-06-01).parts->project([x|$x.name, x|$x.whole(%2021-06-01).name, x|$x.whole(%2021-06-01).kind],['n','v','k'])
@@ -1430,7 +1417,6 @@ t::Maker.all().prods(%2021-06-01)->filter(p|$p.kind == 'k20')->project([x|$x.nam
 @@q D step.f0092 t::RT
 t::Prod.all(%2020-06-01).parts(%2021-06-01).whole(%2020-06-01)->project([x|$x.name, x|$x.box.name, x|$x.box.kind],['n','v','k'])
 @@a
-[null, null, null]
 [prod, box20, x20]
 [prod, box20, x20]
 @@q D step.f1324 t::RT
@@ -1440,14 +1426,12 @@ t::Maker.all().prods(%2020-06-01)->filter(p|$p.name == 'prod')->project([x|$x.na
 @@q D step.f1287 t::RT
 t::Maker.all().prods(%2020-06-01)->project([x|$x.name, x|$x.linked(%2021-06-01).name, x|$x.linked(%2021-06-01).kind],['n','v','k'])
 @@a
-[null, null, null]
 [old, null, null]
 [prod, crate21, y21]
 @@q D step.f1420 t::RT
 t::Maker.all().prods(%2021-06-01)->project([x|$x.name, x|$x.linked(%2021-06-01).name, x|$x.linked(%2021-06-01).kind],['n','v','k'])
 @@a
 [new, box21, x21]
-[null, null, null]
 [prod, crate21, y21]
 @@q D step.p0119 t::RT
 t::Prod.all(%2020-06-01).parts(%2021-06-01)->filter(p|$p.whole(%2021-06-01).name == 'prod')->project([x|$x.name, x|$x.kind],['n','k'])
@@ -1466,7 +1450,6 @@ t::Prod.all(%2020-06-01).parts.whole(%2021-06-01)->filter(p|$p.emb(%2021-06-01).
 t::Prod.all(%2020-06-01).parts(%2021-06-01)->project([x|$x.name, x|$x.whole(%2021-06-01).name, x|$x.whole(%2021-06-01).kind],['n','v','k'])
 @@a
 [late, prod, k21]
-[null, null, null]
 [part21, prod, k21]
 @@q D step.f0102 t::RT
 t::Prod.all(%2020-06-01).parts(%2021-06-01)->filter(p|$p.kind == 'p21')->project([x|$x.name, x|$x.whole.name, x|$x.whole.kind],['n','v','k'])
@@ -1475,13 +1458,11 @@ t::Prod.all(%2020-06-01).parts(%2021-06-01)->filter(p|$p.kind == 'p21')->project
 @@q D step.f0661 t::RT
 t::Prod.all(%2021-06-01).parts.whole(%2021-06-01)->project([x|$x.name, x|$x.box(%2021-06-01).name, x|$x.box(%2021-06-01).kind],['n','v','k'])
 @@a
-[null, null, null]
 [prod, box21, x21]
 [prod, box21, x21]
 @@q D step.f0078 t::RT
 t::Prod.all(%2020-06-01).parts(%2021-06-01).whole->project([x|$x.name, x|$x.linked(%2021-06-01).name, x|$x.linked(%2021-06-01).kind],['n','v','k'])
 @@a
-[null, null, null]
 [prod, crate21, y21]
 [prod, crate21, y21]
 @@q D step.f0767 t::RT
@@ -1504,7 +1485,6 @@ t::Maker.all().prods(%2021-06-01)->filter(p|$p.kind == 'k20')->project([x|$x.nam
 @@q D step.f0091 t::RT
 t::Prod.all(%2020-06-01).parts(%2021-06-01).whole(%2020-06-01)->project([x|$x.name, x|$x.box(%2021-06-01).name, x|$x.box(%2021-06-01).kind],['n','v','k'])
 @@a
-[null, null, null]
 [prod, box21, x21]
 [prod, box21, x21]
 @@q D step.f1323 t::RT
@@ -1532,13 +1512,11 @@ t::Prod.all(%2020-06-01).parts->filter(p|$p.whole.kind == 'k21')->project([x|$x.
 @@q D step.f0084 t::RT
 t::Prod.all(%2020-06-01).parts(%2021-06-01).whole(%2021-06-01)->project([x|$x.name, x|$x.linked(%2021-06-01).name, x|$x.linked(%2021-06-01).kind],['n','v','k'])
 @@a
-[null, null, null]
 [prod, crate21, y21]
 [prod, crate21, y21]
 @@q D step.f0093 t::RT
 t::Prod.all(%2020-06-01).parts(%2021-06-01).whole(%2020-06-01)->project([x|$x.name, x|$x.linked(%2021-06-01).name, x|$x.linked(%2021-06-01).kind],['n','v','k'])
 @@a
-[null, null, null]
 [prod, crate21, y21]
 [prod, crate21, y21]
 @@q D step.f1355 t::RT

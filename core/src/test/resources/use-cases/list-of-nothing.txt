@@ -1196,7 +1196,6 @@ ask::S.all().orders->project([o|$o.item], ['p'])
 [box]
 [cup]
 [ink]
-[null]
 [pen]
 @@q Own groupNote ask::RT
 ask::SO.all()->groupBy([o|$o.qty > 1], [agg(o|$o.note, y|$y->joinStrings(','))], ['g','p'])
