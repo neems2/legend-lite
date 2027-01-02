@@ -99,6 +99,8 @@ public final class StoreResolver {
     /** Query-body lets, shared by reference with every TemporalFrame. */
     private final Map<String, TypedSpec> letBindings =
             new java.util.LinkedHashMap<>();
+    /** The names the statements being resolved read and none of them binds: the query's parameters. */
+    private final java.util.Set<String> parameters = new LinkedHashSet<>();
 
     /** A variable's let binding in this body (the engine's inScopeVars),
      * else the node itself. */
@@ -266,6 +268,10 @@ public final class StoreResolver {
         // (rebuild W0.6 push 2 / E1).
         java.util.Set<String> queryScope = new java.util.HashSet<>(letBindings.keySet());
         java.util.Set<String> reserved = new java.util.HashSet<>(letBindings.keySet());
+        // a name the statements read and nothing in them binds is the query's parameter: no binder is read as one
+        parameters.addAll(com.legend.compiler.spec.typed.FreeVars.ofBody(body));
+        queryScope.addAll(parameters);
+        reserved.addAll(parameters);
         for (TypedSpec st : body) {
             if (st instanceof com.legend.compiler.spec.typed.TypedLet let) {
                 queryScope.add(let.name());
@@ -844,8 +850,12 @@ public final class StoreResolver {
                 || !(Type.relationSchema(c.args().get(0).info().type()) instanceof Type.RelationType row)
                 || row.columns().size() != 1 || row.columns().get(0).type() instanceof Type.ClassType
                 || CorrelatedSubselects.emptyGroupValue(c) != null
-                || !SubQueryLift.uncorrelated(asked, new LinkedHashSet<>(letBindings.keySet()))
                 || asked.anyNode(k -> k instanceof TypedGetAll all && QuestionPlanner.holds(all))) {
+            return resolved;
+        }
+        java.util.Set<String> ofNoRow = new LinkedHashSet<>(letBindings.keySet());
+        ofNoRow.addAll(parameters);
+        if (!SubQueryLift.uncorrelated(asked, ofNoRow)) {
             return resolved;
         }
         return Questions.orOfNone(resolved,

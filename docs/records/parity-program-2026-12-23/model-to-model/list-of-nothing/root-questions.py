@@ -1,6 +1,7 @@
 # root-questions.py <folder>: a function of all the values a query reads (a query's root), of some values and of none,
 # asked of legend-engine itself over tables. It writes j.pure and args for
 #   bazel run --jobs=2 //tools/engine-runner:testable -- <folder>/j.pure $(cat <folder>/args) --report=<f> --dump=<dir>
+# (and the same with <folder>/let.pure and <folder>/let-args: each list held in a let, then asked)
 # Ann (id 1) has two orders and a firm; Bob (id 2) has no orders and no age; Cy (id 3) has no firm.
 # legend-engine answers none of them (run 2027-01-01, answers.txt): its test runner cannot write one value read from
 # tables. The same questions are asked of lite in core/src/test/resources/use-cases/list-of-nothing.txt (OneT/root*).
@@ -61,3 +62,14 @@ for n,q in Q.items():
 '''%(n,n.lower(),q,n)); args.append('--testable=demo::S_'+n)
 open(P+'j.pure','w').write(MODEL%', '.join("'%s;'"%d for d in ddl)+'###Service\n'+''.join(svc))
 open(P+'args','w').write(' '.join(args)); print(len(args),'questions')
+# the same lists held in a let and then asked, as functions with a test each: let.pure and let-args
+held=lambda who,read: "let q = s::P.all()->filter(p|$p.id == %d).orders.%s->from(s::M, s::R);\n  $q->%s;"%(who,read[0],read[1])
+LET={'letSumNone':('Integer[1]',held(2,('qty','sum()')),'-7'),'letSumSome':('Integer[1]',held(1,('qty','sum()')),'-7'),
+     'letTextNone':('String[1]',held(2,('item','plus()')),"'zz'"),'letJoinNone':('String[1]',held(2,('item',"joinStrings(',')")),"'zz'"),
+     'letTimesNone':('Integer[1]',held(2,('qty','times()')),'-7')}
+fs=[];largs=[]
+for n,(ty,body,exp) in LET.items():
+    fs.append('function demo::%s(): %s\n{\n  %s\n}\n{\n  t | %s() => %s;\n}\n'%(n,ty,body,n,exp))
+    largs.append('--testable=demo::%s__%s_'%(n,ty.replace('[','_').replace(']','')))
+open(P+'let.pure','w').write((MODEL%', '.join("'%s;'"%d for d in ddl)).replace('###Pure\n','###Pure\n'+''.join(fs),1))
+open(P+'let-args','w').write(' '.join(largs)); print(len(largs),'questions of a list held in a let')

@@ -1000,6 +1000,11 @@ The page: `docs/designs/2026-12-31-a-list-of-nothing.md`. Its first part is buil
 - **A product of all the values a query reads, on H2** (`|Person.all().orders.qty->times()`, a query's root) fails
   with "LIST_FILTER reached a dialect without a list encoding", on `main` as now: lite's H2 dialect does not write
   it yet. DuckDB and SQLite answer.
+- **A query that reads no row, inside a lambda, with a parameter of the query in it** is taken for one that reads
+  the row around it (`resolver.SubQueryLift.uncorrelated`'s three callers know the lets and not the parameters), so
+  it is not lifted to a query of its own and is refused further on, where the same with the value written in answers.
+  The resolver's entry knows the parameters now (`StoreResolver.parameters`): those callers can be given them, each
+  with a test of what it then answers.
 - **A cut inside a mapper is taken of all the rows** (found 2027-01-01, on `main`):
   `Person.all()->map(p | $p.orders->sortBy(o | $o.qty)->take(1))->map(o | $o.item)` is each person's smallest order
   by Pure's `map` (`ink`, `cup`), and lite answers `ink` alone: the mapper's steps are read as steps of the whole

@@ -195,7 +195,12 @@ follows the rule too, found by the review: of nothing it was no value, and is Pu
 `false` in lite's and Pure's editions. Legend-engine's edition keeps no value there for a total and a joined text, as
 on `main`, and gets Pure's for `times`, `and` and `or`, as in a column. Legend-engine's own answer there could not be
 read: its test runner fails on one value read from tables, for each of 26 questions, as a service's test and as a
-function's (`list-of-nothing/root-questions.py`, `answers.txt`). And two answers there were wrong for every
+function's (`list-of-nothing/root-questions.py`, `answers.txt`). A list held in a `let` and then totalled
+(`let q = ...orders.qty; $q->sum()`) is Pure's in legend-engine's edition too, where it was no value: the call is of
+a variable, outside a store query, and legend-engine itself cannot run it ("Unable to convert RelationalResult to
+java.util.List", five questions). The query's values may be written in it or passed as its parameters: a parameter
+is no row, and the resolver keeps a lambda's variable apart from one as it does from a `let`, found by the second
+look of the review (`ListOfNothingOfAQueryTest`). And two answers there were wrong for every
 list: a text's `plus()`, which this page made join at all, and a `joinStrings()` with no separator joined with the
 database's own comma (`pen,ink`; on H2 the statement failed), where both join with none (`penink`).
 
