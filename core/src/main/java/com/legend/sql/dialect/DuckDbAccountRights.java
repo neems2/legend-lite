@@ -25,6 +25,8 @@ final class DuckDbAccountRights extends AccountRights {
             new com.legend.sql.NameQuoting.Catalog("lite_entitlements", "main"));
     private static final String CHANGES = "change";
     private static final List<String> GIVEN = List.of("gives", "privilege", "account", "catalog", "schema", "name");
+    /** The right to make things in a schema, by its word: the one right that is on a schema. */
+    private static final String MAKES = "CREATE";
 
     private static final String BY_THE_COMMAND_LINE = "On this database a deploy, a load and a refresh are run by the command"
             + " line, on the server's machine, by whoever may open its file: the server runs none yet, so there is no right to"
@@ -78,24 +80,28 @@ final class DuckDbAccountRights extends AccountRights {
 
     /** {@inheritDoc} A name is kept as DuckDB compares it, in lower case; an account by its exact name, one that is
      *  not quoted in lower case, as SQL reads it. A thing of the server's own file is named by its schema and its name,
-     *  and a table of a catalog by the catalog before them. Where the name before them is the file's own, the row
-     *  keeps none: only the database can tell, as it adds the row, so a file that is renamed keeps its rights. */
+     *  and a table of a catalog by the catalog before them; a schema, for the right to make things in it, by its name
+     *  alone, and the row keeps no name of a thing. Where the name before them is the file's own, the row keeps none:
+     *  only the database can tell, as it adds the row, so a file that is renamed keeps its rights. */
     @Override
     public RenderedStatement records(Change change) {
         List<String> thing = change.thing();
-        if (thing.size() != 2 && thing.size() != 3) {
+        boolean aSchema = change.right().equals(MAKES);
+        int parts = aSchema ? 1 : 2;
+        if (thing.size() != parts && thing.size() != parts + 1) {
             throw new IllegalArgumentException((change.gives() ? "GRANT" : "REVOKE") + " ... ON " + String.join(".", thing)
-                    + ": a thing is named as the database names it, by its schema and its name (trades__desk.positions), or"
-                    + " by its catalog before them");
+                    + (aSchema ? ": a schema is named as the database names it, by its name (trades__desk), or by its"
+                            + " catalog before it" : ": a thing is named as the database names it, by its schema and its"
+                            + " name (trades__desk.positions), or by its catalog before them"));
         }
-        String before = thing.size() == 3 ? dialect.stringLit(lower(thing.get(0))) : null;
+        String before = thing.size() == parts + 1 ? dialect.stringLit(lower(thing.get(0))) : null;
         String catalog = before == null ? dialect.stringLit("")
                 : "CASE WHEN " + before + " = lower(current_database()) THEN '' ELSE " + before + " END";
         return new RenderedStatement("INSERT INTO " + dialect.ddlQualified(null, CHANGES, RECORD) + " ("
                 + String.join(", ", GIVEN) + ") VALUES (" + (change.gives() ? "TRUE" : "FALSE") + ", "
-                + dialect.stringLit(change.calls() ? "EXECUTE" : "SELECT") + ", " + dialect.stringLit(change.account()) + ", "
-                + catalog + ", " + dialect.stringLit(lower(thing.get(thing.size() - 2))) + ", "
-                + dialect.stringLit(lower(thing.get(thing.size() - 1))) + ");", List.of());
+                + dialect.stringLit(change.right()) + ", " + dialect.stringLit(change.account()) + ", "
+                + catalog + ", " + dialect.stringLit(lower(thing.get(thing.size() - parts))) + ", "
+                + dialect.stringLit(aSchema ? "" : lower(thing.get(thing.size() - 1))) + ");", List.of());
     }
 
     private static String lower(String name) {

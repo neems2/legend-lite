@@ -32,7 +32,7 @@ final class RightsChange {
         boolean servers = !dialect.hasAccounts() && decided instanceof Target.Declared declared
                 && declared.connections().stream().allMatch(c -> c.authentication() instanceof AuthenticationSpec.DelegatedKerberos);
         RenderedStatement recorded = !servers || rights == null ? null : rights.records(new AccountRights.Change(change.gives(),
-                change.calls(), change.thing(), change.account()));
+                change.right().name(), change.thing(), change.account()));
         if (recorded == null) {
             throw new IllegalArgumentException("a " + change.word() + " is sent to lite's server only where it keeps the"
                     + " database's rights itself, on the DuckDB it was started with, by a connection that says auth:"

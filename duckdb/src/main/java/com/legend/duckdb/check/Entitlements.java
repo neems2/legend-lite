@@ -35,6 +35,15 @@ public final class Entitlements {
     public static final String SELECT = "SELECT";
     /** The right to call a function. */
     public static final String EXECUTE = "EXECUTE";
+    /** The right to add rows to a table. */
+    public static final String INSERT = "INSERT";
+    /** The right to change rows of a table. */
+    public static final String UPDATE = "UPDATE";
+    /** The right to remove rows of a table. */
+    public static final String DELETE = "DELETE";
+    /** The right to make things in a schema, and to change and remove what is made there: its row names the schema
+     *  and no thing. */
+    public static final String CREATE = "CREATE";
 
     private static final String CHANGES = DATABASE + "." + SCHEMA + "." + TABLE;
     private static final String COUNTER = DATABASE + "." + SCHEMA + ".changed";

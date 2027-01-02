@@ -73,7 +73,14 @@ final class SqlIslands {
             return null;
         }
         com.legend.protocol.sql.SqlAst.Ident to = access.account();
-        return new com.legend.compiler.spec.typed.TypedRightsChange(access.gives(), access.calls(),
+        return new com.legend.compiler.spec.typed.TypedRightsChange(access.gives(), switch (access.right()) {
+            case SELECT -> com.legend.compiler.spec.typed.TypedRightsChange.Right.SELECT;
+            case EXECUTE -> com.legend.compiler.spec.typed.TypedRightsChange.Right.EXECUTE;
+            case INSERT -> com.legend.compiler.spec.typed.TypedRightsChange.Right.INSERT;
+            case UPDATE -> com.legend.compiler.spec.typed.TypedRightsChange.Right.UPDATE;
+            case DELETE -> com.legend.compiler.spec.typed.TypedRightsChange.Right.DELETE;
+            case CREATE -> com.legend.compiler.spec.typed.TypedRightsChange.Right.CREATE;
+        },
                 access.thing().stream().map(com.legend.protocol.sql.SqlAst.Ident::text).toList(),
                 to.quoted() ? to.text() : to.text().toLowerCase(java.util.Locale.ROOT),
                 new com.legend.compiler.element.type.ExprType(com.legend.compiler.element.type.Type.Primitive.STRING,
