@@ -1005,6 +1005,14 @@ The page: `docs/designs/2026-12-31-a-list-of-nothing.md`. Its first part is buil
   it is not lifted to a query of its own and is refused further on, where the same with the value written in answers.
   The resolver's entry knows the parameters now (`StoreResolver.parameters`): those callers can be given them, each
   with a test of what it then answers.
+- **Whether a list a query reads is empty, asked at the query's root, answers wrongly** (found 2027-01-02 by the
+  third review of #815, on `main`): for a person with no orders,
+  `|S.all()->filter(s|$s.id == 2).orders.qty->isNotEmpty()` answers `true` and `->isEmpty()` answers `false`, on
+  DuckDB and H2, the id written in or passed; `->size()` of the same list answers `0`, rightly. And
+  `.orders->exists(o|$o.qty > 0)` at a query's root fails on DuckDB ("Invalid LIST argument during lambda function
+  binding!") and is refused on H2. Both are a function of all the values a query reads, as the total is
+  (`StoreResolver.ofNoRows` is where the total's answer of nothing is given): a fix of their own, with a question
+  for each in `use-cases/list-of-nothing`.
 - **A cut inside a mapper is taken of all the rows** (found 2027-01-01, on `main`):
   `Person.all()->map(p | $p.orders->sortBy(o | $o.qty)->take(1))->map(o | $o.item)` is each person's smallest order
   by Pure's `map` (`ink`, `cup`), and lite answers `ink` alone: the mapper's steps are read as steps of the whole
