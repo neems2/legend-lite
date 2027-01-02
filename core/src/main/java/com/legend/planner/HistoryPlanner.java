@@ -3498,6 +3498,10 @@ public final class HistoryPlanner {
         private void asDeclared(Kept kept) {
             SqlDdl.CreateTable model = modelOf(kept);
             effect("a table's making", landing.modelled(model));
+            if (landing.catalog() != null) {
+                // its key is read from the record of its batches there, which whoever runs this reads then
+                uses.of(keyedOtherwise(kept));
+            }
             steps.addAll(asDeclared(landing, dialect, target, kept, model, asked.deployment()));
         }
 

@@ -78,6 +78,11 @@ class StatementFormsTest {
                 one("CREATE TEMPORARY TABLE __batch AS SELECT l.batch_id + 1 AS batch_id FROM a.b.c AS l"));
         assertEquals(new Checked("SELECT \"ID\" FROM read_csv(?, header = true)", false, null),
                 one("INSERT INTO __landed_1 SELECT \"ID\" FROM read_csv(?, header = true)"));
+        head("Create Temporary Table __read(INGEST VARCHAR NOT NULL, BATCH_ID BIGINT NOT NULL, PRIMARY KEY(INGEST));", null);
+        assertEquals(new Checked("SELECT 'desk::Trades' AS ingest, 0 AS batch_id", false, null),
+                one("INSERT INTO __read (ingest, batch_id) SELECT 'desk::Trades' AS ingest, 0 AS batch_id"));
+        assertEquals(new Checked("SELECT t0.DESK FROM a.b.c AS t0", false, null),
+                one("CREATE TEMPORARY TABLE __rows AS SELECT t0.DESK FROM a.b.c AS t0"));
         // a temporary table of any other name, or with more than columns, is no scratch of lite's
         asAQuery("CREATE TEMPORARY TABLE mine(ID BIGINT)");
         asAQuery("CREATE OR REPLACE TEMPORARY TABLE __made(ID BIGINT DEFAULT nextval('s'))");

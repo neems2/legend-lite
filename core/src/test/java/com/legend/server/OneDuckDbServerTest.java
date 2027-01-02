@@ -78,9 +78,12 @@ class OneDuckDbServerTest {
                 [ TRADES( ID: BigInt, DESK: Varchar(8) ); ]
                 Ingest desk::Names Delta<CSV(parseHeader=true)> writeMode=AppendOnly datasetGroup=names
                 [ DESKS( CODE: Varchar(8), NAME: Varchar(20) ); ]
+                Ingest desk::Views Snapshot<CSV>
+                [ BY_DESK( |#I{desk::Trades.TRADES}#->groupBy(~DESK, ~N: t | $t.ID : q | $q->count()) ) pk=[ DESK ]
+                    writeMode=BatchMilestoned; ]
                 Deployment desk::Live
                 {
-                  deploys: [ desk::Trades, desk::Names, desk::Book ];
+                  deploys: [ desk::Trades, desk::Names, desk::Views, desk::Book ];
                   history: desk::Duck as Iceberg(catalog=desk::Lake, namespace='desk');
                 }
                 ###DataProduct
@@ -429,10 +432,30 @@ class OneDuckDbServerTest {
     private static final Map<String, Object> DEPLOY = Map.of("deploy", Map.of());
     private static final byte[] MORE = "ID,DESK\n4,B\n".getBytes(StandardCharsets.UTF_8);
 
+    private static final Map<String, Object> REFRESH = Map.of("refresh", Map.of("ingest", "desk::Views"));
+    private static final String VIEW = "|#I{desk::Views.BY_DESK}#->select(~[DESK, N])->sort(~DESK->ascending())";
+
+    /** A refresh is sent to the server by an account that was given what the list of rights says a refresh of that
+     *  view needs, and by nobody before that. */
+    @Test
+    @Order(13)
+    void aRefreshIsSentByWhoeverWasGivenIt() throws Exception {
+        refused(run(bob, REFRESH), "permission denied: bob");
+        for (String give : givenTo("refreshes desk::Views", "bob")) {
+            done(asked(carol, "|#SQL{ " + give + " }#"));
+        }
+        HttpResponse<String> refreshed = run(bob, REFRESH);
+        assertEquals(200, refreshed.statusCode(), refreshed.body());
+        assertTrue(refreshed.body().replace(" ", "").contains("\"dataset\":\"BY_DESK\",\"batch\":1,\"already_landed\":false"),
+                refreshed.body());
+        rows(asked(bob, VIEW), "[[\"A\",2],[\"B\",1]]");
+        refused(run(alice, REFRESH), "permission denied: alice");
+    }
+
     /** A deploy and a load are sent to the server, each by an account that was given what the list of rights says it
      *  needs, and by nobody before that. The load says who ran it, by the name in their ticket. */
     @Test
-    @Order(13)
+    @Order(14)
     void aDeployAndALoadAreSentByWhoeverWasGivenThem() throws Exception {
         refused(run(alice, DEPLOY), "permission denied: alice");
         refused(loaded(bob, "desk::Trades", "TRADES", "more.csv", MORE), "permission denied: bob");
@@ -457,7 +480,7 @@ class OneDuckDbServerTest {
 
     /** An account that loads makes nothing, and one that deploys adds no rows: each has its own list and no more. */
     @Test
-    @Order(14)
+    @Order(15)
     void anAccountDoesWhatItsListIsForAndNoMore() throws Exception {
         refused(run(bob, DEPLOY), "permission denied: bob");
         refused(loaded(alice, "desk::Trades", "TRADES", "more.csv", "ID,DESK\n5,B\n".getBytes(StandardCharsets.UTF_8)),

@@ -47,9 +47,9 @@ public final class StatementForms {
     private static final String COLUMN = PART + " " + TYPE + "(?: NOT NULL| NULL)?";
     private static final String COLUMNS = COLUMN + "(?:, " + COLUMN + ")*";
     private static final String TEXT = "'(?:[^']|'')*'";
-    /** The temporary tables of a deploy's and a load's own session: nobody else sees them, and they last as long as
-     *  the connection. */
-    static final String SCRATCH = "__made|__landed_[0-9]+|__batch";
+    /** The temporary tables of a deploy's, a load's and a refresh's own session: nobody else sees them, and they last
+     *  as long as the connection. */
+    static final String SCRATCH = "__made|__landed_[0-9]+|__batch|__read|__rows";
     /** The variables of a connection's own that a statement of lite's sets; never the one that says who is asking. */
     private static final String VARIABLE = "legend_lite_asking|legend_lite_before|legend_lite_after|legend_lite_asks";
     /** Those of them whose text {@code query()} runs: a deploy asks a table that may not be there yet, and each
@@ -78,9 +78,9 @@ public final class StatementForms {
             + ") ") + "(VALUES .*?);?", Pattern.DOTALL);
 
     private static final Pattern SCRATCH_MADE = form("CREATE (?:OR REPLACE )?TEMPORARY TABLE (?:" + SCRATCH + ") ?\\("
-            + COLUMNS + "\\)");
+            + COLUMNS + "(?:, PRIMARY KEY ?\\(" + LISTED + "\\))?\\)");
     private static final Pattern SCRATCH_FROM = form("CREATE TEMPORARY TABLE (?:" + SCRATCH + ") AS (.*)");
-    private static final Pattern SCRATCH_ADDED = form("INSERT INTO (?:" + SCRATCH + ") (.*)");
+    private static final Pattern SCRATCH_ADDED = form("INSERT INTO (?:" + SCRATCH + ") (?:\\(" + LISTED + "\\) )?(.*)");
     private static final Pattern SCRATCH_DROPPED = form("DROP TABLE IF EXISTS (?:" + SCRATCH + ")");
 
     private static final Pattern SCHEMA = form("CREATE SCHEMA IF NOT EXISTS (" + PART + "(?:\\." + PART + ")?)");
