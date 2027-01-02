@@ -631,6 +631,7 @@ s::Order.all()->project([x|$x.id, x|$x.nick->toOne()->typeName()],['k','n'])
 [2, null]
 [3, String]
 [4, null]
+@@wrong not what legend-pure answers: toOne() raises where there is no value
 @@q T ofAValueThatMayBeAbsent t::RT
 s::Order.all()->project([x|$x.id, x|$x.nick->typeName()],['k','n'])
 @@a
@@ -698,6 +699,7 @@ e::C.all()->graphFetchChecked(#{e::C{id,tax}}#)->serialize(#{e::C{id,tax}}#)
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"product\":{\"@type\":\"Fx\",\"pair\":\"EUR/USD\"}}"},"value":{"id":1}},"value":{"id":1,"tax":"Fx[e::Fx]"}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"product\":{\"@type\":\"e::Swap\",\"leg\":\"L\"}}"},"value":{"id":2}},"value":{"id":2,"tax":"Swap[e::Swap]"}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"product\":{}}"},"value":{"id":3}},"value":{"id":3,"tax":"Prod[e::Prod]"}}]
+@@wrong the source's value leaves out the object read only for its class; legend-engine shows it, empty (FOLLOW-UPS.md)
 @@on h2
 !! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 @@on sqlite
@@ -849,6 +851,7 @@ k::C.all()->graphFetchChecked(#{k::C{id,tax}}#)->serialize(#{k::C{id,tax}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"product\":{\"@type\":\"Fx\",\"n\":\"p\",\"pair\":\"EUR/USD\"}}"},"value":{"id":1}},"value":{"id":1,"tax":"Fx"}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":3,\"product\":{\"n\":\"q\"}}"},"value":{"id":3}},"value":{"id":3,"tax":"Prod"}}]
+@@wrong the source's value leaves out the object read only for its class; legend-engine shows it, empty (FOLLOW-UPS.md)
 @@on h2
 !! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 @@on sqlite
@@ -858,6 +861,7 @@ k::I.all()->graphFetchChecked(#{k::I{id,fx}}#)->serialize(#{k::I{id,fx}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"product\":{\"@type\":\"Fx\",\"n\":\"p\",\"pair\":\"EUR/USD\"}}"},"value":{"id":1}},"value":{"id":1,"fx":true}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":3,\"product\":{\"n\":\"q\"}}"},"value":{"id":3}},"value":{"id":3,"fx":false}}]
+@@wrong the source's value leaves out the object read only for its class; legend-engine shows it, empty (FOLLOW-UPS.md)
 @@on h2
 !! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 @@on sqlite
@@ -882,6 +886,7 @@ x::S.all()->graphFetch(#{x::S{id,s,n}}#)->serialize(#{x::S{id,s,n}}#)
 @@a
 [{"id":1,"s":"Side","n":"String"}]
 [{"id":2,"s":null,"n":null}]
+@@wrong a record that lacks a value its class requires: legend-engine raises, lite answers nothing (FOLLOW-UPS.md)
 @@on h2
 !! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 @@on sqlite
@@ -891,6 +896,7 @@ x::S.all()->graphFetchChecked(#{x::S{id,s,n}}#)->serialize(#{x::S{id,s,n}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"side\":\"Buy\",\"name\":\"a\"}"},"value":{"id":1,"name":"a","side":"Buy"}},"value":{"id":1,"s":"Side","n":"String"}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2}"},"value":{"id":2,"name":null,"side":null}},"value":{"id":2,"s":null,"n":null}}]
+@@wrong a record that lacks a value its class requires: legend-engine shows the defect, lite none (FOLLOW-UPS.md)
 @@on h2
 !! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 @@on sqlite
@@ -900,6 +906,7 @@ x::V.all()->graphFetch(#{x::V{id,name}}#)->serialize(#{x::V{id,name}}#)
 @@a
 [{"id":1,"name":"a"}]
 [{"id":2,"name":null}]
+@@wrong a record that lacks a value its class requires: legend-engine raises, lite answers nothing (FOLLOW-UPS.md)
 @@on h2
 !! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 @@on sqlite
@@ -909,6 +916,7 @@ x::V.all()->graphFetchChecked(#{x::V{id,name}}#)->serialize(#{x::V{id,name}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"side\":\"Buy\",\"name\":\"a\"}"},"value":{"id":1,"name":"a"}},"value":{"id":1,"name":"a"}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2}"},"value":{"id":2,"name":null}},"value":{"id":2,"name":null}}]
+@@wrong a record that lacks a value its class requires: legend-engine shows the defect, lite none (FOLLOW-UPS.md)
 @@on h2
 !! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 @@on sqlite

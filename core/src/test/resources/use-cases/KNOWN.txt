@@ -3441,10 +3441,12 @@ type-names: T/pathInMap on h2	refused	DialectCapability: a list's places over a 
 type-names: T/pathOfAnItem	refused	NotImplementedException: the item at place 0 of a list of 's::Product' that a record holds is read for a plain
 type-names: T/pathOfARow	refused	NotImplementedException: object-space use of the instance variable '$x' other than property access is not supp
 type-names: T/ofANumber	refused	NotImplementedException: typeName is answered of an object that a JSON record holds: of NUMBER it is not suppo
+type-names: T/ofAValueHeldToOne	wrong	not what legend-pure answers: toOne() raises where there is no value
 type-names: T/ofAValueThatMayBeAbsent	refused	TypeInferenceException: in call to 'meta::pure::functions::meta::typeName', argument 1: multiplicity [0..1] is
 type-names: T/ofADecimalLiteral	refused	NotImplementedException: typeName is answered of an object that a JSON record holds: of PrecisionDecimal[preci
 type-names: E/names on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 type-names: E/names on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+type-names: E/namesChecked	wrong	the source's value leaves out the object read only for its class; legend-engine shows it, empty (FOLLOW-UPS.md
 type-names: E/namesChecked on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 type-names: E/namesChecked on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
 type-names: E/isOf on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
@@ -3467,15 +3469,21 @@ type-names: Z/constants on h2	refused	NotImplementedException: the query execute
 type-names: Z/constants on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
 type-names: Z/held on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 type-names: Z/held on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+type-names: K/namesChecked	wrong	the source's value leaves out the object read only for its class; legend-engine shows it, empty (FOLLOW-UPS.md
 type-names: K/namesChecked on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 type-names: K/namesChecked on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+type-names: K/isOfChecked	wrong	the source's value leaves out the object read only for its class; legend-engine shows it, empty (FOLLOW-UPS.md
 type-names: K/isOfChecked on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 type-names: K/isOfChecked on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+type-names: X/missing	wrong	a record that lacks a value its class requires: legend-engine raises, lite answers nothing (FOLLOW-UPS.md)
 type-names: X/missing on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 type-names: X/missing on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+type-names: X/missingChecked	wrong	a record that lacks a value its class requires: legend-engine shows the defect, lite none (FOLLOW-UPS.md)
 type-names: X/missingChecked on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 type-names: X/missingChecked on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+type-names: X/missingValue	wrong	a record that lacks a value its class requires: legend-engine raises, lite answers nothing (FOLLOW-UPS.md)
 type-names: X/missingValue on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 type-names: X/missingValue on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+type-names: X/missingValueChecked	wrong	a record that lacks a value its class requires: legend-engine shows the defect, lite none (FOLLOW-UPS.md)
 type-names: X/missingValueChecked on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 type-names: X/missingValueChecked on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
