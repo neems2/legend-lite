@@ -30,9 +30,9 @@ Newest first. One line each: the day, what you saw, and how to see it again.
   to each catalog once and a second sign-in with other values is refused. The names of the catalog's key still come from the model: before the
   first question that signs in, a signed-in person's model can make the server send any two values of its environment to its own catalog as
   the id and the secret (the catalog refuses them). To close it the server must be told the names as it starts, a change to `--iceberg`.
-- 2 January (the review of #818, should-fix 4, from reading). A `GRANT` cut short by a full disk leaves a broken last line in the server's
-  record of rights. The next change is written after it and refused by name, and the server does not start again until the line is mended by
-  hand. Loud, and nothing is given or taken silently; mending it by itself needs the changes to wait for each other.
+- 2 January (the owner's question on #818's static setting). The run code's doors are static, so the server's one DuckDB is one
+  process-wide slot (`com.legend.caller.Shared`). Clean sheet, opening a database is an object the server owns and the only way to a
+  connection; the slot moves into it in one step when exec's doors become an object. It makes no step pass.
 - 2 January (the review of #818, a note). `ReaderFunctionsTest` reviews DuckDB's own functions as the warehouse loads them. Lite's server
   also loads `avro` and `iceberg`, which add two functions with no side effect today (`iceberg_bucket`, `iceberg_truncate`). No test reviews
   this server's list when an extension changes.
