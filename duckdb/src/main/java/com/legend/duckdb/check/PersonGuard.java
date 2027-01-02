@@ -72,10 +72,30 @@ public final class PersonGuard implements DuckConnection.Guard {
 
     @Override
     public void check(DuckConnection.Unguarded asks, String sql) throws DuckException {
-        StatementForms.Checked form = StatementForms.of(sql);
+        for (StatementForms.Checked form : StatementForms.of(sql)) {
+            check(asks, form);
+        }
+    }
+
+    private void check(DuckConnection.Unguarded asks, StatementForms.Checked form) throws DuckException {
         if (form.changesRights() && !server.entitles(person)) {
             throw new DuckException(0, "permission denied: " + person + " gives and takes no rights on the server's DuckDB"
                     + " (its entitlements account does)");
+        }
+        StatementForms.Need need = form.need();
+        if (need != null) {
+            boolean held;
+            try {
+                held = holds(asks, need.privilege(), need.catalog(), need.schema(), need.name());
+            } catch (Unasked unasked) {
+                throw unchecked(unasked.why);
+            }
+            if (!held) {
+                String on = (need.catalog().isEmpty() ? "" : need.catalog() + ".") + need.schema();
+                throw new DuckException(0, "permission denied: " + person + " may not run this on the server's DuckDB (no "
+                        + need.privilege() + " granted on " + (need.name().isEmpty() ? "schema " + on : "table " + on + "."
+                                + need.name()) + ")");
+            }
         }
         String read = form.read();
         if (read == null) {
