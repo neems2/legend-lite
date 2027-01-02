@@ -1265,6 +1265,18 @@ class UserFunctionIntegrationTest {
                     {
                         $data->lateral(x | [1, 2]->flatten(~n))
                     }
+                    function test::both(data: Relation<(AGE_VAL:Number)>[1]):Relation<(AGE_VAL:Number)>[1]
+                    {
+                        $data->filter(x|$x.AGE_VAL > 29)->concatenate($data->filter(x|$x.AGE_VAL < 29))
+                    }
+                    function test::counted(data: Relation<(AGE_VAL:Number)>[1]):Relation<Any>[1]
+                    {
+                        $data->extend(~all: x|$data->size())
+                    }
+                    function test::paired(data: Relation<(AGE_VAL:Number)>[1]):Relation<Any>[1]
+                    {
+                        $data->join($data->select(~[AGE_VAL])->rename(~AGE_VAL, ~other), JoinKind.INNER, {a, b|$a.AGE_VAL == $b.other})
+                    }
                     function test::kept(data: Relation<(AGE_VAL:Number)>[1]):Relation<(AGE_VAL:Number)>[1]
                     {
                         $data->project(~[AGE_VAL: x|$x.AGE_VAL])
@@ -1284,7 +1296,8 @@ class UserFunctionIntegrationTest {
             String cut = listed + "->limit(2)";
             String joined = table + "->join(" + table + ", JoinKind.LEFT, {a, b|$a.ID == $b.ID}, 'b_')";
             // a statement is written both ways in this lane, and one the two write differently is refused
-            for (String f : List.of("older", "byAge", "firstTwo", "once", "twice", "again", "listed", "spread")) {
+            for (String f : List.of("older", "byAge", "firstTwo", "once", "twice", "again", "listed", "spread", "both",
+                    "counted", "paired")) {
                 for (String rows : List.of(table, listed, cut, joined)) {
                     String query = "|test::" + f + "(" + rows + ")";
                     assertDoesNotThrow(() -> plan(model, query), query);
@@ -1328,7 +1341,7 @@ class UserFunctionIntegrationTest {
                     table + "->project(~[AGE_VAL: x|$x.AGE_VAL, ID: x|$x.ID])");
             // the functions that give rows of the one declared column, which a step after them may read
             List<String> declared = List.of("older", "byAge", "firstTwo", "once", "kept", "picked");
-            List<String> any = List.of("twice", "again", "listed", "spread");
+            List<String> any = List.of("twice", "again", "listed", "spread", "both", "counted", "paired");
             List<String> after = List.of("->select(~[AGE_VAL])", "->filter(x|$x.AGE_VAL > 29)",
                     "->sort(~AGE_VAL->descending())", "->limit(2)", "->drop(1)", "->distinct()",
                     "->distinct(~[AGE_VAL])", "->project(~[AGE_VAL: x|$x.AGE_VAL])");

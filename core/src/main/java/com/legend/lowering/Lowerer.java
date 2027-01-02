@@ -859,17 +859,11 @@ public final class Lowerer {
         if (whole != null) {
             return whole;
         }
-        if (cellGrids == null) {
-            cellGrids = cellGrids(body);   // before the lets are lowered (withQueryLets)
-        }
-        TypedSpec root = withQueryLets(body);
-        // a relation read more than once, written once (SharedRelations; J23): the statement's own names are its
-        // query lets and plan parameters, which its head reads as every part of it does
-        boolean shares = sharing == null && shareRelations;
-        Set<TypedSpec> shared = shares ? SharedRelations.of(root, new HashSet<>(letBindings.keySet())) : Set.of();
-        // a statement that shares a relation is the fold rules' to write, and no plan is made of it: the relation
-        // is one node however often it is read, and a plan of each read is a plan of the node again
-        Plan plan = shared.isEmpty() ? Plan.of(this, root) : null;
+        Begun begun = begin(body);
+        TypedSpec root = begun.root();
+        boolean shares = begun.shares();
+        Set<TypedSpec> shared = begun.shared();
+        Plan plan = Plan.of(this, root, shared);
         if (plan == null || !BothRoads.COMPARED) {
             return statement(root, plan, shares, shared);
         }
@@ -879,6 +873,24 @@ public final class Lowerer {
         back(start);
         BothRoads.same(planned, statement(root, null, shares, shared), end.equals(names()));
         return planned;
+    }
+
+    /** A statement as its lowering begins: its tree with the query's lets bound, whether it names the relations it
+     *  reads more than once ({@code shares}), and those relations. */
+    record Begun(TypedSpec root, boolean shares, Set<TypedSpec> shared) {
+    }
+
+    /** {@code body}'s statement, its lets bound. */
+    Begun begin(List<TypedSpec> body) {
+        if (cellGrids == null) {
+            cellGrids = cellGrids(body);   // before the lets are lowered (withQueryLets)
+        }
+        TypedSpec root = withQueryLets(body);
+        // a relation read more than once, written once (SharedRelations; J23): the statement's own names are its
+        // query lets and plan parameters, which its head reads as every part of it does
+        boolean shares = sharing == null && shareRelations;
+        Set<TypedSpec> shared = shares ? SharedRelations.of(root, new HashSet<>(letBindings.keySet())) : Set.of();
+        return new Begun(root, shares, shared);
     }
 
     /** {@code root} as its statement, tidied by the passes over a whole statement: its rows written from
@@ -1669,6 +1681,11 @@ public final class Lowerer {
     }
 
     SqlSelect relation(TypedSpec spec) {
+        // a relation the statement reads more than once: written once, read by name (SharedRelations)
+        SharedRelations.Frame frame = sharing;
+        if (frame != null && frame.nodes.contains(spec) && !frame.lowering.contains(spec)) {
+            return sharedRead(frame, spec);
+        }
         if (writing != null) {
             Plan plan = writing.inside(spec);
             if (plan != null) {
@@ -1679,11 +1696,6 @@ public final class Lowerer {
                 throw new IllegalStateException("a plan's value asks for the rows of a "
                         + spec.getClass().getSimpleName() + ", which the plan holds no plan of");
             }
-        }
-        // a relation the statement reads more than once: written once, read by name (SharedRelations)
-        SharedRelations.Frame frame = sharing;
-        if (frame != null && frame.nodes.contains(spec) && !frame.lowering.contains(spec)) {
-            return sharedRead(frame, spec);
         }
         return switch (spec) {
             case TypedSourceUrl su -> documentRead(su);

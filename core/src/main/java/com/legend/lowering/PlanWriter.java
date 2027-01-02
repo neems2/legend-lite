@@ -174,6 +174,13 @@ final class PlanWriter {
                     select = lowerer.isolate(write(lowerer, r.plan));
                     rows[r.number] = select.from();
                 }
+                case Plan.Shared s -> {
+                    select = lowerer.relation(s.node);
+                    if (!(select.from() instanceof SqlSource.Cte) || !select.projections().isEmpty()) {
+                        throw new IllegalStateException("a plan reads by name a relation its statement gives none");
+                    }
+                    rows[s.number] = select.from();
+                }
                 case Plan.Filter f -> {
                     for (int id : f.listed) {
                         settle(id);

@@ -73,7 +73,7 @@ final class Plan {
     }
 
     /** A step that rows begin at; {@code number} says which of the plan's reads it is, the first being 0. */
-    sealed interface Source extends Step permits Read, Document, Written, Combine, Rows {
+    sealed interface Source extends Step permits Read, Document, Written, Combine, Rows, Shared {
         int number();
     }
 
@@ -97,6 +97,61 @@ final class Plan {
     }
 
     /** The rows written in the query itself. */
+    /**
+     * The rows of a relation the statement reads more than once, read by the name its statement's head gives them.
+     * {@code node} is the relation: it has one plan however often it is read, which every plan that reads it holds.
+     */
+    static final class Shared implements Source {
+        final TypedSpec node;
+        final int number;
+
+        Shared(TypedSpec node, int number) {
+            this.node = node;
+            this.number = number;
+        }
+
+        @Override
+        public int number() {
+            return number;
+        }
+    }
+
+    /** The relations a statement reads more than once, and the one plan of each. */
+    static final class Shares {
+        private final java.util.Set<TypedSpec> nodes;
+        private final Map<TypedSpec, Plan> plans = new java.util.IdentityHashMap<>();
+        private final java.util.Set<TypedSpec> asked = java.util.Collections.newSetFromMap(
+                new java.util.IdentityHashMap<>());
+
+        Shares(java.util.Set<TypedSpec> nodes) {
+            this.nodes = nodes;
+        }
+
+        /** The plan of {@code node}, one of the relations, made the first time it is asked for; null where it has
+         *  none. */
+        @com.legend.base.Nullable Plan of(Lowerer lowerer, TypedSpec node) {
+            if (asked.add(node)) {
+                Plan plan = Plan.of(lowerer, node, null, null, this, node);
+                if (plan != null) {
+                    plans.put(node, plan);
+                }
+                return plan;
+            }
+            return plans.get(node);
+        }
+
+        /** Whether a plan reads {@code node} by the name its statement gives it: one of the relations, but one the
+         *  statement surely writes where each read of it stands, whose steps are then the steps of whatever reads
+         *  it. */
+        boolean names(Lowerer lowerer, TypedSpec node) {
+            if (!nodes.contains(node)) {
+                return false;
+            }
+            Plan plan = of(lowerer, node);
+            return plan == null || !plan.whereRead();
+        }
+    }
+
     static final class Written implements Source {
         final TypedTds rows;
         final int number;
@@ -676,6 +731,51 @@ final class Plan {
         this.type = listing.type;
     }
 
+    /**
+     * Whether a statement that reads this plan's rows more than once surely gives them a name: their select keeps no
+     * order and says more than a read of its source does. The fold rules write a select in an order, the rows of
+     * several queries as they come and a bare read of a source where each is read, and say which by the select they
+     * wrote.
+     */
+    boolean named() {
+        boolean more = listing.whole < listing.answer.length;
+        for (Step step : steps) {
+            if (step instanceof Order || step instanceof OrderBy) {
+                return false;
+            }
+            more |= step instanceof Filter || step instanceof Join || step instanceof Spread || step instanceof Group
+                    || step instanceof Distinct || step instanceof Cut || step instanceof Window || step instanceof Rows
+                    || step instanceof Combine;
+        }
+        Plan under = this;
+        while (under.steps.get(0) instanceof Rows rows) {
+            under = rows.plan;
+        }
+        return more && !(under.steps.get(0) instanceof Combine together && asTheyCome(together));
+    }
+
+    /**
+     * Whether a statement that reads this plan's rows more than once surely writes them where each read stands: their
+     * select is in an order, or is the rows of several queries as they come with no more than conditions and cuts
+     * over them, or is a table and nothing else.
+     */
+    boolean whereRead() {
+        boolean plain = listing.whole == listing.answer.length;
+        for (Step step : steps) {
+            if (step instanceof OrderBy || step instanceof Order order && order.reads.length > 0) {
+                return true;
+            }
+            plain &= step instanceof Source || step instanceof Filter || step instanceof Cut;
+        }
+        return plain && (steps.get(0) instanceof Combine together ? asTheyCome(together)
+                : steps.get(0) instanceof Read && steps.size() == 1);
+    }
+
+    /** Whether {@code together} is written as rows in the order its queries give them. */
+    private static boolean asTheyCome(Combine together) {
+        return together.once == null && together.rows.of() != TypedConcatenate.Of.SETS;
+    }
+
     /** Whether a value of this plan holds a table query. */
     boolean holdsQueries() {
         return !queries.isEmpty();
@@ -763,22 +863,30 @@ final class Plan {
      * ({@link Held#holds}). Nothing is lowered and no name is taken here, so a null costs the query nothing.
      */
     static @com.legend.base.Nullable Plan of(Lowerer lowerer, TypedSpec query) {
+        return of(lowerer, query, java.util.Set.of());
+    }
+
+    /** {@code query} as a plan, where its statement reads each of {@code shared} more than once: such a relation is
+     *  planned once, and read by the name the statement's head gives it. */
+    static @com.legend.base.Nullable Plan of(Lowerer lowerer, TypedSpec query, java.util.Set<TypedSpec> shared) {
+        Shares shares = shared.isEmpty() ? null : new Shares(shared);
         TypedSpec root = query;
         while (root instanceof TypedFrom from) {
             root = from.source();
         }
         if (root instanceof TypedSerializeGraph graph) {
-            return objects(lowerer, graph);
+            return objects(lowerer, graph, shares);
         }
-        return Lowerer.valued(root) ? value(lowerer, root) : of(lowerer, query, null, null);
+        return Lowerer.valued(root) ? value(lowerer, root, shares) : of(lowerer, query, null, null, shares, null);
     }
 
     /**
      * The plan of a statement that answers one {@code value}: it has no rows of its own, and holds the plan of each
      * table query inside the value. The value itself is not the plan's yet.
      */
-    private static @com.legend.base.Nullable Plan value(Lowerer lowerer, TypedSpec value) {
-        Draft draft = new Draft(lowerer, List.of(), null);
+    private static @com.legend.base.Nullable Plan value(Lowerer lowerer, TypedSpec value,
+            @com.legend.base.Nullable Shares shares) {
+        Draft draft = new Draft(lowerer, List.of(), null, false, shares);
         if (!new Reads(draft, List.of(), List.of()).of(value)) {
             return null;
         }
@@ -791,12 +899,13 @@ final class Plan {
      * of the rows outside it holds, as a table query inside a value is; the objects themselves are values, and are
      * not the plan's yet.
      */
-    private static @com.legend.base.Nullable Plan objects(Lowerer lowerer, TypedSerializeGraph graph) {
+    private static @com.legend.base.Nullable Plan objects(Lowerer lowerer, TypedSerializeGraph graph,
+            @com.legend.base.Nullable Shares shares) {
         List<TypedSerializeGraph> writers = graph.writers();
         ArrayList<TypedSpec> queries = new ArrayList<>(writers.size());
         ArrayList<Plan> rows = new ArrayList<>(writers.size());
         for (TypedSerializeGraph writer : writers) {
-            Plan plan = of(lowerer, writer.source(), null, writer);
+            Plan plan = of(lowerer, writer.source(), null, writer, shares, null);
             if (plan == null) {
                 return null;
             }
@@ -808,9 +917,11 @@ final class Plan {
     }
 
     /** {@code query} as a plan where it stands inside a value that {@code outer} reads: its values may read the rows
-     *  that value reads, and a mapping's own condition ties its rows to them. */
+     *  that value reads, and a mapping's own condition ties its rows to them. A relation of {@code shares} it reaches
+     *  is read by its name, but {@code itself}: the one of them this plan is of. */
     private static @com.legend.base.Nullable Plan of(Lowerer lowerer, TypedSpec query,
-            @com.legend.base.Nullable Reads outer, @com.legend.base.Nullable TypedSerializeGraph written) {
+            @com.legend.base.Nullable Reads outer, @com.legend.base.Nullable TypedSerializeGraph written,
+            @com.legend.base.Nullable Shares shares, @com.legend.base.Nullable TypedSpec itself) {
         TypedSpec root = query;
         while (root instanceof TypedFrom from) {
             root = from.source();
@@ -823,7 +934,8 @@ final class Plan {
         ArrayList<TypedSpec> over = new ArrayList<>();
         TypedSpec source = root;
         while (!(source instanceof TypedTableReference || source instanceof TypedSourceUrl
-                || source instanceof TypedConcatenate || source instanceof TypedTds)) {
+                || source instanceof TypedConcatenate || source instanceof TypedTds
+                || (shares != null && source != itself && shares.names(lowerer, source)))) {
             TypedSpec under = switch (source) {
                 case TypedLimit limit -> limit.source();
                 case TypedDrop drop -> drop.source();
@@ -850,11 +962,18 @@ final class Plan {
             over.add(source);
             source = under;
         }
-        Draft draft = new Draft(lowerer, List.of(), outer);
+        Draft draft = new Draft(lowerer, List.of(), outer, false, shares);
         int next = over.size() - 1;
         Row row;
         Held held = Held.NOTHING;
-        if (source instanceof TypedConcatenate together) {
+        // a step that lists no columns gives the rows it was given: what a column carries is as its list said
+        ExprType type = source.info();
+        if (shares != null && source != itself && shares.names(lowerer, source)) {
+            row = draft.shared(source, draft.steps);
+            // a name gives the relation's own rows, which a function it is handed to may declare otherwise
+            Plan named = shares.of(lowerer, source);
+            type = named == null ? type : named.type;
+        } else if (source instanceof TypedConcatenate together) {
             // each different row of rows put together, whole, is how those rows are put together and no step after
             TypedDistinct once = next >= 0 && over.get(next) instanceof TypedDistinct d && Lowerer.wholeRow(d) ? d : null;
             row = draft.combine(together, once, draft.steps);
@@ -870,8 +989,6 @@ final class Plan {
         } else {
             row = draft.read((TypedTableReference) source, draft.steps);
         }
-        // a step that lists no columns gives the rows it was given: what a column carries is as its list said
-        ExprType type = source.info();
         // rows in the order of a value worked out of each are cut, kept by a condition, put in the order of another
         // such value and their columns listed: nothing else is said of them in a plan yet
         boolean keyed = false;
@@ -948,7 +1065,7 @@ final class Plan {
                 // a sort is stable: the order the rows had decides among the rows its own keys leave equal. Groups put
                 // in the order of a total from outside hand no key on, as the fold rules hand on none of theirs
                 draft = new Draft(lowerer, node instanceof TypedSort && !draft.ordersByATotal ? held.order : List.of(),
-                        outer, byATotal);
+                        outer, byATotal, shares);
                 held = Held.NOTHING;
                 windowed = false;
                 row = draft.rows(made, draft.steps);
@@ -1145,21 +1262,20 @@ final class Plan {
         private final boolean ordersByATotal;
         /** What the value this plan stands inside reads; null for a query that stands in none. */
         private final @com.legend.base.Nullable Reads outer;
+        /** The relations the statement reads more than once; null where it reads none so. */
+        private final @com.legend.base.Nullable Shares shares;
         @com.legend.base.Nullable ArrayList<TypedSpec> queries;
         @com.legend.base.Nullable ArrayList<Plan> inside;
         @com.legend.base.Nullable ArrayList<TypedSpec> values;
         @com.legend.base.Nullable ArrayList<TypedSpec> said;
 
-        Draft(Lowerer lowerer, List<TypedSort.TypedSortKey> had, @com.legend.base.Nullable Reads outer) {
-            this(lowerer, had, outer, false);
-        }
-
         Draft(Lowerer lowerer, List<TypedSort.TypedSortKey> had, @com.legend.base.Nullable Reads outer,
-                boolean ordersByATotal) {
+                boolean ordersByATotal, @com.legend.base.Nullable Shares shares) {
             this.lowerer = lowerer;
             this.had = had;
             this.outer = outer;
             this.ordersByATotal = ordersByATotal;
+            this.shares = shares;
         }
 
         /** {@code query}, a table query inside one of this plan's values, has {@code plan}. */
@@ -1338,7 +1454,7 @@ final class Plan {
                 return false;
             }
             Reads reads = new Reads(this, List.copyOf(through), List.copyOf(rows));
-            Plan plan = Plan.of(lowerer, node.source(), reads, node);
+            Plan plan = Plan.of(lowerer, node.source(), reads, node, shares, null);
             if (plan == null) {
                 return false;
             }
@@ -1677,6 +1793,26 @@ final class Plan {
             return new TableRow(this, read.number, declared.columns());
         }
 
+        /** Whether {@code node} is a relation the statement reads more than once, and by a name. */
+        boolean shared(TypedSpec node) {
+            return shares != null && shares.names(lowerer, node);
+        }
+
+        /** {@code node}, a relation the statement reads more than once, read by its name and added to {@code into}:
+         *  its row, or null where it has no plan, or its select may be one the fold rules write where it is read. */
+        @com.legend.base.Nullable Row shared(TypedSpec node, List<Step> into) {
+            Plan plan = java.util.Objects.requireNonNull(shares).of(lowerer, node);
+            if (plan == null || !plan.named()) {
+                return null;
+            }
+            if (queries == null || !queries.contains(node)) {
+                holds(node, plan);
+            }
+            Shared read = new Shared(node, reads++);
+            into.add(read);
+            return new TableRow(this, read.number, Type.requireRelationSchema(plan.type.type()).columns());
+        }
+
         /** The rows {@code written} in the query added to {@code into}: their row, or null where none is written,
          *  whose select says so in a condition of its own. */
         @com.legend.base.Nullable Row written(TypedTds written, List<Step> into) {
@@ -1709,7 +1845,7 @@ final class Plan {
             ArrayList<TypedSpec> queries = new ArrayList<>();
             Lowerer.together(together, queries);
             for (TypedSpec query : queries) {
-                Plan plan = Plan.of(lowerer, query, outer, null);
+                Plan plan = Plan.of(lowerer, query, outer, null, shares, null);
                 if (plan == null) {
                     return false;
                 }
@@ -1728,7 +1864,8 @@ final class Plan {
         @com.legend.base.Nullable Row chain(TypedSpec node, List<Step> into) {
             ArrayList<TypedSpec> over = new ArrayList<>();
             TypedSpec s = node;
-            while (!(s instanceof TypedTableReference || s instanceof TypedConcatenate || s instanceof TypedTds)) {
+            while (!(s instanceof TypedTableReference || s instanceof TypedConcatenate || s instanceof TypedTds
+                    || shared(s))) {
                 TypedSpec under = switch (s) {
                     case TypedFilter f when f.stamp() != TypedFilter.Stamp.CORRELATION -> f.source();
                     case TypedJoin j when j.prefix().isPresent() -> j.left();
@@ -1737,13 +1874,13 @@ final class Plan {
                 if (under == null) {
                     // rows that other steps made, a join under no prefix among them, are a table of their own beside
                     // the rows they are joined to
-                    Plan made = of(lowerer, node, outer, null);
+                    Plan made = of(lowerer, node, outer, null, shares, null);
                     return made == null ? null : rows(made, into);
                 }
                 over.add(s);
                 s = under;
             }
-            Row row = s instanceof TypedConcatenate together ? combine(together, null, into)
+            Row row = shared(s) ? shared(s, into) : s instanceof TypedConcatenate together ? combine(together, null, into)
                     : s instanceof TypedTds written ? written(written, into) : read((TypedTableReference) s, into);
             boolean joined = false;
             boolean heldSince = false;
@@ -2349,7 +2486,9 @@ final class Plan {
                     || v instanceof TypedGroupBy || v instanceof TypedAggregate)) {
                 return false;
             }
-            Plan plan = Plan.of(lowerer, v, this, null);
+            // a relation the statement reads more than once is the one plan of it wherever it is read
+            Plan plan = draft.shared(v) ? java.util.Objects.requireNonNull(draft.shares).of(lowerer, v)
+                    : Plan.of(lowerer, v, this, null, draft.shares, null);
             if (plan == null) {
                 return false;
             }
