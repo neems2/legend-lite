@@ -604,10 +604,6 @@ final class JsonSourceFrame {
                 ones.put(name, one.name());
             }
         }
-        if (reads.isEmpty()) {
-            throw new NotImplementedException("JSON-sourced class '" + classFqn
-                    + "' declares no properties — nothing to realize");
-        }
         Type.Column itself = new Type.Column(free("itself", columns), new Type.ClassType(classFqn), Multiplicity.Bounded.ONE);
         pipeline = navigate(pipeline, columns, itself, new Holder(setId, classFqn, ITSELF), ofItsRecord(ctx, record,
                 keys, held(new Type.Column(DATA, VARIANT, Multiplicity.Bounded.ONE), keys, false)));

@@ -640,7 +640,7 @@ public final class NativeFn {
     }
 
     /** type-narrowing forms the resolver and the verdicts read structurally (subType, whenSubType, instanceOf, typeName,
-     *  genericType). */
+     *  typePath, genericType). */
     public enum SubtypeForm implements Member {
         SUB_TYPE("meta::pure::functions::lang::subType",
                 Pure.SUB_TYPE__ANY_m__T_1),
@@ -650,6 +650,8 @@ public final class NativeFn {
                 Pure.INSTANCE_OF__ANY_1__TYPE_1),
         TYPE_NAME("meta::pure::functions::meta::typeName",
                 Pure.TYPE_NAME__ANY_1),
+        TYPE_PATH("meta::pure::functions::meta::typePath",
+                Pure.TYPE_PATH__ANY_1),
         GENERIC_TYPE("meta::pure::functions::meta::genericType",
                 Pure.GENERIC_TYPE__ANY_MANY);
 
@@ -676,6 +678,13 @@ public final class NativeFn {
         /** The member whose overloads include the declaration {@code id}, or empty. */
         public static Optional<SubtypeForm> of(@com.legend.base.Nullable com.legend.model.FunctionId id) {
             return id == null ? Optional.empty() : Optional.ofNullable(BY_ID.get(id));
+        }
+
+        /** Whether {@code id} declares {@code typeName} or {@code typePath}: each asks a value's class, and differs
+         *  from the other only in how the class is written. */
+        public static boolean asksTheClass(@com.legend.base.Nullable com.legend.model.FunctionId id) {
+            SubtypeForm form = of(id).orElse(null);
+            return form == TYPE_NAME || form == TYPE_PATH;
         }
 
         /** Whether {@code id} declares {@code subType} or {@code whenSubType}: a store reads either as the subtype's own

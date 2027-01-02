@@ -76,3 +76,4 @@ sheet-model-to-model-dirty	DialectCapability: collection reduction 'STRING_AGG' 
 sorted-first-in-a-line	DialectCapability: LIST_GET reached a dialect without a list encoding	FirstJ/fetch FirstJ/cols FirstDownJ/fetch FirstDownJ/cols ReversedJ/fetch ReversedJ/cols FirstT/fetch FirstT/cols FirstDownT/fetch FirstDownT/cols ReversedT/fetch ReversedT/cols
 sorted-first-in-a-line	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal	TakeOneJ/fetch TakeOneJ/cols SortedJ/fetch SortedJ/cols LargestJ/fetch LargestJ/cols
 sorted-first-in-a-line	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table insi	TakeOneT/fetch TakeOneT/cols
+type-names	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal	T/pathInMap
