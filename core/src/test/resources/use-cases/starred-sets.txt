@@ -1,0 +1,661 @@
+A set with starred lines, and what a line may hand it: a path through one list, a filter, a list of plain values, one value, a property of at most one, a list written in the line, Pure's ways of writing two legs of one trade, and an object that is not the line's own source.
+@@seed Made
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+FI|Acme|Rome
+FI|Bolt|Oslo
+ORD|11|1|pen|2|red
+ORD|12|1|ink|1|null
+ORD|31|3|cup|30|null
+@@model Made
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; }
+Class ask::P { k: Integer[1]; lines: ask::L[*]; }
+Class ask::L { owner: String[1]; item: String[1]; qty: Integer[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::P: Pure { ~src ask::S k: $src.id, lines: $src.orders->map(o | ^ask::L(owner = $src.first, item = $o.item, qty = $o.qty)) }
+  *ask::L: Pure { ~src ask::SO owner: 'x', item: $src.item, qty: $src.qty }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20)) Join PF(PE.FN = FI.NAME) Join PO(PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q Made pFetch ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,lines{owner,item,qty}}}#)->serialize(#{ask::P{k,lines{owner,item,qty}}}#)
+@@a
+!! ModelException: Error in class mapping 'ask::M' for property 'lines' - Type error: 'ask::L' is not in the class hierarchy of 'ask::SO'
+@@q Made pCols ask::RT
+ask::P.all()->project([p|$p.k, p|$p.lines.owner, p|$p.lines.item],['k','o','i'])
+@@a
+!! ModelException: Error in class mapping 'ask::M' for property 'lines' - Type error: 'ask::L' is not in the class hierarchy of 'ask::SO'
+@@q Made lFetch ask::RT
+ask::L.all()->graphFetch(#{ask::L{owner,item,qty}}#)->serialize(#{ask::L{owner,item,qty}}#)
+@@a
+[{"owner":"x","item":"cup","qty":30}]
+[{"owner":"x","item":"ink","qty":1}]
+[{"owner":"x","item":"pen","qty":2}]
+@@q Made lCols ask::RT
+ask::L.all()->project([l|$l.owner, l|$l.item, l|$l.qty],['o','i','q'])
+@@a
+[x, cup, 30]
+[x, ink, 1]
+[x, pen, 2]
+@@q Made lFilter ask::RT
+ask::L.all()->filter(l|$l.qty > 1)->project([l|$l.owner, l|$l.item],['o','i'])
+@@a
+[x, cup]
+[x, pen]
+@@q Made lSortTake ask::RT
+ask::L.all()->project([l|$l.owner, l|$l.item],['o','i'])->sort(descending('i'))->take(2)
+@@a
+[x, ink]
+[x, pen]
+@@q Made lCount ask::RT
+ask::L.all()->size()
+@@a
+[3]
+@@q Made lGroup ask::RT
+ask::L.all()->groupBy([l|$l.owner],[agg(l|$l.qty, y|$y->sum())],['o','t'])
+@@a
+[x, 33]
+@@q Made pLines ask::RT
+ask::P.all().lines->project([l|$l.owner, l|$l.item],['o','i'])
+@@a
+!! ModelException: Error in class mapping 'ask::M' for property 'lines' - Type error: 'ask::L' is not in the class hierarchy of 'ask::SO'
+@@q Made pLinesFetch ask::RT
+ask::P.all().lines->graphFetch(#{ask::L{owner,item}}#)->serialize(#{ask::L{owner,item}}#)
+@@a
+!! ModelException: Error in class mapping 'ask::M' for property 'lines' - Type error: 'ask::L' is not in the class hierarchy of 'ask::SO'
+@@seed Star
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+FI|Acme|Rome
+FI|Bolt|Oslo
+ORD|11|1|pen|2|red
+ORD|12|1|ink|1|null
+ORD|31|3|cup|30|null
+@@model Star
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; }
+Class ask::P { k: Integer[1]; lines: ask::L[*]; }
+Class ask::L { owner: String[1]; item: String[1]; qty: Integer[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::P: Pure { ~src ask::S k: $src.id, lines: $src }
+  *ask::L: Pure { ~src ask::S owner: $src.first, item*: $src.orders.item, qty*: $src.orders.qty }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20)) Join PF(PE.FN = FI.NAME) Join PO(PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q Star pFetch ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,lines{owner,item,qty}}}#)->serialize(#{ask::P{k,lines{owner,item,qty}}}#)
+@@a
+[{"k":1,"lines":[{"owner":"Ann","item":"pen","qty":2},{"owner":"Ann","item":"ink","qty":1}]}]
+[{"k":2,"lines":[]}]
+[{"k":3,"lines":[{"owner":"Cy","item":"cup","qty":30}]}]
+@@q Star pCols ask::RT
+ask::P.all()->project([p|$p.k, p|$p.lines.owner, p|$p.lines.item],['k','o','i'])
+@@a
+[1, Ann, ink]
+[1, Ann, pen]
+[2, null, null]
+[3, Cy, cup]
+@@q Star lFetch ask::RT
+ask::L.all()->graphFetch(#{ask::L{owner,item,qty}}#)->serialize(#{ask::L{owner,item,qty}}#)
+@@a
+!! NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each item of a list (its starred lines), and lite reads them only where a line gives them to a property
+@@q Star lCols ask::RT
+ask::L.all()->project([l|$l.owner, l|$l.item, l|$l.qty],['o','i','q'])
+@@a
+!! NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each item of a list (its starred lines), and lite reads them only where a line gives them to a property
+@@q Star lFilter ask::RT
+ask::L.all()->filter(l|$l.qty > 1)->project([l|$l.owner, l|$l.item],['o','i'])
+@@a
+!! NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each item of a list (its starred lines), and lite reads them only where a line gives them to a property
+@@q Star lSortTake ask::RT
+ask::L.all()->project([l|$l.owner, l|$l.item],['o','i'])->sort(descending('i'))->take(2)
+@@a
+!! NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each item of a list (its starred lines), and lite reads them only where a line gives them to a property
+@@q Star lCount ask::RT
+ask::L.all()->size()
+@@a
+!! NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each item of a list (its starred lines), and lite reads them only where a line gives them to a property
+@@q Star lGroup ask::RT
+ask::L.all()->groupBy([l|$l.owner],[agg(l|$l.qty, y|$y->sum())],['o','t'])
+@@a
+!! NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each item of a list (its starred lines), and lite reads them only where a line gives them to a property
+@@q Star pLines ask::RT
+ask::P.all().lines->project([l|$l.owner, l|$l.item],['o','i'])
+@@a
+!! NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+@@q Star pLinesFetch ask::RT
+ask::P.all().lines->graphFetch(#{ask::L{owner,item}}#)->serialize(#{ask::L{owner,item}}#)
+@@a
+!! NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+@@seed StarF
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+FI|Acme|Rome
+FI|Bolt|Oslo
+ORD|11|1|pen|2|red
+ORD|12|1|ink|1|null
+ORD|31|3|cup|30|null
+@@model StarF
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; }
+Class ask::P { k: Integer[1]; lines: ask::L[*]; }
+Class ask::L { owner: String[1]; item: String[1]; qty: Integer[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::P: Pure { ~src ask::S k: $src.id, lines: $src }
+  *ask::L: Pure { ~src ask::S ~filter $src.id < 3 owner: $src.first, item*: $src.orders.item, qty*: $src.orders.qty }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20)) Join PF(PE.FN = FI.NAME) Join PO(PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q StarF pFetch ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,lines{owner,item,qty}}}#)->serialize(#{ask::P{k,lines{owner,item,qty}}}#)
+@@a
+[{"k":1,"lines":[{"owner":"Ann","item":"pen","qty":2},{"owner":"Ann","item":"ink","qty":1}]}]
+[{"k":2,"lines":[]}]
+[{"k":3,"lines":[]}]
+@@q StarF pCols ask::RT
+ask::P.all()->project([p|$p.k, p|$p.lines.owner, p|$p.lines.item],['k','o','i'])
+@@a
+[1, Ann, ink]
+[1, Ann, pen]
+[2, null, null]
+[3, null, null]
+@@q StarF lFetch ask::RT
+ask::L.all()->graphFetch(#{ask::L{owner,item,qty}}#)->serialize(#{ask::L{owner,item,qty}}#)
+@@a
+!! NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each item of a list (its starred lines), and lite reads them only where a line gives them to a property
+@@q StarF lCols ask::RT
+ask::L.all()->project([l|$l.owner, l|$l.item, l|$l.qty],['o','i','q'])
+@@a
+!! NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each item of a list (its starred lines), and lite reads them only where a line gives them to a property
+@@q StarF lFilter ask::RT
+ask::L.all()->filter(l|$l.qty > 1)->project([l|$l.owner, l|$l.item],['o','i'])
+@@a
+!! NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each item of a list (its starred lines), and lite reads them only where a line gives them to a property
+@@q StarF lSortTake ask::RT
+ask::L.all()->project([l|$l.owner, l|$l.item],['o','i'])->sort(descending('i'))->take(2)
+@@a
+!! NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each item of a list (its starred lines), and lite reads them only where a line gives them to a property
+@@q StarF lCount ask::RT
+ask::L.all()->size()
+@@a
+!! NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each item of a list (its starred lines), and lite reads them only where a line gives them to a property
+@@q StarF lGroup ask::RT
+ask::L.all()->groupBy([l|$l.owner],[agg(l|$l.qty, y|$y->sum())],['o','t'])
+@@a
+!! NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each item of a list (its starred lines), and lite reads them only where a line gives them to a property
+@@q StarF pLines ask::RT
+ask::P.all().lines->project([l|$l.owner, l|$l.item],['o','i'])
+@@a
+!! NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+@@q StarF pLinesFetch ask::RT
+ask::P.all().lines->graphFetch(#{ask::L{owner,item}}#)->serialize(#{ask::L{owner,item}}#)
+@@a
+!! NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+@@seed StarW
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+FI|Acme|Rome
+FI|Bolt|Oslo
+ORD|11|1|pen|2|red
+ORD|12|1|ink|1|null
+ORD|31|3|cup|30|null
+@@model StarW
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; }
+Class ask::P { k: Integer[1]; lines: ask::L[*]; }
+Class ask::L { owner: String[1]; item: String[1]; qty: Integer[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::P: Pure { ~src ask::S k: $src.id, lines: $src }
+  *ask::L: Pure { ~src ask::S owner: $src.first, item*: [$src.first, $src.last] }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20)) Join PF(PE.FN = FI.NAME) Join PO(PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q StarW pFetch ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,lines{owner,item,qty}}}#)->serialize(#{ask::P{k,lines{owner,item,qty}}}#)
+@@a
+!! NotImplementedException: property 'lines' of 'ask::P' is not supported: the starred line 'item*' of 'ask::L' in mapping 'ask::M' is no path of properties from $src: lite makes one object for each item of one list of the source's, of which every starred line reads a value, and no other yet
+@@q StarW pCols ask::RT
+ask::P.all()->project([p|$p.k, p|$p.lines.owner, p|$p.lines.item],['k','o','i'])
+@@a
+!! NotImplementedException: property 'lines' of 'ask::P' is not supported: the starred line 'item*' of 'ask::L' in mapping 'ask::M' is no path of properties from $src: lite makes one object for each item of one list of the source's, of which every starred line reads a value, and no other yet
+@@q StarW lFetch ask::RT
+ask::L.all()->graphFetch(#{ask::L{owner,item,qty}}#)->serialize(#{ask::L{owner,item,qty}}#)
+@@a
+!! MappingResolutionException: class 'ask::L' is not mapped in mapping 'ask::M' (the starred line 'item*' of 'ask::L' in mapping 'ask::M' is no path of properties from $src: lite makes one object for each item of one list of the source's, of which every starred line reads a value, and no other yet)
+@@q StarW lCols ask::RT
+ask::L.all()->project([l|$l.owner, l|$l.item, l|$l.qty],['o','i','q'])
+@@a
+!! MappingResolutionException: class 'ask::L' is not mapped in mapping 'ask::M' (the starred line 'item*' of 'ask::L' in mapping 'ask::M' is no path of properties from $src: lite makes one object for each item of one list of the source's, of which every starred line reads a value, and no other yet)
+@@q StarW lFilter ask::RT
+ask::L.all()->filter(l|$l.qty > 1)->project([l|$l.owner, l|$l.item],['o','i'])
+@@a
+!! MappingResolutionException: class 'ask::L' is not mapped in mapping 'ask::M' (the starred line 'item*' of 'ask::L' in mapping 'ask::M' is no path of properties from $src: lite makes one object for each item of one list of the source's, of which every starred line reads a value, and no other yet)
+@@q StarW lSortTake ask::RT
+ask::L.all()->project([l|$l.owner, l|$l.item],['o','i'])->sort(descending('i'))->take(2)
+@@a
+!! MappingResolutionException: class 'ask::L' is not mapped in mapping 'ask::M' (the starred line 'item*' of 'ask::L' in mapping 'ask::M' is no path of properties from $src: lite makes one object for each item of one list of the source's, of which every starred line reads a value, and no other yet)
+@@q StarW lCount ask::RT
+ask::L.all()->size()
+@@a
+!! MappingResolutionException: class 'ask::L' is not mapped in mapping 'ask::M' (the starred line 'item*' of 'ask::L' in mapping 'ask::M' is no path of properties from $src: lite makes one object for each item of one list of the source's, of which every starred line reads a value, and no other yet)
+@@q StarW lGroup ask::RT
+ask::L.all()->groupBy([l|$l.owner],[agg(l|$l.qty, y|$y->sum())],['o','t'])
+@@a
+!! MappingResolutionException: class 'ask::L' is not mapped in mapping 'ask::M' (the starred line 'item*' of 'ask::L' in mapping 'ask::M' is no path of properties from $src: lite makes one object for each item of one list of the source's, of which every starred line reads a value, and no other yet)
+@@q StarW pLines ask::RT
+ask::P.all().lines->project([l|$l.owner, l|$l.item],['o','i'])
+@@a
+!! NotImplementedException: property 'lines' of 'ask::P' is not supported: the starred line 'item*' of 'ask::L' in mapping 'ask::M' is no path of properties from $src: lite makes one object for each item of one list of the source's, of which every starred line reads a value, and no other yet
+@@q StarW pLinesFetch ask::RT
+ask::P.all().lines->graphFetch(#{ask::L{owner,item}}#)->serialize(#{ask::L{owner,item}}#)
+@@a
+!! NotImplementedException: property 'lines' of 'ask::P' is not supported: the starred line 'item*' of 'ask::L' in mapping 'ask::M' is no path of properties from $src: lite makes one object for each item of one list of the source's, of which every starred line reads a value, and no other yet
+@@model Values
+###Pure
+Class ask::S { id: Integer[1]; first: String[0..1]; tags: String[*]; }
+Class ask::P { k: Integer[1]; lines: ask::L[*]; one: ask::L[0..1]; }
+Class ask::L { owner: Integer[1]; tag: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::P: Pure { ~src ask::S k: $src.id, lines: $src }
+  *ask::L: Pure { ~src ask::S owner: $src.id, tag*: $src.tags }
+)
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","tags":["a","b"]},{"id":2,"tags":[]},{"id":3,"first":"Cy","tags":["c"]}]'; } }# ] ]; }
+@@q Values pFetch ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,lines{owner,tag}}}#)->serialize(#{ask::P{k,lines{owner,tag}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::P', reads the objects that the line of 'lines' makes of a list of values that are no objects, which is not supported yet
+@@q Values pCols ask::RT
+ask::P.all()->project([p|$p.k, p|$p.lines.tag],['k','t'])
+@@a
+[1, a]
+[1, b]
+[2, null]
+[3, c]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q Values lFetch ask::RT
+ask::L.all()->graphFetch(#{ask::L{owner,tag}}#)->serialize(#{ask::L{owner,tag}}#)
+@@a
+!! NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each item of a list (its starred lines), and lite reads them only where a line gives them to a property
+@@model Single
+###Pure
+Class ask::S { id: Integer[1]; first: String[0..1]; tags: String[*]; }
+Class ask::P { k: Integer[1]; lines: ask::L[*]; one: ask::L[0..1]; }
+Class ask::L { owner: Integer[1]; tag: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::P: Pure { ~src ask::S k: $src.id, lines: $src }
+  *ask::L: Pure { ~src ask::S owner: $src.id, tag*: $src.first }
+)
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","tags":["a","b"]},{"id":2,"tags":[]},{"id":3,"first":"Cy","tags":["c"]}]'; } }# ] ]; }
+@@q Single pFetch ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,lines{owner,tag}}}#)->serialize(#{ask::P{k,lines{owner,tag}}}#)
+@@a
+!! NotImplementedException: property 'lines' of 'ask::P' is not supported: the starred line 'tag*' of 'ask::L' in mapping 'ask::M' reads no list: lite makes one object for each item of one list of the source's, of which every starred line reads a value, and no other yet
+@@q Single pCols ask::RT
+ask::P.all()->project([p|$p.k, p|$p.lines.tag],['k','t'])
+@@a
+!! NotImplementedException: property 'lines' of 'ask::P' is not supported: the starred line 'tag*' of 'ask::L' in mapping 'ask::M' reads no list: lite makes one object for each item of one list of the source's, of which every starred line reads a value, and no other yet
+@@q Single lFetch ask::RT
+ask::L.all()->graphFetch(#{ask::L{owner,tag}}#)->serialize(#{ask::L{owner,tag}}#)
+@@a
+!! MappingResolutionException: class 'ask::L' is not mapped in mapping 'ask::M' (the starred line 'tag*' of 'ask::L' in mapping 'ask::M' reads no list: lite makes one object for each item of one list of the source's, of which every starred line reads a value, and no other yet)
+@@model AtMostOne
+###Pure
+Class ask::S { id: Integer[1]; first: String[0..1]; tags: String[*]; }
+Class ask::P { k: Integer[1]; lines: ask::L[*]; one: ask::L[0..1]; }
+Class ask::L { owner: Integer[1]; tag: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::P: Pure { ~src ask::S k: $src.id, one: $src }
+  *ask::L: Pure { ~src ask::S owner: $src.id, tag*: $src.tags }
+)
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","tags":["a","b"]},{"id":2,"tags":[]},{"id":3,"first":"Cy","tags":["c"]}]'; } }# ] ]; }
+@@q AtMostOne pFetch ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,one{owner,tag}}}#)->serialize(#{ask::P{k,one{owner,tag}}}#)
+@@a
+!! NotImplementedException: property 'one' of 'ask::P' is not supported: property 'one' of 'ask::P' holds at most one object, and its line gives it the objects of the set of 'ask::L', which makes one for each item of a list (its starred lines)
+@@q AtMostOne pCols ask::RT
+ask::P.all()->project([p|$p.k, p|$p.one.tag],['k','t'])
+@@a
+!! NotImplementedException: property 'one' of 'ask::P' is not supported: property 'one' of 'ask::P' holds at most one object, and its line gives it the objects of the set of 'ask::L', which makes one for each item of a list (its starred lines)
+@@q AtMostOne lFetch ask::RT
+ask::L.all()->graphFetch(#{ask::L{owner,tag}}#)->serialize(#{ask::L{owner,tag}}#)
+@@a
+!! NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each item of a list (its starred lines), and lite reads them only where a line gives them to a property
+@@seed Two
+TR|1|ibm|msft|5|7
+TR|2|aapl|goog|3|null
+@@model Two
+###Pure
+Class ask::S { id: Integer[1]; buy: String[1]; sell: String[1]; bq: Integer[1]; sq: Integer[0..1]; tags: String[*]; }
+Class ask::P { k: Integer[1]; legs: ask::L[*]; }
+Class ask::L { owner: Integer[1]; side: String[1]; qty: Integer[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::P: Pure { ~src ask::S k: $src.id, legs: [^ask::L(owner = $src.id, side = $src.buy, qty = $src.bq), ^ask::L(owner = $src.id, side = $src.sell, qty = $src.sq)] }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]TR.ID) ~mainTable [ask::DB]TR id: [ask::DB]TR.ID, buy: [ask::DB]TR.BUY, sell: [ask::DB]TR.SELL, bq: [ask::DB]TR.BQ, sq: [ask::DB]TR.SQ }
+)
+###Relational
+Database ask::DB ( Table TR (ID INTEGER PRIMARY KEY, BUY VARCHAR(20), SELL VARCHAR(20), BQ INTEGER, SQ INTEGER) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q Two pFetch ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,legs{owner,side,qty}}}#)->serialize(#{ask::P{k,legs{owner,side,qty}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::P', reads the object that the line of 'legs' builds, which is not supported yet
+@@q Two pCols ask::RT
+ask::P.all()->project([p|$p.k, p|$p.legs.side, p|$p.legs.qty],['k','s','q'])
+@@a
+[1, [ibm, msft], [5, 7]]
+[2, [aapl, goog], [3, null]]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@on sqlite
+!!! IllegalArgumentException: column 'q' (Integer, slot ARRAY<BIGINT>): a cell ArrayList [5, 7] is not its type's carrier
+@@q Two pSize ask::RT
+ask::P.all()->project([p|$p.k, p|$p.legs->size()],['k','n'])
+@@a
+[1, 2]
+[2, 2]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@seed One
+TR|1|ibm|msft|5|7
+TR|2|aapl|goog|3|null
+@@model One
+###Pure
+Class ask::S { id: Integer[1]; buy: String[1]; sell: String[1]; bq: Integer[1]; sq: Integer[0..1]; tags: String[*]; }
+Class ask::P { k: Integer[1]; legs: ask::L[*]; }
+Class ask::L { owner: Integer[1]; side: String[1]; qty: Integer[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::P: Pure { ~src ask::S k: $src.id, legs: [^ask::L(owner = $src.id, side = $src.buy, qty = $src.bq)] }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]TR.ID) ~mainTable [ask::DB]TR id: [ask::DB]TR.ID, buy: [ask::DB]TR.BUY, sell: [ask::DB]TR.SELL, bq: [ask::DB]TR.BQ, sq: [ask::DB]TR.SQ }
+)
+###Relational
+Database ask::DB ( Table TR (ID INTEGER PRIMARY KEY, BUY VARCHAR(20), SELL VARCHAR(20), BQ INTEGER, SQ INTEGER) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q One pFetch ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,legs{owner,side,qty}}}#)->serialize(#{ask::P{k,legs{owner,side,qty}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::P', reads the object that the line of 'legs' builds, which is not supported yet
+@@q One pSize ask::RT
+ask::P.all()->project([p|$p.k, p|$p.legs->size()],['k','n'])
+@@a
+[1, 1]
+[2, 1]
+@@seed Plain
+TR|1|ibm|msft|5|7
+TR|2|aapl|goog|3|null
+@@model Plain
+###Pure
+Class ask::S { id: Integer[1]; buy: String[1]; sell: String[1]; bq: Integer[1]; sq: Integer[0..1]; tags: String[*]; }
+Class ask::P { k: Integer[1]; legs: ask::L[*]; }
+Class ask::L { owner: Integer[1]; side: String[1]; qty: Integer[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::P: Pure { ~src ask::S k: $src.id, legs: ^ask::L(owner = $src.id, side = $src.buy, qty = $src.bq) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]TR.ID) ~mainTable [ask::DB]TR id: [ask::DB]TR.ID, buy: [ask::DB]TR.BUY, sell: [ask::DB]TR.SELL, bq: [ask::DB]TR.BQ, sq: [ask::DB]TR.SQ }
+)
+###Relational
+Database ask::DB ( Table TR (ID INTEGER PRIMARY KEY, BUY VARCHAR(20), SELL VARCHAR(20), BQ INTEGER, SQ INTEGER) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q Plain pFetch ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,legs{owner,side,qty}}}#)->serialize(#{ask::P{k,legs{owner,side,qty}}}#)
+@@a
+[{"k":1,"legs":[{"owner":1,"side":"ibm","qty":5}]}]
+[{"k":2,"legs":[{"owner":2,"side":"aapl","qty":3}]}]
+@@q Plain pCols ask::RT
+ask::P.all()->project([p|$p.k, p|$p.legs.side, p|$p.legs.qty],['k','s','q'])
+@@a
+[1, ibm, 5]
+[2, aapl, 3]
+@@q Plain pSize ask::RT
+ask::P.all()->project([p|$p.k, p|$p.legs->size()],['k','n'])
+@@a
+[1, 1]
+[2, 1]
+@@seed Places
+TR|1|ibm|msft|5|7
+TR|2|aapl|goog|3|null
+@@model Places
+###Pure
+Class ask::S { id: Integer[1]; buy: String[1]; sell: String[1]; bq: Integer[1]; sq: Integer[0..1]; tags: String[*]; }
+Class ask::P { k: Integer[1]; legs: ask::L[*]; }
+Class ask::L { owner: Integer[1]; side: String[1]; qty: Integer[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::P: Pure { ~src ask::S k: $src.id, legs: [0, 1]->map(i | ^ask::L(owner = $src.id, side = [$src.buy, $src.sell]->at($i), qty = if($i == 0, |$src.bq, |$src.sq))) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]TR.ID) ~mainTable [ask::DB]TR id: [ask::DB]TR.ID, buy: [ask::DB]TR.BUY, sell: [ask::DB]TR.SELL, bq: [ask::DB]TR.BQ, sq: [ask::DB]TR.SQ }
+)
+###Relational
+Database ask::DB ( Table TR (ID INTEGER PRIMARY KEY, BUY VARCHAR(20), SELL VARCHAR(20), BQ INTEGER, SQ INTEGER) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q Places pFetch ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,legs{owner,side,qty}}}#)->serialize(#{ask::P{k,legs{owner,side,qty}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::P', reads the objects that the line of 'legs' makes of a list of values that are no objects, which is not supported yet
+@@q Places pCols ask::RT
+ask::P.all()->project([p|$p.k, p|$p.legs.side, p|$p.legs.qty],['k','s','q'])
+@@a
+[1, [ibm, msft], [5, 7]]
+[2, [aapl, goog], [3, null]]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@on sqlite
+!!! IllegalArgumentException: column 'q' (Integer, slot ARRAY<BIGINT>): a cell ArrayList [5, 7] is not its type's carrier
+@@q Places pSize ask::RT
+ask::P.all()->project([p|$p.k, p|$p.legs->size()],['k','n'])
+@@a
+[1, 2]
+[2, 2]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@seed Ifs
+TR|1|ibm|msft|5|7
+TR|2|aapl|goog|3|null
+@@model Ifs
+###Pure
+Class ask::S { id: Integer[1]; buy: String[1]; sell: String[1]; bq: Integer[1]; sq: Integer[0..1]; tags: String[*]; }
+Class ask::P { k: Integer[1]; legs: ask::L[*]; }
+Class ask::L { owner: Integer[1]; side: String[1]; qty: Integer[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::P: Pure { ~src ask::S k: $src.id, legs: [0, 1]->map(i | ^ask::L(owner = $src.id, side = if($i == 0, |$src.buy, |$src.sell), qty = if($i == 0, |$src.bq, |$src.sq))) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]TR.ID) ~mainTable [ask::DB]TR id: [ask::DB]TR.ID, buy: [ask::DB]TR.BUY, sell: [ask::DB]TR.SELL, bq: [ask::DB]TR.BQ, sq: [ask::DB]TR.SQ }
+)
+###Relational
+Database ask::DB ( Table TR (ID INTEGER PRIMARY KEY, BUY VARCHAR(20), SELL VARCHAR(20), BQ INTEGER, SQ INTEGER) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q Ifs pFetch ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,legs{owner,side,qty}}}#)->serialize(#{ask::P{k,legs{owner,side,qty}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::P', reads the objects that the line of 'legs' makes of a list of values that are no objects, which is not supported yet
+@@q Ifs pCols ask::RT
+ask::P.all()->project([p|$p.k, p|$p.legs.side, p|$p.legs.qty],['k','s','q'])
+@@a
+[1, [ibm, msft], [5, 7]]
+[2, [aapl, goog], [3, null]]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@on sqlite
+!!! IllegalArgumentException: column 'q' (Integer, slot ARRAY<BIGINT>): a cell ArrayList [5, 7] is not its type's carrier
+@@q Ifs pSize ask::RT
+ask::P.all()->project([p|$p.k, p|$p.legs->size()],['k','n'])
+@@a
+[1, 2]
+[2, 2]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@seed Concat
+TR|1|ibm|msft|5|7
+TR|2|aapl|goog|3|null
+@@model Concat
+###Pure
+Class ask::S { id: Integer[1]; buy: String[1]; sell: String[1]; bq: Integer[1]; sq: Integer[0..1]; tags: String[*]; }
+Class ask::P { k: Integer[1]; legs: ask::L[*]; }
+Class ask::L { owner: Integer[1]; side: String[1]; qty: Integer[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::P: Pure { ~src ask::S k: $src.id, legs: ^ask::L(owner = $src.id, side = $src.buy, qty = $src.bq)->concatenate(^ask::L(owner = $src.id, side = $src.sell, qty = $src.sq)) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]TR.ID) ~mainTable [ask::DB]TR id: [ask::DB]TR.ID, buy: [ask::DB]TR.BUY, sell: [ask::DB]TR.SELL, bq: [ask::DB]TR.BQ, sq: [ask::DB]TR.SQ }
+)
+###Relational
+Database ask::DB ( Table TR (ID INTEGER PRIMARY KEY, BUY VARCHAR(20), SELL VARCHAR(20), BQ INTEGER, SQ INTEGER) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q Concat pFetch ask::RT
+ask::P.all()->graphFetch(#{ask::P{k,legs{owner,side,qty}}}#)->serialize(#{ask::P{k,legs{owner,side,qty}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::P', reads the object that the line of 'legs' builds, which is not supported yet
+@@q Concat pCols ask::RT
+ask::P.all()->project([p|$p.k, p|$p.legs.side, p|$p.legs.qty],['k','s','q'])
+@@a
+[1, [ibm, msft], [5, 7]]
+[2, [aapl, goog], [3, null]]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@on sqlite
+!!! IllegalArgumentException: column 'q' (Integer, slot ARRAY<BIGINT>): a cell ArrayList [5, 7] is not its type's carrier
+@@q Concat pSize ask::RT
+ask::P.all()->project([p|$p.k, p|$p.legs->size()],['k','n'])
+@@a
+[1, 2]
+[2, 2]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@model Boss
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; orders: ask::SO[*]; boss: ask::S[0..1]; }
+Class ask::SO { item: String[1]; }
+Class ask::T { k: Integer[1]; es: ask::E[*]; }
+Class ask::E { owner: String[1]; item: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, es: $src.boss }
+  *ask::E: Pure { ~src ask::S owner: $src.first, item*: $src.orders.item }
+)
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","orders":[{"item":"pen"}],"boss":{"id":9,"first":"Zed","orders":[{"item":"ink"},{"item":"cup"}]}},{"id":2,"first":"Bob","orders":[{"item":"box"}]}]'; } }# ] ]; }
+@@q Boss fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,es{owner,item}}}#)->serialize(#{ask::T{k,es{owner,item}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the object that the line of 'es' builds, which is not supported yet
+@@q Boss cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.es.owner, t|$t.es.item],['k','o','i'])
+@@a
+!! NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+@@model Own
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; orders: ask::SO[*]; boss: ask::S[0..1]; }
+Class ask::SO { item: String[1]; }
+Class ask::T { k: Integer[1]; es: ask::E[*]; }
+Class ask::E { owner: String[1]; item: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, es: $src }
+  *ask::E: Pure { ~src ask::S owner: $src.first, item*: $src.orders.item }
+)
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","orders":[{"item":"pen"}],"boss":{"id":9,"first":"Zed","orders":[{"item":"ink"},{"item":"cup"}]}},{"id":2,"first":"Bob","orders":[{"item":"box"}]}]'; } }# ] ]; }
+@@q Own fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,es{owner,item}}}#)->serialize(#{ask::T{k,es{owner,item}}}#)
+@@a
+[{"k":1,"es":[{"owner":"Ann","item":"pen"}]}]
+[{"k":2,"es":[{"owner":"Bob","item":"box"}]}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q Own cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.es.owner, t|$t.es.item],['k','o','i'])
+@@a
+[1, Ann, pen]
+[2, Bob, box]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch

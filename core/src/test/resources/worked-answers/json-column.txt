@@ -2539,11 +2539,11 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
 @@q explodeC t0 t::RT
 t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
 @@a
-!! MappingResolutionException: class 't::P' is not mapped in mapping 't::M' (M2M explosion 'k*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=t::M)
+!! NotImplementedException: the objects of 't::P' as a query's rows: its set in 't::M' makes one for each item of a list (its starred lines), and lite reads them only where a line gives them to a property
 @@q explodeC g1 t::RT
 t::P.all()->graphFetch(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
 @@a
-!! MappingResolutionException: class 't::P' is not mapped in mapping 't::M' (M2M explosion 'k*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=t::M)
+!! NotImplementedException: the objects of 't::P' as a query's rows: its set in 't::M' makes one for each item of a list (its starred lines), and lite reads them only where a line gives them to a property
 @@seed mergeC
 D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
 D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}

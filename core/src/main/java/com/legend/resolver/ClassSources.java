@@ -1317,6 +1317,12 @@ public final class ClassSources {
         composedClasses.add(classFqn);
         CompiledFunction cf = broughtIn(realizing(set), dated(classFqn));
         TypedMap map = (TypedMap) cf.body().get(cf.body().size() - 1);
+        if (!(map.mapper().body().get(map.mapper().body().size() - 1) instanceof TypedNewInstance)) {
+            // one object for each item of a list: read where a line gives them to a property, not as a set's own yet
+            throw new NotImplementedException(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "the objects of '" + classFqn
+                    + "' as a query's rows: its set in '" + mappingFqn + "' makes one for each item of a list (its"
+                    + " starred lines), and lite reads them only where a line gives them to a property");
+        }
         TypedNewInstance ctor = (TypedNewInstance) map.mapper().body().get(map.mapper().body().size() - 1);
         TypedSpec extent = map.source();
         if (outside.transforms()) {

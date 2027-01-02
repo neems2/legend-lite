@@ -2992,35 +2992,60 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q StarredJ fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+[{"k":1,"p":[{"owner":"Ann","item":"pen"},{"owner":"Ann","item":"ink"}]}]
+[{"k":2,"p":[]}]
+[{"k":3,"p":[{"owner":"Cy","item":"cup"}]}]
+[{"k":4,"p":[{"owner":"Di","item":"box"}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q StarredJ checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"note\":\"red\",\"maker\":{\"name\":\"Bic\"},\"parts\":[{\"name\":\"nib\"},{\"name\":\"cap\"}]},{\"id\":12,\"item\":\"ink\",\"qty\":1}]}"},"value":{"first":"Ann","id":1,"orders":[{"item":"pen"},{"item":"ink"}]}},"value":{"k":1,"p":[{"owner":"Ann","item":"pen"},{"owner":"Ann","item":"ink"}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"orders\":[]}"},"value":{"first":"Bob","id":2,"orders":[]}},"value":{"k":2,"p":[]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[{\"id\":31,\"item\":\"cup\",\"qty\":30,\"maker\":{\"name\":\"Ikea\"},\"parts\":[{\"name\":\"lid\"}]}]}"},"value":{"first":"Cy","id":3,"orders":[{"item":"cup"}]}},"value":{"k":3,"p":[{"owner":"Cy","item":"cup"}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\",\"orders\":[{\"id\":41,\"item\":\"box\",\"qty\":5,\"note\":\"big\"}]}"},"value":{"first":"Di","id":4,"orders":[{"item":"box"}]}},"value":{"k":4,"p":[{"owner":"Di","item":"box"}]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q StarredJ first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+[{"k":1,"p":[{"owner":"Ann","item":"pen"},{"owner":"Ann","item":"ink"}]}]
+[{"k":2,"p":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q StarredJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.owner], ['k', 'v'])
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+[1, Ann]
+[1, Ann]
+[2, null]
+[3, Cy]
+[4, Di]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q StarredJ cols2 ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.owner, t|$t.p.item], ['k', 'v', 'w'])
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+[1, Ann, ink]
+[1, Ann, pen]
+[2, null, null]
+[3, Cy, cup]
+[4, Di, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q StarredJ filter ask::RT
 ask::T.all()->filter(t|$t.p->exists(o|$o.owner == 'Ann'))->project([t|$t.k], ['k'])
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
 @@q StarredJ none ask::RT
 ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
 @@q StarredJ size ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
 @@seed StarredT
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null
@@ -3064,35 +3089,50 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q StarredT fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+[{"k":1,"p":[{"owner":"Ann","item":"pen"},{"owner":"Ann","item":"ink"}]}]
+[{"k":2,"p":[]}]
+[{"k":3,"p":[{"owner":"Cy","item":"cup"}]}]
+[{"k":4,"p":[{"owner":"Di","item":"box"}]}]
 @@q StarredT checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+[{"defects":[],"source":{"defects":[],"value":{"first":"Ann","id":1,"orders":[{"item":"pen"},{"item":"ink"}]}},"value":{"k":1,"p":[{"owner":"Ann","item":"pen"},{"owner":"Ann","item":"ink"}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Bob","id":2,"orders":[]}},"value":{"k":2,"p":[]}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Cy","id":3,"orders":[{"item":"cup"}]}},"value":{"k":3,"p":[{"owner":"Cy","item":"cup"}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Di","id":4,"orders":[{"item":"box"}]}},"value":{"k":4,"p":[{"owner":"Di","item":"box"}]}}]
 @@q StarredT first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+[{"k":1,"p":[{"owner":"Ann","item":"pen"},{"owner":"Ann","item":"ink"}]}]
+[{"k":2,"p":[]}]
 @@q StarredT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.owner], ['k', 'v'])
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+[1, Ann]
+[1, Ann]
+[2, null]
+[3, Cy]
+[4, Di]
 @@q StarredT cols2 ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.owner, t|$t.p.item], ['k', 'v', 'w'])
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+[1, Ann, ink]
+[1, Ann, pen]
+[2, null, null]
+[3, Cy, cup]
+[4, Di, box]
 @@q StarredT filter ask::RT
 ask::T.all()->filter(t|$t.p->exists(o|$o.owner == 'Ann'))->project([t|$t.k], ['k'])
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
 @@q StarredT none ask::RT
 ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
 @@q StarredT size ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
 @@model SetFilterJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }

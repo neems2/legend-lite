@@ -426,7 +426,7 @@ own_corpus.matched:src/test/java/com/legend/integration/JsonM2MIntegrationTest.j
 
 own_corpus.matched:src/test/java/com/legend/integration/JsonMappingIntegrationTest.java	44
 
-own_corpus.matched:src/test/java/com/legend/integration/LegendLiteGapTest.java	27
+own_corpus.matched:src/test/java/com/legend/integration/LegendLiteGapTest.java	28
 
 own_corpus.matched:src/test/java/com/legend/integration/LetSharingTest.java	5
 

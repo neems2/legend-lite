@@ -50,7 +50,7 @@ class WorkedAnswersTest {
             "fetched-behind", "json-column", "first-of-a-list", "table-column", "first-read-through",
             "relation-column", "mapped-checked", "sides-in-order", "mapped-made", "read-again", "made-values",
             "mapped-subtypes", "checked-subtype-sources", "class-of-a-held-object", "held-lists", "held-type-name",
-            "exploded-joins", "held-arms", "exploded-owners");
+            "exploded-joins", "held-arms", "exploded-owners", "starred-lines");
 
     private static final Map<String, Read> READ = new LinkedHashMap<>();
     private static String open;
