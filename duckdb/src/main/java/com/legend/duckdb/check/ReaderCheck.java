@@ -46,8 +46,18 @@ public final class ReaderCheck {
     /** The table functions a reader calls with no grant: they read nothing but their arguments. */
     public static final Set<String> GENERATORS = Set.of("range", "generate_series", "unnest");
     private static final Set<String> NEVER = Set.of("query", "query_table");
-    /** The table functions of DuckDB's own that read a file: a load reads the file it was sent with one. */
-    private static final Set<String> FILE_READERS = Set.of("read_csv", "read_parquet", "read_json", "read_avro");
+    /** The table functions of DuckDB's own that read a file: a load reads the file it was sent with one, its rows,
+     *  its bytes or what a Parquet file says its columns are. */
+    private static final Set<String> FILE_READERS = Set.of("read_csv", "read_parquet", "read_json", "read_avro",
+            "read_blob", "parquet_schema");
+    /** Whether {@code name}, written with no schema, is a table function that the check takes for DuckDB's own. A
+     *  function that someone makes where a bare name is looked up first would be called in its place. */
+    static boolean ownTableFunction(String name) {
+        return GENERATORS.contains(name) || NEVER.contains(name) || FILE_READERS.contains(name);
+    }
+
+    /** The schema that a statement names a temporary table of its connection's own by. */
+    private static final String TEMPORARY = "temp";
     /**
      * DuckDB's own functions a reader may not call, though they need no grant: those with an effect beyond the
      * reader's own statement (a sequence's value, the random seed, a pause, the log) and those that read what the
@@ -148,7 +158,8 @@ public final class ReaderCheck {
             return "SELECT";
         }
 
-        /** Whether {@code name}, written with no schema, is a table of the connection's own that nobody else sees. */
+        /** Whether {@code name}, written with no schema or as a temporary table, is a table of the connection's own
+         *  that nobody else sees. */
         default boolean own(String name) {
             return false;
         }
@@ -267,7 +278,7 @@ public final class ReaderCheck {
         private void table(Json.Obj ref, Set<String> ctes) throws Denied {
             String c = text(ref, "catalog_name"), s = text(ref, "schema_name"), name = text(ref, "table_name");
             if (c.isEmpty() && s.isEmpty() && ctes.contains(norm(name))) return;   // a CTE in scope
-            if (c.isEmpty() && s.isEmpty() && given.own(norm(name))) return;
+            if (c.isEmpty() && (s.isEmpty() || norm(s).equals(TEMPORARY)) && given.own(norm(name))) return;
             object(c, s, name, "table or view", false);
         }
 
@@ -284,7 +295,8 @@ public final class ReaderCheck {
             if (!(ref.get("function") instanceof Json.Obj fn)) throw new Denied("an unreadable table function", false);
             String c = text(fn, "catalog"), s = text(fn, "schema"), name = norm(text(fn, "function_name"));
             if (NEVER.contains(name)) {
-                String text = name.equals("query") && !kept ? keptFor(fn) : null;
+                // DuckDB's own, which a name with a schema is not
+                String text = name.equals("query") && !kept && c.isEmpty() && s.isEmpty() ? keptFor(fn) : null;
                 if (text == null) {
                     throw new Denied(name + "() reads a table named in a string: readers may not call it", false);
                 }

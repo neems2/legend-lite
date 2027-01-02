@@ -53,6 +53,8 @@ class StatementFormsTest {
     void aSessionsSettingAndItsVariablesNeedNothing() {
         head("SET TimeZone='UTC'", null);
         assertEquals(new Checked("SELECT max(b) FROM t", false, null), one("SET VARIABLE lite_asked_3 = (SELECT max(b) FROM t)"));
+        assertEquals(new Checked("SELECT count(*) FROM read_csv(?, header = false)", false, null),
+                one("SET VARIABLE lite_lines = (SELECT count(*) FROM read_csv(?, header = false))"));
         assertEquals(new Checked("SELECT (SELECT list(x) FROM duckdb_views())", false, null),
                 one("SET VARIABLE legend_lite_before = (SELECT list(x) FROM duckdb_views())"));
         assertEquals(new Checked("SELECT CASE WHEN EXISTS (SELECT 1 FROM duckdb_tables()) THEN 'SELECT 1' ELSE 'SELECT NULL' END",
@@ -83,8 +85,16 @@ class StatementFormsTest {
                 one("INSERT INTO __read (ingest, batch_id) SELECT 'desk::Trades' AS ingest, 0 AS batch_id"));
         assertEquals(new Checked("SELECT t0.DESK FROM a.b.c AS t0", false, null),
                 one("CREATE TEMPORARY TABLE __rows AS SELECT t0.DESK FROM a.b.c AS t0"));
+        // what a load's files did not say: the columns that were not read, and the files that mark no row deleted
+        head("Create Temporary Table __landed_1_unread(NAME VARCHAR NULL, PLACE INTEGER NULL, I INTEGER NULL);", null);
+        assertEquals(new Checked("WITH s AS (SELECT name FROM parquet_schema(?)) SELECT name, 1, 0 FROM s", false, null),
+                one("INSERT INTO __landed_1_unread WITH s AS (SELECT name FROM parquet_schema(?)) SELECT name, 1, 0 FROM s"));
+        assertEquals(new Checked("SELECT 'GONE', 1, 0 FROM read_csv(?, header = false)", false, null),
+                one("INSERT INTO __landed_1_unmarked SELECT 'GONE', 1, 0 FROM read_csv(?, header = false)"));
+        head("Drop table if exists __landed_1_unmarked;", null);
         // a temporary table of any other name, or with more than columns, is no scratch of lite's
         asAQuery("CREATE TEMPORARY TABLE mine(ID BIGINT)");
+        asAQuery("Create Temporary Table __landed_1_other(NAME VARCHAR NULL);");
         asAQuery("CREATE OR REPLACE TEMPORARY TABLE __made(ID BIGINT DEFAULT nextval('s'))");
         // and a lasting table is dropped by whoever may make things in its schema
         head("Drop table if exists desk.trades;", schema("", "desk"));
@@ -103,9 +113,10 @@ class StatementFormsTest {
         head("COMMENT ON MACRO TABLE desk__Book.within IS 'x'", schema("", "desk__book"));
         head("DROP VIEW desk__Book.fewer", schema("", "desk__book"));
         head("DROP MACRO TABLE desk__Book.fewer_called", schema("", "desk__book"));
-        assertEquals(new Checked("SELECT t0.ID AS ID FROM a.b.c AS t0", false, schema("", "desk__book")),
+        // a view's read and a function's are kept, and run later for whoever reads them
+        assertEquals(new Checked("SELECT t0.ID AS ID FROM a.b.c AS t0", false, schema("", "desk__book"), true),
                 one("CREATE OR REPLACE VIEW desk__Book.ids (ID) AS SELECT t0.ID AS ID FROM a.b.c AS t0"));
-        assertEquals(new Checked("SELECT * FROM (SELECT 1 WHERE desks IS NOT NULL)", false, schema("", "desk__book")),
+        assertEquals(new Checked("SELECT * FROM (SELECT 1 WHERE desks IS NOT NULL)", false, schema("", "desk__book"), true),
                 one("CREATE OR REPLACE MACRO desk__Book.within(desks) AS TABLE SELECT * FROM (SELECT 1 WHERE desks IS NOT NULL)"));
         // a column that computes, a table made from a read, and a comment that ends early are none of these
         asAQuery("CREATE TABLE IF NOT EXISTS a.b(ID BIGINT DEFAULT (secret()))");
@@ -114,6 +125,13 @@ class StatementFormsTest {
         // nothing that lasts takes the name of one of the session's own tables, which a statement reads by it alone
         asAQuery("CREATE TABLE IF NOT EXISTS main.__made(ID BIGINT)");
         asAQuery("CREATE OR REPLACE VIEW main.__batch (ID) AS SELECT 1 AS ID");
+        // nor has a function a name of DuckDB's own where a bare name would find it first
+        asAQuery("CREATE OR REPLACE MACRO main.query(a) AS TABLE SELECT 1 AS x");
+        asAQuery("CREATE OR REPLACE MACRO range(a) AS TABLE SELECT 1 AS x");
+        assertEquals(new Checked("SELECT 1 AS x", false, schema("", "desk__book"), true),
+                one("CREATE OR REPLACE MACRO desk__Book.query(a) AS TABLE SELECT 1 AS x"));
+        asAQuery("CREATE TABLE IF NOT EXISTS main.__landed_2_unread(ID BIGINT)");
+        asAQuery("CREATE TABLE IF NOT EXISTS desk.lite_not_read(ID BIGINT)");
     }
 
     @Test

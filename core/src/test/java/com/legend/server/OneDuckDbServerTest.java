@@ -81,9 +81,16 @@ class OneDuckDbServerTest {
                 Ingest desk::Views Snapshot<CSV>
                 [ BY_DESK( |#I{desk::Trades.TRADES}#->groupBy(~DESK, ~N: t | $t.ID : q | $q->count()) ) pk=[ DESK ]
                     writeMode=BatchMilestoned; ]
+                Ingest desk::Pq Delta<Parquet> writeMode=AppendOnly datasetGroup=pq
+                [ PQ( ID: BigInt, DESK: Varchar(8) ); ]
+                Ingest desk::Marked Delta<JSON> deleteIndicator=DeleteIndicator(deleteField='GONE', deleteValues=['Y'])
+                    writeMode=BatchMilestoned datasetGroup=marked
+                [ MARKED( ID: BigInt[1], DESK: Varchar(8) ) pk=[ ID ]; ]
+                Ingest desk::Wide Delta<CSV(parseHeader=true, quoteCharacter='"')> writeMode=AppendOnly datasetGroup=wide
+                [ WIDE( ID: BigInt[1], 'MY\nN': BigInt ); ]
                 Deployment desk::Live
                 {
-                  deploys: [ desk::Trades, desk::Names, desk::Views, desk::Book ];
+                  deploys: [ desk::Trades, desk::Names, desk::Views, desk::Pq, desk::Marked, desk::Wide, desk::Book ];
                   history: desk::Duck as Iceberg(catalog=desk::Lake, namespace='desk');
                 }
                 ###DataProduct
@@ -204,10 +211,16 @@ class OneDuckDbServerTest {
     /** A load of {@code ingest} of the one file {@code bytes}, sent by {@code person} with its file before it. */
     private static HttpResponse<String> loaded(Subject person, String ingest, String dataset, String name, byte[] bytes)
             throws Exception {
+        return loaded(person, ingest, dataset, name, bytes, false);
+    }
+
+    /** {@link #loaded}, asked to tell which row of the file is wrong where {@code byRow}. */
+    private static HttpResponse<String> loaded(Subject person, String ingest, String dataset, String name, byte[] bytes,
+            boolean byRow) throws Exception {
         String digest = HexFormat.of().formatHex(DataStores.sha256().digest(bytes));
         assertEquals(200, send("PUT", LegendHttpServer.FILES + digest, bytes, person).statusCode());
-        return run(person, Map.of("load", Map.of("ingest", ingest, "files", List.of(Map.of("dataset", dataset, "name", name,
-                "size", bytes.length, "digest", digest)))));
+        return run(person, Map.of("load", Map.of("ingest", ingest, "byRow", byRow, "files", List.of(Map.of("dataset", dataset,
+                "name", name, "size", bytes.length, "digest", digest)))));
     }
 
     /** The statements of the list of rights that give {@code account} what whoever {@code does} so needs. */
@@ -476,6 +489,54 @@ class OneDuckDbServerTest {
         assertEquals(200, said.statusCode(), said.body());
         // the record's own JSON, as text inside the answer's
         assertTrue(said.body().contains("more.csv") && said.body().contains("\\\"loaded_by\\\":\\\"bob\\\""), said.body());
+    }
+
+    /** Every kind of file is loaded by an account that holds its ingest's list, and the second asking that tells
+     *  which row of a file is wrong tells it: a Parquet file, JSON whose rows may mark one deleted, and CSV whose
+     *  header takes two lines. */
+    @Test
+    @Order(16)
+    void everyKindOfFileIsLoadedByWhoeverWasGivenIt() throws Exception {
+        Path dir = Files.createTempDirectory(Path.of(System.getenv("TEST_TMPDIR")), "files");
+        try (com.legend.duckdb.DuckDatabase writes = com.legend.duckdb.DuckDatabase.memory(Map.of());
+                com.legend.duckdb.DuckConnection written = writes.connect()) {
+            for (int id = 1; id <= 2; id++) {
+                written.run("COPY (SELECT CAST(" + id + " AS BIGINT) AS ID, 'C' AS DESK, 'x' AS EXTRA) TO '"
+                        + dir.resolve(id + ".parquet") + "' (FORMAT PARQUET)");
+            }
+        }
+        byte[] parquet = Files.readAllBytes(dir.resolve("1.parquet"));
+        refused(loaded(bob, "desk::Pq", "PQ", "one.parquet", parquet, false), "permission denied: bob");
+        for (String ingest : List.of("desk::Pq", "desk::Marked", "desk::Wide")) {
+            for (String give : givenTo("loads " + ingest, "bob")) {
+                done(asked(carol, "|#SQL{ " + give + " }#"));
+            }
+        }
+        landed(loaded(bob, "desk::Pq", "PQ", "one.parquet", parquet, false), "\"inserted\":1", "\"not_read\":\"EXTRA\"");
+        landed(loaded(bob, "desk::Pq", "PQ", "two.parquet", Files.readAllBytes(dir.resolve("2.parquet")), true),
+                "\"inserted\":1");
+        landed(loaded(bob, "desk::Marked", "MARKED", "one.json", "{\"ID\":1,\"DESK\":\"A\"}\n{\"ID\":2,\"DESK\":\"B\"}\n"
+                .getBytes(StandardCharsets.UTF_8), false), "\"inserted\":2");
+        landed(loaded(bob, "desk::Marked", "MARKED", "two.json", "{\"ID\":1,\"GONE\":\"Y\"}\n".getBytes(StandardCharsets.UTF_8),
+                true), "\"terminated\":1");
+        landed(loaded(bob, "desk::Marked", "MARKED", "three.json", "{\"ID\":3,\"DESK\":\"C\"}\n".getBytes(StandardCharsets.UTF_8),
+                false), "\"inserted\":1", "has no field GONE");
+        String header = "ID,\"MY\nN\"\n";
+        landed(loaded(bob, "desk::Wide", "WIDE", "one.csv", (header + "1,5\n").getBytes(StandardCharsets.UTF_8), false),
+                "\"inserted\":1");
+        landed(loaded(bob, "desk::Wide", "WIDE", "two.csv", (header + "2,6\n").getBytes(StandardCharsets.UTF_8), true),
+                "\"inserted\":1");
+        refused(loaded(bob, "desk::Wide", "WIDE", "wrong.csv", (header + "3,7\nx,8\n").getBytes(StandardCharsets.UTF_8), true),
+                "line 4: its column ID is not a whole number");
+        refused(loaded(bob, "desk::Trades", "TRADES", "wider.csv", "ID,DESK\n8,B\n9,B,more\n".getBytes(StandardCharsets.UTF_8),
+                true), "line 3: it has more values than the header, or fewer");
+    }
+
+    private static void landed(HttpResponse<String> answer, String... says) {
+        assertEquals(200, answer.statusCode(), answer.body());
+        for (String said : says) {
+            assertTrue(answer.body().replace(" ", "").contains(said.replace(" ", "")), answer.body());
+        }
     }
 
     /** An account that loads makes nothing, and one that deploys adds no rows: each has its own list and no more. */

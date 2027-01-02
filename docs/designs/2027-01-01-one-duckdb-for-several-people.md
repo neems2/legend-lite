@@ -492,14 +492,17 @@ on the server's DuckDB, each checked as below?"
 
 The second pull request ran a deploy, a load and a refresh through the server's call for commands, on its DuckDB over
 Iceberg tables, with the check writing down each statement and refusing none: 102 statements (45 of the deploy, 23 of
-the load, 34 of the refresh). They are of the forms below, and the list of point 5 now holds them. A statement in none of them is checked as
-a read, which refuses whatever is not one.
+the load, 34 of the refresh). That load was of one CSV file. The pull request's review then found every Parquet file
+refused, and every load asked to tell which row of a file is wrong; so each other kind of load was written down the
+same way (a Parquet file, JSON whose rows may mark one deleted, a CSV whose header takes two lines, each asked
+plainly and by its rows: 42 more statements that the list did not hold). All of them are of the forms below, and the
+list of point 5 now holds them. A statement in none of them is checked as a read, which refuses whatever is not one.
 
 | What is sent | What its account needs |
 |---|---|
 | A read | `SELECT` on each table and view it names, `EXECUTE` on each function |
-| `SET VARIABLE` of one of four names lite uses | what its value reads |
-| The session's own temporary tables (`__made`, `__landed_<n>`, `__batch`, `__read`, `__rows`): made, filled, dropped | what fills one reads |
+| `SET VARIABLE` of one of the names lite uses: four of a deploy's, a numbered one of a question over Iceberg tables, and the one that counts a file's lines | what its value reads |
+| The session's own temporary tables (`__made`, `__landed_<n>`, `__landed_<n>_unread`, `__landed_<n>_unmarked`, `__batch`, `__read`, `__rows`): made, filled, dropped | what fills one reads |
 | `CREATE SCHEMA IF NOT EXISTS` | `CREATE` on the schema |
 | `CREATE TABLE IF NOT EXISTS` with columns and their types alone; `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` | `CREATE` on its schema |
 | `CREATE OR REPLACE VIEW ... AS` a read; `CREATE OR REPLACE MACRO ... AS TABLE` a read; `COMMENT ON` one; `DROP` of a view, a function or a table | `CREATE` on its schema, and what the read names |
@@ -513,15 +516,25 @@ a read, which refuses whatever is not one.
 - **DuckDB's own lists of what is there** (`duckdb_tables()`, `duckdb_views()`, `duckdb_functions()`,
   `duckdb_columns()`). Each is given like any function, `EXECUTE` on its name, and `rights` prints the line.
 - **What a thing's columns are** (`DESCRIBE` of a table, a view or a read). It needs `SELECT` on what it names.
-- **The session's own temporary tables,** by their bare names. Nothing that lasts may be made with one of those
-  names.
+- **The session's own temporary tables,** by their bare names or as `temp.<name>`: those above, and the two that
+  DuckDB's reader of text writes the rows it cannot read to. Nothing that lasts may be made with one of those names.
 - **A load's file.** The file is the statement's parameter, which the server binds to the file that the account sent
-  it. A statement that names a file itself is refused.
+  it: its rows (`read_csv`, `read_json`, `read_parquet`), its bytes (`read_blob`) or what a Parquet file says its
+  columns are (`parquet_schema`). A statement that names a file itself is refused.
 - **A text kept in a variable and run** (`query(getvariable(...))`). Doing without it was tried and it stays: a
   deploy asks a table that may not be there yet whether it is as its model declares it, and on a catalog the other
   way (make the tables first, then ask) would leave tables behind a deploy that is then refused. Only two variables'
   texts are run. The text is read back on the connection, as the statement that runs it is about to run, and checked
   as the read it is: a text that reads what the account may not is refused there.
+
+**A view's read and a function's read none of these.** The database keeps such a read and runs it later, for whoever
+reads the view or calls the function, on their connection. A view that ran a kept text would run whatever the
+variable holds on the day it is read, which anybody sets: so a read that is kept runs no kept text, reads no
+temporary table and no file, and asks no thing's columns. The review showed an account reading a table it was never
+given, and the record of rights itself, through such a view; it is refused now as the view is made. For the same
+reason `query` written with a schema is somebody's function and is refused, and no function is made in the file's
+`main` under the name of one of DuckDB's own table functions: DuckDB would call it wherever a statement names its
+own.
 
 **Each statement of a text of several is checked as it is about to run,** and sent by itself. A deploy keeps a text
 in one statement and runs it in the next of the same text, so a check of the whole text before any of it ran would
@@ -565,7 +578,10 @@ no step of the 55, so by the trial's rule it is put to the user: its own pull re
 before; the loading account refused a deploy, the deploying account refused a load, and an account given nothing
 refused a refresh; the load's record naming its account;
 each form held to its head and its one read; a text set and run inside one text refused by what it reads; a file
-named in a statement refused.
+named in a statement refused; a Parquet file, JSON with a delete mark and a CSV with a header of two lines each
+loaded by an account holding its list alone, plainly and by its rows, and a wrong row told by its line; a view and a
+function that run a kept text or read a temporary table refused as they are made; a function named `query` in
+another schema refused, and one made in `main` refused.
 
 ### The order of work to version 1
 

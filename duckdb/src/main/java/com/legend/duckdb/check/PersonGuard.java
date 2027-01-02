@@ -121,7 +121,7 @@ public final class PersonGuard implements DuckConnection.Guard {
 
                 @Override
                 public @Nullable String kept(String name) throws DuckException {
-                    return StatementForms.RUN.contains(name) ? texts(asks, KEPT, name).get(0) : null;
+                    return !form.kept() && StatementForms.RUN.contains(name) ? texts(asks, KEPT, name).get(0) : null;
                 }
             }, new ReaderCheck.Given() {
                 @Override
@@ -141,17 +141,17 @@ public final class PersonGuard implements DuckConnection.Guard {
 
                 @Override
                 public boolean own(String name) {
-                    return StatementForms.scratch(name);
+                    return !form.kept() && StatementForms.scratch(name);
                 }
 
                 @Override
                 public boolean describes() {
-                    return true;
+                    return !form.kept();
                 }
 
                 @Override
                 public boolean readsAFileGiven() {
-                    return true;
+                    return !form.kept();
                 }
             }, read, "");
         } catch (ReaderCheck.Denied denied) {

@@ -31,9 +31,15 @@ public final class StatementForms {
     }
 
     /** What a statement's form leaves to be checked: the read in it, which is checked as a query is, or null for a
-     *  form that reads nothing; whether it gives or takes a right, which one account alone does; and what its head
-     *  needs, or null for a head that names nothing lasting. */
-    public record Checked(@Nullable String read, boolean changesRights, @Nullable Need need) {
+     *  form that reads nothing; whether it gives or takes a right, which one account alone does; what its head
+     *  needs, or null for a head that names nothing lasting; and whether the database keeps the read, to run it for
+     *  whoever reads the view or calls the function that it is. A read that is kept runs later, on another
+     *  connection, so it reads nothing of this connection's own: none of its tables, no text of its variables, no file. */
+    public record Checked(@Nullable String read, boolean changesRights, @Nullable Need need, boolean kept) {
+        /** A read that runs as its statement does, and is not kept. */
+        public Checked(@Nullable String read, boolean changesRights, @Nullable Need need) {
+            this(read, changesRights, need, false);
+        }
     }
 
     private static final String PART = "(?:\"(?:[^\"]|\"\")+\"|[A-Za-z_][A-Za-z0-9_]*)";
@@ -48,8 +54,12 @@ public final class StatementForms {
     private static final String COLUMNS = COLUMN + "(?:, " + COLUMN + ")*";
     private static final String TEXT = "'(?:[^']|'')*'";
     /** The temporary tables of a deploy's, a load's and a refresh's own session: nobody else sees them, and they last
-     *  as long as the connection. */
-    static final String SCRATCH = "__made|__landed_[0-9]+|__batch|__read|__rows";
+     *  as long as the connection. Beside a load's own is the one that says which columns of its files were not read,
+     *  and the one that says which of them mark no row deleted. */
+    static final String SCRATCH = "__made|__landed_[0-9]+(?:_unread|_unmarked)?|__batch|__read|__rows";
+    /** The temporary tables that DuckDB's reader of text writes the rows it cannot read to, where a load asks it to:
+     *  the session's own too, made by that reader and by no statement. */
+    private static final Set<String> NOT_READ = Set.of("lite_not_read", "lite_not_read_of");
     /** The variables of a connection's own that a statement of lite's sets; never the one that says who is asking. */
     private static final String VARIABLE = "legend_lite_asking|legend_lite_before|legend_lite_after|legend_lite_asks";
     /** Those of them whose text {@code query()} runs: a deploy asks a table that may not be there yet, and each
@@ -64,8 +74,10 @@ public final class StatementForms {
     private static final Set<String> TRANSACTION = Set.of("begin transaction", "commit", "rollback");
 
     /** An answer asked before a statement and kept for it, in a variable of this connection's own: a question over
-     *  several Iceberg tables asks each one's last batch so. */
-    private static final Pattern ASKED = Pattern.compile("SET VARIABLE lite_asked_[0-9]+ = \\((.*)\\)", Pattern.DOTALL);
+     *  several Iceberg tables asks each one's last batch so, and a load that tells which row of a file is wrong asks
+     *  how many lines the file has. */
+    private static final Pattern ASKED = Pattern.compile("SET VARIABLE (?:lite_asked_[0-9]+|lite_lines) = \\((.*)\\)",
+            Pattern.DOTALL);
 
     /** A value kept for a later statement of the same deploy, in a variable of this connection's own. */
     private static final Pattern KEPT = form("SET VARIABLE (?:" + VARIABLE + ") = (.*)");
@@ -102,7 +114,7 @@ public final class StatementForms {
 
     /** Whether {@code name}, as DuckDB compares it, is one of the session's own temporary tables. */
     public static boolean scratch(String name) {
-        return name.matches(SCRATCH);
+        return name.matches(SCRATCH) || NOT_READ.contains(name);
     }
 
     private static Pattern form(String head) {
@@ -149,8 +161,9 @@ public final class StatementForms {
                 || (m = COMMENT.matcher(sql)).matches() || (m = DROPPED.matcher(sql)).matches()) {
             return lasting(sql, null, m.group(1));
         }
-        if ((m = VIEW.matcher(sql)).matches() || (m = FUNCTION.matcher(sql)).matches()) {
-            return lasting(sql, m.group(2), m.group(1));
+        if ((m = VIEW.matcher(sql)).matches() || (m = FUNCTION.matcher(sql)).matches() && !takesDuckDbsName(m.group(1))) {
+            Checked made = lasting(sql, m.group(2), m.group(1));
+            return made.need() == null ? made : new Checked(made.read(), false, made.need(), true);
         }
         if ((m = ADDED.matcher(sql)).matches()) {
             return new Checked(m.group(2), false, on(Entitlements.INSERT, m.group(1)));
@@ -203,6 +216,14 @@ public final class StatementForms {
             return new Checked(sql, false, null);
         }
         return new Checked(read, false, inItsSchema(thing));
+    }
+
+    /** Whether a function named so would be called where a statement names one of DuckDB's own with no schema: the
+     *  schema that a bare name is looked up in is the file's {@code main}. Such a function is in no form. */
+    private static boolean takesDuckDbsName(String function) {
+        List<String> parts = parts(function);
+        return (parts.size() == 1 || parts.get(parts.size() - 2).equals("main"))
+                && ReaderCheck.ownTableFunction(parts.get(parts.size() - 1));
     }
 
     private static Need inItsSchema(String thing) {
