@@ -240,6 +240,8 @@ public final class EngineEditionRows implements EditionRows {
         return DATABASES;
     }
 
+    private static final Map<FunctionId, FunctionId> OF_A_LIST_OF_DATA = ofAListOfData();
+
     private static final Map<FunctionId, java.util.List<WhenTyped>> TYPED = typed();
 
     /** legend-engine's functions chosen by a fact of the call's types (L4, 2026-12-02; EngineTable's rows until then):
@@ -281,6 +283,22 @@ public final class EngineEditionRows implements EditionRows {
                 new WhenTyped(Fact.ALWAYS, Pure.AT_LEGEND_LITE_MAX_OF_TWO_AS_THE_DATABASE.get(0))));
         m.put(FunctionId.of(Pure.MIN__NUMBER_1__NUMBER_1), java.util.List.of(
                 new WhenTyped(Fact.ALWAYS, Pure.AT_LEGEND_LITE_MIN_OF_TWO_AS_THE_DATABASE.get(0))));
+        // a total and a joined text of a list read from data: legend-engine's SQL answers no value of a list of
+        // nothing, where Pure answers 0 and ''
+        OF_A_LIST_OF_DATA.forEach((pures, asTheDatabase) -> m.merge(pures,
+                java.util.List.of(new WhenTyped(Fact.FIRST_OPERAND_A_LIST_OF_DATA, asTheDatabase)),
+                (rows, more) -> java.util.stream.Stream.concat(rows.stream(), more.stream()).toList()));
+        return java.util.Collections.unmodifiableMap(m);
+    }
+
+    /** Each total and joined text to the function that answers a list of nothing as the database does. */
+    private static Map<FunctionId, FunctionId> ofAListOfData() {
+        Map<FunctionId, FunctionId> m = new java.util.LinkedHashMap<>();
+        pairs(m, Pure.AT_MATH_SUM, Pure.AT_LEGEND_LITE_SUM_AS_THE_DATABASE);
+        pairs(m, Pure.AT_MATH_PLUS, Pure.AT_LEGEND_LITE_PLUS_AS_THE_DATABASE);
+        pairs(m, Pure.AT_STRING_PLUS, Pure.AT_LEGEND_LITE_TEXT_PLUS_AS_THE_DATABASE);
+        // with a prefix and a suffix legend-engine's SQL loses both for every list: Pure's, not copied
+        pairs(m, Pure.AT_STRING_JOIN_STRINGS.subList(0, 2), Pure.AT_LEGEND_LITE_JOIN_STRINGS_AS_THE_DATABASE);
         return java.util.Collections.unmodifiableMap(m);
     }
 
@@ -289,7 +307,7 @@ public final class EngineEditionRows implements EditionRows {
         return TYPED;
     }
 
-    private static final Map<FunctionId, FunctionId> OUTSIDE = Map.of(
+    private static final Map<FunctionId, FunctionId> ELSEWHERE = Map.of(
             Pure.AT_LEGEND_LITE_FLOAT_TEXT_AS_THE_DATABASE.get(0), FunctionId.of(Pure.TO_STRING__ANY_1),
             // a written DateTime's text legend-pure's (census C11, 2026-12-03)
             Pure.AT_LEGEND_LITE_DATE_TIME_TEXT_AS_THE_DATABASE.get(0), Pure.AT_LEGEND_LITE_DATE_TIME_TEXT_AS_PURE.get(0),
@@ -305,8 +323,18 @@ public final class EngineEditionRows implements EditionRows {
             Pure.AT_LEGEND_LITE_EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS.get(1), Pure.AT_LEGEND_LITE_EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS.get(1),
             Pure.AT_LEGEND_LITE_EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS.get(2), Pure.AT_LEGEND_LITE_EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS.get(2));
 
-    /** Outside a store query: Pure's own text and {@code toOne}, and {@code max} and {@code min} of two keeping a tie's
-     *  own element (legend-pure's answer, {@link UpstreamTies}); legend-engine's {@code executeInDb} itself. */
+    private static final Map<FunctionId, FunctionId> OUTSIDE = outside();
+
+    private static Map<FunctionId, FunctionId> outside() {
+        Map<FunctionId, FunctionId> m = new java.util.LinkedHashMap<>(ELSEWHERE);
+        // legend-engine's own Java totals and joins as Pure does
+        OF_A_LIST_OF_DATA.forEach((pures, asTheDatabase) -> m.put(asTheDatabase, pures));
+        return java.util.Collections.unmodifiableMap(m);
+    }
+
+    /** Outside a store query: Pure's own text and {@code toOne}, {@code max} and {@code min} of two keeping a tie's
+     *  own element (legend-pure's answer, {@link UpstreamTies}), and Pure's own total and joined text of a list;
+     *  legend-engine's {@code executeInDb} itself. */
     @Override
     public Map<FunctionId, FunctionId> outsideFunctions() {
         return OUTSIDE;

@@ -56,12 +56,12 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
 @@q D two-dates.a-list-at-each t::RT
 t::Prod.all(%2020-06-01)->project([p|$p.name, p|$p.box(%2020-06-01).labels->joinStrings(','), p|$p.box(%2021-06-01).labels->joinStrings(',')],['n','a','b'])
 @@a
-[old, null, null]
+[old, , ]
 [prod, b20, b21]
 @@q D two-dates.a-value-and-a-list t::RT
 t::Prod.all(%2020-06-01)->project([p|$p.name, p|$p.box(%2020-06-01).name, p|$p.box(%2021-06-01).labels->joinStrings(',')],['n','a','b'])
 @@a
-[old, null, null]
+[old, null, ]
 [prod, box20, b21]
 @@q D two-dates.both-asked t::RT
 t::Prod.all(%2020-06-01)->filter(p|$p.box(%2020-06-01).labels->contains('b20') && $p.box(%2021-06-01).labels->contains('b21'))->project([p|$p.name],['n'])
@@ -73,7 +73,7 @@ t::Prod.all(%2020-06-01)->filter(p|$p.box(%2020-06-01).labels->contains('b21') |
 @@q D two-dates.through-a-table-between t::RT
 t::Prod.all(%2020-06-01)->project([p|$p.name, p|$p.linked(%2020-06-01).labels->joinStrings(','), p|$p.linked(%2021-06-01).labels->joinStrings(',')],['n','a','b'])
 @@a
-[old, null, null]
+[old, , ]
 [prod, b20, c21]
 @@q D two-dates.then-a-step t::RT
 t::Prod.all(%2020-06-01)->filter(p|$p.box(%2020-06-01).labels->contains('b20') && $p.box(%2021-06-01).labels->contains('b21')).parts(%2021-06-01).name

@@ -63,7 +63,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders.item->size()], ['k', 'n'])
 ask::S.all()->project([s|$s.id, s|$s.orders.item->joinStrings(',')], ['k', 'v'])
 @@a
 [1, pen,pen]
-[2, null]
+[2, ]
 [3, cup]
 [4, box]
 [5, ink]
@@ -115,7 +115,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders.qty->size()], ['k', 'n'])
 ask::S.all()->project([s|$s.id, s|$s.orders.qty->sum()], ['k', 'v'])
 @@a
 [1, 4]
-[2, null]
+[2, 0]
 [3, 0]
 [4, 5]
 [5, 1]
@@ -166,10 +166,10 @@ ask::S.all()->project([s|$s.id, s|$s.orders.note->size()], ['k', 'n'])
 ask::S.all()->project([s|$s.id, s|$s.orders.note->joinStrings(',')], ['k', 'v'])
 @@a
 [1, red,red]
-[2, null]
-[3, null]
+[2, ]
+[3, ]
 [4, big]
-[5, null]
+[5, ]
 @@q T Lackingnone ask::RT
 ask::S.all()->filter(s|$s.orders.note->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -219,10 +219,10 @@ ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 1).item->size()],
 ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 1).item->joinStrings(',')], ['k', 'v'])
 @@a
 [1, pen,pen]
-[2, null]
-[3, null]
+[2, ]
+[3, ]
 [4, box]
-[5, null]
+[5, ]
 @@q T Filterednone ask::RT
 ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > 1).item->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -270,11 +270,11 @@ ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 100).item->size()
 @@q T FilteredNonejoined ask::RT
 ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 100).item->joinStrings(',')], ['k', 'v'])
 @@a
-[1, null]
-[2, null]
-[3, null]
-[4, null]
-[5, null]
+[1, ]
+[2, ]
+[3, ]
+[4, ]
+[5, ]
 @@q T FilteredNonenone ask::RT
 ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > 100).item->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -320,10 +320,10 @@ ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.note->isEmpty()).item->
 @@q T FilterLacksjoined ask::RT
 ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.note->isEmpty()).item->joinStrings(',')], ['k', 'v'])
 @@a
-[1, null]
-[2, null]
+[1, ]
+[2, ]
 [3, cup]
-[4, null]
+[4, ]
 [5, ink]
 @@q T FilterLacksnone ask::RT
 ask::S.all()->filter(s|$s.orders->filter(o|$o.note->isEmpty()).item->isEmpty())->project([s|$s.id], ['k'])
@@ -372,10 +372,10 @@ ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker.name == 'Bic').it
 ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker.name == 'Bic').item->joinStrings(',')], ['k', 'v'])
 @@a
 [1, pen,pen]
-[2, null]
-[3, null]
-[4, null]
-[5, null]
+[2, ]
+[3, ]
+[4, ]
+[5, ]
 @@q T FilterHopnone ask::RT
 ask::S.all()->filter(s|$s.orders->filter(o|$o.maker.name == 'Bic').item->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -425,10 +425,10 @@ ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker->isNotEmpty()).it
 ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker->isNotEmpty()).item->joinStrings(',')], ['k', 'v'])
 @@a
 [1, pen,pen]
-[2, null]
+[2, ]
 [3, cup]
-[4, null]
-[5, null]
+[4, ]
+[5, ]
 @@q T FilterHasnone ask::RT
 ask::S.all()->filter(s|$s.orders->filter(o|$o.maker->isNotEmpty()).item->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -478,10 +478,10 @@ ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > $s.id).item->size
 ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > $s.id).item->joinStrings(',')], ['k', 'v'])
 @@a
 [1, pen,pen]
-[2, null]
-[3, null]
+[2, ]
+[3, ]
 [4, box]
-[5, null]
+[5, ]
 @@q T FilterOwnernone ask::RT
 ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > $s.id).item->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -531,7 +531,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + '!')->size()], ['k'
 ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + '!')->joinStrings(',')], ['k', 'v'])
 @@a
 [1, pen!,!,pen!]
-[2, null]
+[2, ]
 [3, cup!]
 [4, box!]
 [5, ink!]
@@ -583,7 +583,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + ':' + $s.first)->si
 ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + ':' + $s.first)->joinStrings(',')], ['k', 'v'])
 @@a
 [1, pen:Ann,:Ann,pen:Ann]
-[2, null]
+[2, ]
 [3, cup:Cy]
 [4, box:Di]
 [5, ink:]
@@ -635,7 +635,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders.qty->map(q|$q * 2)->size()], ['k', '
 ask::S.all()->project([s|$s.id, s|$s.orders.qty->map(q|$q * 2)->sum()], ['k', 'v'])
 @@a
 [1, 8]
-[2, null]
+[2, 0]
 [3, 0]
 [4, 10]
 [5, 2]
@@ -686,10 +686,10 @@ ask::S.all()->project([s|$s.id, s|$s.orders.maker.name->size()], ['k', 'n'])
 ask::S.all()->project([s|$s.id, s|$s.orders.maker.name->joinStrings(',')], ['k', 'v'])
 @@a
 [1, Bic,Bic]
-[2, null]
+[2, ]
 [3, Ikea]
-[4, null]
-[5, null]
+[4, ]
+[5, ]
 @@q T TwoStepsnone ask::RT
 ask::S.all()->filter(s|$s.orders.maker.name->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -742,10 +742,10 @@ ask::S.all()->project([s|$s.id, s|$s.orders.parts.name->size()], ['k', 'n'])
 ask::S.all()->project([s|$s.id, s|$s.orders.parts.name->joinStrings(',')], ['k', 'v'])
 @@a
 [1, nib,nib]
-[2, null]
+[2, ]
 [3, lid]
-[4, null]
-[5, null]
+[4, ]
+[5, ]
 @@q T ListInListnone ask::RT
 ask::S.all()->filter(s|$s.orders.parts.name->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -798,16 +798,16 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->map(p|$o.item + ':'
 ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))->joinStrings(',')], ['k', 'v'])
 @@a
 [1, pen:nib,pen:,pen:nib]
-[2, null]
+[2, ]
 [3, cup:lid]
-[4, null]
-[5, null]
+[4, ]
+[5, ]
 @@on sqlite
 [1, pen:,pen:nib,pen:nib]
-[2, null]
+[2, ]
 [3, cup:lid]
-[4, null]
-[5, null]
+[4, ]
+[5, ]
 @@q T InnerWithOuternone ask::RT
 ask::S.all()->filter(s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -858,7 +858,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->size())->size()], [
 ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->size())->sum()], ['k', 'v'])
 @@a
 [1, 3]
-[2, null]
+[2, 0]
 [3, 1]
 [4, 0]
 [5, 0]
@@ -911,10 +911,10 @@ ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.parts->isNotEmpty()).it
 ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.parts->isNotEmpty()).item->joinStrings(',')], ['k', 'v'])
 @@a
 [1, pen]
-[2, null]
+[2, ]
 [3, cup]
-[4, null]
-[5, null]
+[4, ]
+[5, ]
 @@q T InnerFilternone ask::RT
 ask::S.all()->filter(s|$s.orders->filter(o|$o.parts->isNotEmpty()).item->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -957,7 +957,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty).item->size()], ['k
 ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty).item->joinStrings(',')], ['k', 'v'])
 @@a
 [1, pen,pen]
-[2, null]
+[2, ]
 [3, cup]
 [4, box]
 [5, ink]
@@ -1005,7 +1005,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->first().item->siz
 ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->first().item->joinStrings(',')], ['k', 'v'])
 @@a
 [1, pen]
-[2, null]
+[2, ]
 [3, cup]
 [4, box]
 [5, ink]
@@ -1063,7 +1063,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|-$o.qty)->take(1).item->si
 ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|-$o.qty)->take(1).item->joinStrings(',')], ['k', 'v'])
 @@a
 [1, pen]
-[2, null]
+[2, ]
 [3, cup]
 [4, box]
 [5, ink]
@@ -1121,10 +1121,10 @@ ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->drop(1).item->siz
 ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->drop(1).item->joinStrings(',')], ['k', 'v'])
 @@a
 [1, pen]
-[2, null]
-[3, null]
-[4, null]
-[5, null]
+[2, ]
+[3, ]
+[4, ]
+[5, ]
 @@on h2
 !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
 @@q T Droppednone ask::RT
@@ -1240,7 +1240,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size()], 
 ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->sum()], ['k', 'v'])
 @@a
 [1, 9]
-[2, null]
+[2, 0]
 [3, 1]
 [4, 1]
 [5, 1]
@@ -1396,7 +1396,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty == $s.orders.qty->m
 ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->joinStrings(',')], ['k', 'v'])
 @@a
 [1, pen,pen]
-[2, null]
+[2, ]
 [3, cup]
 [4, box]
 [5, ink]
@@ -1543,7 +1543,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.orders.note)->s
 ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.orders.note)->joinStrings(',')], ['k', 'v'])
 @@a
 [1, pen,pen,red,red]
-[2, null]
+[2, ]
 [3, cup]
 [4, box,big]
 [5, ink]

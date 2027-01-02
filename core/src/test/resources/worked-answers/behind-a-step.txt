@@ -502,8 +502,8 @@ t::S.all()->project(~[k: x|$x.k, v: x|$x->filter(y|$y.amt > 10)->map(z|$z.backs.
 [1, a,a,c]
 [2, null]
 [3, b]
-[4, null]
-[5, null]
+[4, ]
+[5, ]
 [6, null]
 @@q L plain_kept_counted t::RT
 t::S.all()->project(~[k: x|$x.k, v: x|$x->filter(y|$y.amt > 10).name->count()])

@@ -48,10 +48,10 @@ Runtime n::RT { mappings: [n::M]; connections: [ n::DB: [ c: n::CN ] ]; }
 @@q N noloc.asked n::RT
 n::Firm.all()->project(~[id: f|$f.id, size: f|$f.people->filter(p|$p.locs->isEmpty())->size(), none: f|$f.people->filter(p|$p.locs->isEmpty())->isEmpty(), names: f|$f.people->filter(p|$p.locs->isEmpty()).name->sort()->joinStrings('-'), ages: f|$f.people->filter(p|$p.locs->isEmpty()).age->sum()])
 @@a
-[1, 0, true, null, null]
-[2, 1, false, dan, null]
-[3, 0, true, null, null]
-[4, 0, true, null, null]
+[1, 0, true, , 0]
+[2, 1, false, dan, 0]
+[3, 0, true, , 0]
+[4, 0, true, , 0]
 @@q N noloc.each n::RT
 n::Firm.all()->project(~[id: f|$f.id, v: f|$f.people->filter(p|$p.locs->isEmpty())->map(p|$p.id + 1), n: f|$f.people->filter(p|$p.locs->isEmpty())->size()])
 @@a
@@ -77,9 +77,9 @@ n::Person.all()->filter(p|$p.locs->isEmpty())->project(~[id: p|$p.id])
 n::Firm.all()->project(~[id: f|$f.id, size: f|$f.people->filter(p|$p.locs->isNotEmpty())->size(), none: f|$f.people->filter(p|$p.locs->isNotEmpty())->isEmpty(), names: f|$f.people->filter(p|$p.locs->isNotEmpty()).name->sort()->joinStrings('-'), ages: f|$f.people->filter(p|$p.locs->isNotEmpty()).age->sum()])
 @@a
 [1, 3, false, ann-bob, 90]
-[2, 0, true, null, null]
+[2, 0, true, , 0]
 [3, 1, false, fay, 35]
-[4, 0, true, null, null]
+[4, 0, true, , 0]
 @@q N someloc.each n::RT
 n::Firm.all()->project(~[id: f|$f.id, v: f|$f.people->filter(p|$p.locs->isNotEmpty())->map(p|$p.id + 1), n: f|$f.people->filter(p|$p.locs->isNotEmpty())->size()])
 @@a
@@ -111,9 +111,9 @@ n::Person.all()->filter(p|$p.locs->isNotEmpty())->project(~[id: p|$p.id])
 n::Firm.all()->project(~[id: f|$f.id, size: f|$f.people->filter(p|$p.locs->size() > 1)->size(), none: f|$f.people->filter(p|$p.locs->size() > 1)->isEmpty(), names: f|$f.people->filter(p|$p.locs->size() > 1).name->sort()->joinStrings('-'), ages: f|$f.people->filter(p|$p.locs->size() > 1).age->sum()])
 @@a
 [1, 1, false, ann, 30]
-[2, 0, true, null, null]
-[3, 0, true, null, null]
-[4, 0, true, null, null]
+[2, 0, true, , 0]
+[3, 0, true, , 0]
+[4, 0, true, , 0]
 @@q N many.each n::RT
 n::Firm.all()->project(~[id: f|$f.id, v: f|$f.people->filter(p|$p.locs->size() > 1)->map(p|$p.id + 1), n: f|$f.people->filter(p|$p.locs->size() > 1)->size()])
 @@a
@@ -137,9 +137,9 @@ n::Person.all()->filter(p|$p.locs->size() > 1)->project(~[id: p|$p.id])
 n::Firm.all()->project(~[id: f|$f.id, size: f|$f.people->filter(p|$p.locs->count() == 1)->size(), none: f|$f.people->filter(p|$p.locs->count() == 1)->isEmpty(), names: f|$f.people->filter(p|$p.locs->count() == 1).name->sort()->joinStrings('-'), ages: f|$f.people->filter(p|$p.locs->count() == 1).age->sum()])
 @@a
 [1, 2, false, bob, 60]
-[2, 0, true, null, null]
+[2, 0, true, , 0]
 [3, 1, false, fay, 35]
-[4, 0, true, null, null]
+[4, 0, true, , 0]
 @@q N cnt.each n::RT
 n::Firm.all()->project(~[id: f|$f.id, v: f|$f.people->filter(p|$p.locs->count() == 1)->map(p|$p.id + 1), n: f|$f.people->filter(p|$p.locs->count() == 1)->size()])
 @@a
@@ -168,9 +168,9 @@ n::Person.all()->filter(p|$p.locs->count() == 1)->project(~[id: p|$p.id])
 n::Firm.all()->project(~[id: f|$f.id, size: f|$f.people->filter(p|$p.locs.city->isEmpty())->size(), none: f|$f.people->filter(p|$p.locs.city->isEmpty())->isEmpty(), names: f|$f.people->filter(p|$p.locs.city->isEmpty()).name->sort()->joinStrings('-'), ages: f|$f.people->filter(p|$p.locs.city->isEmpty()).age->sum()])
 @@a
 [1, 1, false, bob, 20]
-[2, 1, false, dan, null]
-[3, 0, true, null, null]
-[4, 0, true, null, null]
+[2, 1, false, dan, 0]
+[3, 0, true, , 0]
+[4, 0, true, , 0]
 @@q N nocity.each n::RT
 n::Firm.all()->project(~[id: f|$f.id, v: f|$f.people->filter(p|$p.locs.city->isEmpty())->map(p|$p.id + 1), n: f|$f.people->filter(p|$p.locs.city->isEmpty())->size()])
 @@a
@@ -198,9 +198,9 @@ n::Person.all()->filter(p|$p.locs.city->isEmpty())->project(~[id: p|$p.id])
 n::Firm.all()->project(~[id: f|$f.id, size: f|$f.people->filter(p|$p.locs->exists(l|$l.city == 'rome'))->size(), none: f|$f.people->filter(p|$p.locs->exists(l|$l.city == 'rome'))->isEmpty(), names: f|$f.people->filter(p|$p.locs->exists(l|$l.city == 'rome')).name->sort()->joinStrings('-'), ages: f|$f.people->filter(p|$p.locs->exists(l|$l.city == 'rome')).age->sum()])
 @@a
 [1, 2, false, ann, 70]
-[2, 0, true, null, null]
+[2, 0, true, , 0]
 [3, 1, false, fay, 35]
-[4, 0, true, null, null]
+[4, 0, true, , 0]
 @@q N rome.each n::RT
 n::Firm.all()->project(~[id: f|$f.id, v: f|$f.people->filter(p|$p.locs->exists(l|$l.city == 'rome'))->map(p|$p.id + 1), n: f|$f.people->filter(p|$p.locs->exists(l|$l.city == 'rome'))->size()])
 @@a
@@ -229,9 +229,9 @@ n::Person.all()->filter(p|$p.locs->exists(l|$l.city == 'rome'))->project(~[id: p
 n::Firm.all()->project(~[id: f|$f.id, size: f|$f.people->filter(p|$p.locs.size->sum() > 4)->size(), none: f|$f.people->filter(p|$p.locs.size->sum() > 4)->isEmpty(), names: f|$f.people->filter(p|$p.locs.size->sum() > 4).name->sort()->joinStrings('-'), ages: f|$f.people->filter(p|$p.locs.size->sum() > 4).age->sum()])
 @@a
 [1, 1, false, ann, 30]
-[2, 0, true, null, null]
-[3, 0, true, null, null]
-[4, 0, true, null, null]
+[2, 0, true, , 0]
+[3, 0, true, , 0]
+[4, 0, true, , 0]
 @@q N sum.each n::RT
 n::Firm.all()->project(~[id: f|$f.id, v: f|$f.people->filter(p|$p.locs.size->sum() > 4)->map(p|$p.id + 1), n: f|$f.people->filter(p|$p.locs.size->sum() > 4)->size()])
 @@a
@@ -255,9 +255,9 @@ n::Person.all()->filter(p|$p.locs.size->sum() > 4)->project(~[id: p|$p.id])
 n::Firm.all()->project(~[id: f|$f.id, size: f|$f.people->filter(p|$p.locs.size->max() < $p.age)->size(), none: f|$f.people->filter(p|$p.locs.size->max() < $p.age)->isEmpty(), names: f|$f.people->filter(p|$p.locs.size->max() < $p.age).name->sort()->joinStrings('-'), ages: f|$f.people->filter(p|$p.locs.size->max() < $p.age).age->sum()])
 @@a
 [1, 2, false, ann-bob, 50]
-[2, 0, true, null, null]
+[2, 0, true, , 0]
 [3, 1, false, fay, 35]
-[4, 0, true, null, null]
+[4, 0, true, , 0]
 @@q N max.each n::RT
 n::Firm.all()->project(~[id: f|$f.id, v: f|$f.people->filter(p|$p.locs.size->max() < $p.age)->map(p|$p.id + 1), n: f|$f.people->filter(p|$p.locs.size->max() < $p.age)->size()])
 @@a
@@ -286,9 +286,9 @@ n::Person.all()->filter(p|$p.locs.size->max() < $p.age)->project(~[id: p|$p.id])
 n::Firm.all()->project(~[id: f|$f.id, size: f|$f.people->filter(p|$p.boss->isEmpty())->size(), none: f|$f.people->filter(p|$p.boss->isEmpty())->isEmpty(), names: f|$f.people->filter(p|$p.boss->isEmpty()).name->sort()->joinStrings('-'), ages: f|$f.people->filter(p|$p.boss->isEmpty()).age->sum()])
 @@a
 [1, 1, false, ann, 30]
-[2, 1, false, dan, null]
-[3, 0, true, null, null]
-[4, 0, true, null, null]
+[2, 1, false, dan, 0]
+[3, 0, true, , 0]
+[4, 0, true, , 0]
 @@q N noboss.each n::RT
 n::Firm.all()->project(~[id: f|$f.id, v: f|$f.people->filter(p|$p.boss->isEmpty())->map(p|$p.id + 1), n: f|$f.people->filter(p|$p.boss->isEmpty())->size()])
 @@a
@@ -315,9 +315,9 @@ n::Person.all()->filter(p|$p.boss->isEmpty())->project(~[id: p|$p.id])
 n::Firm.all()->project(~[id: f|$f.id, size: f|$f.people->filter(p|$p.boss->isNotEmpty())->size(), none: f|$f.people->filter(p|$p.boss->isNotEmpty())->isEmpty(), names: f|$f.people->filter(p|$p.boss->isNotEmpty()).name->sort()->joinStrings('-'), ages: f|$f.people->filter(p|$p.boss->isNotEmpty()).age->sum()])
 @@a
 [1, 2, false, bob, 60]
-[2, 0, true, null, null]
+[2, 0, true, , 0]
 [3, 1, false, fay, 35]
-[4, 0, true, null, null]
+[4, 0, true, , 0]
 @@q N boss.each n::RT
 n::Firm.all()->project(~[id: f|$f.id, v: f|$f.people->filter(p|$p.boss->isNotEmpty())->map(p|$p.id + 1), n: f|$f.people->filter(p|$p.boss->isNotEmpty())->size()])
 @@a
@@ -347,9 +347,9 @@ n::Person.all()->filter(p|$p.boss->isNotEmpty())->project(~[id: p|$p.id])
 n::Firm.all()->project(~[id: f|$f.id, size: f|$f.people->filter(p|$p.boss.name->isEmpty())->size(), none: f|$f.people->filter(p|$p.boss.name->isEmpty())->isEmpty(), names: f|$f.people->filter(p|$p.boss.name->isEmpty()).name->sort()->joinStrings('-'), ages: f|$f.people->filter(p|$p.boss.name->isEmpty()).age->sum()])
 @@a
 [1, 1, false, ann, 30]
-[2, 1, false, dan, null]
-[3, 0, true, null, null]
-[4, 0, true, null, null]
+[2, 1, false, dan, 0]
+[3, 0, true, , 0]
+[4, 0, true, , 0]
 @@q N bossnoname.each n::RT
 n::Firm.all()->project(~[id: f|$f.id, v: f|$f.people->filter(p|$p.boss.name->isEmpty())->map(p|$p.id + 1), n: f|$f.people->filter(p|$p.boss.name->isEmpty())->size()])
 @@a
@@ -376,9 +376,9 @@ n::Person.all()->filter(p|$p.boss.name->isEmpty())->project(~[id: p|$p.id])
 n::Firm.all()->project(~[id: f|$f.id, size: f|$f.people->filter(p|$p.boss.locs->isEmpty())->size(), none: f|$f.people->filter(p|$p.boss.locs->isEmpty())->isEmpty(), names: f|$f.people->filter(p|$p.boss.locs->isEmpty()).name->sort()->joinStrings('-'), ages: f|$f.people->filter(p|$p.boss.locs->isEmpty()).age->sum()])
 @@a
 [1, 1, false, ann, 30]
-[2, 1, false, dan, null]
+[2, 1, false, dan, 0]
 [3, 1, false, fay, 35]
-[4, 0, true, null, null]
+[4, 0, true, , 0]
 @@q N bossnoloc.each n::RT
 n::Firm.all()->project(~[id: f|$f.id, v: f|$f.people->filter(p|$p.boss.locs->isEmpty())->map(p|$p.id + 1), n: f|$f.people->filter(p|$p.boss.locs->isEmpty())->size()])
 @@a
@@ -409,9 +409,9 @@ n::Person.all()->filter(p|$p.boss.locs->isEmpty())->project(~[id: p|$p.id])
 n::Firm.all()->project(~[id: f|$f.id, size: f|$f.people->filter(p|$p.boss.locs->size() == 2)->size(), none: f|$f.people->filter(p|$p.boss.locs->size() == 2)->isEmpty(), names: f|$f.people->filter(p|$p.boss.locs->size() == 2).name->sort()->joinStrings('-'), ages: f|$f.people->filter(p|$p.boss.locs->size() == 2).age->sum()])
 @@a
 [1, 2, false, bob, 60]
-[2, 0, true, null, null]
-[3, 0, true, null, null]
-[4, 0, true, null, null]
+[2, 0, true, , 0]
+[3, 0, true, , 0]
+[4, 0, true, , 0]
 @@q N bossmany.each n::RT
 n::Firm.all()->project(~[id: f|$f.id, v: f|$f.people->filter(p|$p.boss.locs->size() == 2)->map(p|$p.id + 1), n: f|$f.people->filter(p|$p.boss.locs->size() == 2)->size()])
 @@a
@@ -437,9 +437,9 @@ n::Person.all()->filter(p|$p.boss.locs->size() == 2)->project(~[id: p|$p.id])
 n::Firm.all()->project(~[id: f|$f.id, size: f|$f.people->filter(p|$p.firm.people->size() > 1)->size(), none: f|$f.people->filter(p|$p.firm.people->size() > 1)->isEmpty(), names: f|$f.people->filter(p|$p.firm.people->size() > 1).name->sort()->joinStrings('-'), ages: f|$f.people->filter(p|$p.firm.people->size() > 1).age->sum()])
 @@a
 [1, 3, false, ann-bob, 90]
-[2, 0, true, null, null]
-[3, 0, true, null, null]
-[4, 0, true, null, null]
+[2, 0, true, , 0]
+[3, 0, true, , 0]
+[4, 0, true, , 0]
 @@q N peers.each n::RT
 n::Firm.all()->project(~[id: f|$f.id, v: f|$f.people->filter(p|$p.firm.people->size() > 1)->map(p|$p.id + 1), n: f|$f.people->filter(p|$p.firm.people->size() > 1)->size()])
 @@a
@@ -468,9 +468,9 @@ n::Person.all()->filter(p|$p.firm.people->size() > 1)->project(~[id: p|$p.id])
 n::Firm.all()->project(~[id: f|$f.id, size: f|$f.people->filter(p|$p.locs->filter(l|$l.city == 'rome')->isNotEmpty())->size(), none: f|$f.people->filter(p|$p.locs->filter(l|$l.city == 'rome')->isNotEmpty())->isEmpty(), names: f|$f.people->filter(p|$p.locs->filter(l|$l.city == 'rome')->isNotEmpty()).name->sort()->joinStrings('-'), ages: f|$f.people->filter(p|$p.locs->filter(l|$l.city == 'rome')->isNotEmpty()).age->sum()])
 @@a
 [1, 2, false, ann, 70]
-[2, 0, true, null, null]
+[2, 0, true, , 0]
 [3, 1, false, fay, 35]
-[4, 0, true, null, null]
+[4, 0, true, , 0]
 @@q N nested.each n::RT
 n::Firm.all()->project(~[id: f|$f.id, v: f|$f.people->filter(p|$p.locs->filter(l|$l.city == 'rome')->isNotEmpty())->map(p|$p.id + 1), n: f|$f.people->filter(p|$p.locs->filter(l|$l.city == 'rome')->isNotEmpty())->size()])
 @@a
@@ -499,9 +499,9 @@ n::Person.all()->filter(p|$p.locs->filter(l|$l.city == 'rome')->isNotEmpty())->p
 n::Firm.all()->project(~[id: f|$f.id, size: f|$f.people->filter(p|$p.reports->filter(r|$r.locs->isEmpty())->isEmpty())->size(), none: f|$f.people->filter(p|$p.reports->filter(r|$r.locs->isEmpty())->isEmpty())->isEmpty(), names: f|$f.people->filter(p|$p.reports->filter(r|$r.locs->isEmpty())->isEmpty()).name->sort()->joinStrings('-'), ages: f|$f.people->filter(p|$p.reports->filter(r|$r.locs->isEmpty())->isEmpty()).age->sum()])
 @@a
 [1, 3, false, ann-bob, 90]
-[2, 0, true, null, null]
+[2, 0, true, , 0]
 [3, 1, false, fay, 35]
-[4, 0, true, null, null]
+[4, 0, true, , 0]
 @@q N reports.each n::RT
 n::Firm.all()->project(~[id: f|$f.id, v: f|$f.people->filter(p|$p.reports->filter(r|$r.locs->isEmpty())->isEmpty())->map(p|$p.id + 1), n: f|$f.people->filter(p|$p.reports->filter(r|$r.locs->isEmpty())->isEmpty())->size()])
 @@a
@@ -534,9 +534,9 @@ n::Person.all()->filter(p|$p.reports->filter(r|$r.locs->isEmpty())->isEmpty())->
 n::Firm.all()->project(~[id: f|$f.id, size: f|$f.people->filter(p|$p.age > 20 && $p.locs->isNotEmpty())->size(), none: f|$f.people->filter(p|$p.age > 20 && $p.locs->isNotEmpty())->isEmpty(), names: f|$f.people->filter(p|$p.age > 20 && $p.locs->isNotEmpty()).name->sort()->joinStrings('-'), ages: f|$f.people->filter(p|$p.age > 20 && $p.locs->isNotEmpty()).age->sum()])
 @@a
 [1, 2, false, ann, 70]
-[2, 0, true, null, null]
+[2, 0, true, , 0]
 [3, 1, false, fay, 35]
-[4, 0, true, null, null]
+[4, 0, true, , 0]
 @@q N both.each n::RT
 n::Firm.all()->project(~[id: f|$f.id, v: f|$f.people->filter(p|$p.age > 20 && $p.locs->isNotEmpty())->map(p|$p.id + 1), n: f|$f.people->filter(p|$p.age > 20 && $p.locs->isNotEmpty())->size()])
 @@a
@@ -565,9 +565,9 @@ n::Person.all()->filter(p|$p.age > 20 && $p.locs->isNotEmpty())->project(~[id: p
 n::Firm.all()->project(~[id: f|$f.id, size: f|$f.people->filter(p|$p.locs->isEmpty() || $p.name == 'ann')->size(), none: f|$f.people->filter(p|$p.locs->isEmpty() || $p.name == 'ann')->isEmpty(), names: f|$f.people->filter(p|$p.locs->isEmpty() || $p.name == 'ann').name->sort()->joinStrings('-'), ages: f|$f.people->filter(p|$p.locs->isEmpty() || $p.name == 'ann').age->sum()])
 @@a
 [1, 1, false, ann, 30]
-[2, 1, false, dan, null]
-[3, 0, true, null, null]
-[4, 0, true, null, null]
+[2, 1, false, dan, 0]
+[3, 0, true, , 0]
+[4, 0, true, , 0]
 @@q N either.each n::RT
 n::Firm.all()->project(~[id: f|$f.id, v: f|$f.people->filter(p|$p.locs->isEmpty() || $p.name == 'ann')->map(p|$p.id + 1), n: f|$f.people->filter(p|$p.locs->isEmpty() || $p.name == 'ann')->size()])
 @@a
@@ -595,9 +595,9 @@ n::Person.all()->filter(p|$p.locs->isEmpty() || $p.name == 'ann')->project(~[id:
 n::Firm.all()->project(~[id: f|$f.id, size: f|$f.people->filter(p|$p.locs->size() > $f.min)->size(), none: f|$f.people->filter(p|$p.locs->size() > $f.min)->isEmpty(), names: f|$f.people->filter(p|$p.locs->size() > $f.min).name->sort()->joinStrings('-'), ages: f|$f.people->filter(p|$p.locs->size() > $f.min).age->sum()])
 @@a
 [1, 1, false, ann, 30]
-[2, 0, true, null, null]
-[3, 0, true, null, null]
-[4, 0, true, null, null]
+[2, 0, true, , 0]
+[3, 0, true, , 0]
+[4, 0, true, , 0]
 @@q N ofirm.each n::RT
 n::Firm.all()->project(~[id: f|$f.id, v: f|$f.people->filter(p|$p.locs->size() > $f.min)->map(p|$p.id + 1), n: f|$f.people->filter(p|$p.locs->size() > $f.min)->size()])
 @@a
@@ -617,9 +617,9 @@ n::Firm.all()->filter(f|$f.people->forAll(p|$p.locs->size() > $f.min))->project(
 n::Firm.all()->project(~[id: f|$f.id, size: f|$f.people->filter(p|$p.locs->isNotEmpty() && $f.name == 'X')->size(), none: f|$f.people->filter(p|$p.locs->isNotEmpty() && $f.name == 'X')->isEmpty(), names: f|$f.people->filter(p|$p.locs->isNotEmpty() && $f.name == 'X').name->sort()->joinStrings('-'), ages: f|$f.people->filter(p|$p.locs->isNotEmpty() && $f.name == 'X').age->sum()])
 @@a
 [1, 3, false, ann-bob, 90]
-[2, 0, true, null, null]
-[3, 0, true, null, null]
-[4, 0, true, null, null]
+[2, 0, true, , 0]
+[3, 0, true, , 0]
+[4, 0, true, , 0]
 @@q N ofname.each n::RT
 n::Firm.all()->project(~[id: f|$f.id, v: f|$f.people->filter(p|$p.locs->isNotEmpty() && $f.name == 'X')->map(p|$p.id + 1), n: f|$f.people->filter(p|$p.locs->isNotEmpty() && $f.name == 'X')->size()])
 @@a

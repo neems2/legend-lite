@@ -19,19 +19,12 @@ sheet-model-to-model: SumJ/first2 on h2	refused	DialectCapability: LIST_SUM reac
 sheet-model-to-model: SumJ/cols on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
 sheet-model-to-model: SumJ/filter on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
 sheet-model-to-model: SumJ/grouped on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
-sheet-model-to-model: SumT/fetch	wrong	not what legend-pure answers
-sheet-model-to-model: SumT/checked	wrong	not what legend-pure answers
-sheet-model-to-model: SumT/first2	wrong	not what legend-pure answers
-sheet-model-to-model: SumT/cols	wrong	not what legend-pure answers
-sheet-model-to-model: SumT/grouped	wrong	not what legend-pure answers
 sheet-model-to-model: JoinedJ/fetch on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 sheet-model-to-model: JoinedJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model: JoinedJ/first2 on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 sheet-model-to-model: JoinedJ/cols on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 sheet-model-to-model: JoinedJ/filter on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 sheet-model-to-model: JoinedJ/grouped on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
-sheet-model-to-model: JoinedT/cols	wrong	not what legend-pure answers
-sheet-model-to-model: JoinedT/grouped	wrong	not what legend-pure answers
 sheet-model-to-model: ListJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model: ListJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model: ListJ/first2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
@@ -115,32 +108,13 @@ sheet-model-to-model: ChainListJ/cols2 on h2	refused	DialectCapability: a list's
 sheet-model-to-model: ChainListJ/filter on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model: ChainListJ/none on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model: ChainListJ/size on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-sheet-lists: T/Stepjoined	wrong	not what legend-pure answers
-sheet-lists: T/StepNumsum	wrong	not what legend-pure answers
-sheet-lists: T/Lackingjoined	wrong	not what legend-pure answers
-sheet-lists: T/Filteredjoined	wrong	not what legend-pure answers
-sheet-lists: T/FilteredNonejoined	wrong	not what legend-pure answers
-sheet-lists: T/FilterLacksjoined	wrong	not what legend-pure answers
-sheet-lists: T/FilterHopjoined	wrong	not what legend-pure answers
-sheet-lists: T/FilterHasjoined	wrong	not what legend-pure answers
-sheet-lists: T/FilterOwnerjoined	wrong	not what legend-pure answers
-sheet-lists: T/Mappedjoined	wrong	not what legend-pure answers
-sheet-lists: T/MappedOwnerjoined	wrong	not what legend-pure answers
-sheet-lists: T/MappedNumsum	wrong	not what legend-pure answers
-sheet-lists: T/TwoStepsjoined	wrong	not what legend-pure answers
-sheet-lists: T/ListInListjoined	wrong	not what legend-pure answers
-sheet-lists: T/ListInListjoined on sqlite	wrong	not what legend-pure answers
-sheet-lists: T/InnerWithOuterjoined	wrong	not what legend-pure answers
-sheet-lists: T/InnerWithOuterjoined on h2	wrong	not what legend-pure answers
-sheet-lists: T/InnerSizesum	wrong	not what legend-pure answers
+sheet-lists: T/ListInListjoined on sqlite	differs	[1, cap,nib] [2, ] [3, lid] [4, ]
+sheet-lists: T/InnerWithOuterjoined on h2	differs	[1, pen:nib,pen:cap] [2, ] [3, cup:lid] [4, ]
 sheet-lists: T/InnerSizegrouped	fails inside	DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate functi
 sheet-lists: T/InnerSizegrouped on h2	fails inside	DataError: Column "t0.ID" must be in the GROUP BY list
-sheet-lists: T/InnerFilterjoined	wrong	not what legend-pure answers
 sheet-lists: T/Sortedcol	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
-sheet-lists: T/Sortedjoined	wrong	not what legend-pure answers
 sheet-lists: T/SortedFirstcol	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
 sheet-lists: T/SortedFirstsize on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
-sheet-lists: T/SortedFirstjoined	wrong	not what legend-pure answers
 sheet-lists: T/SortedFirstjoined on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 sheet-lists: T/SortedFirstnone on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 sheet-lists: T/SortedFirstholds on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
@@ -149,7 +123,6 @@ sheet-lists: T/SortedFirsttwice on h2	refused	DialectCapability: rows of each ro
 sheet-lists: T/SortedFirstgrouped on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 sheet-lists: T/Cutcol	refused	NotImplementedException: object-space expression node TypedLimit is not substitutable yet (H2 vocabulary)
 sheet-lists: T/Cutsize on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
-sheet-lists: T/Cutjoined	wrong	not what legend-pure answers
 sheet-lists: T/Cutjoined on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 sheet-lists: T/Cutnone on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 sheet-lists: T/Cutholds on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
@@ -158,7 +131,6 @@ sheet-lists: T/Cuttwice on h2	refused	DialectCapability: rows of each row's own,
 sheet-lists: T/Cutgrouped on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 sheet-lists: T/Droppedcol	refused	NotImplementedException: object-space expression node TypedDrop is not substitutable yet (H2 vocabulary)
 sheet-lists: T/Droppedsize on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
-sheet-lists: T/Droppedjoined	wrong	not what legend-pure answers
 sheet-lists: T/Droppedjoined on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 sheet-lists: T/Droppednone on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 sheet-lists: T/Droppedholds on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
@@ -171,7 +143,6 @@ sheet-lists: T/Distinctcol on sqlite	breaks	IllegalArgumentException: column 'v'
 sheet-lists: T/Distinctnone on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 sheet-lists: T/Distinctholds on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 sheet-lists: T/Distincttwice on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
-sheet-lists: T/Againsum	wrong	not what legend-pure answers
 sheet-lists: T/AgainItemscol	refused	NotImplementedException: a list read again inside a function of each of its items, other than in a question ab
 sheet-lists: T/AgainItemssize	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 sheet-lists: T/AgainItemsjoined	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
@@ -189,7 +160,6 @@ sheet-lists: T/AgainFilteredjoined	refused	NotImplementedException: a question a
 sheet-lists: T/AgainFilteredseveral	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 sheet-lists: T/AgainFilteredtwice	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 sheet-lists: T/AgainFilteredgrouped	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
-sheet-lists: T/AgainKeptjoined	wrong	not what legend-pure answers
 sheet-lists: T/AgainAfterFiltersize	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 sheet-lists: T/AgainAfterFilterjoined	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 sheet-lists: T/AgainAfterFilterseveral	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
@@ -206,7 +176,6 @@ sheet-lists: T/Underholds on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL e
 sheet-lists: T/Underseveral	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists: T/Undertwice	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists: T/Undergrouped	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
-sheet-lists: T/TwoListsjoined	wrong	not what legend-pure answers
 sheet-lists: T/WithOwnercol	wrong	not what legend-pure answers
 sheet-lists: T/WithOwnerjoined	refused	NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing 
 sheet-lists: T/Writtencol	wrong	not what legend-pure answers
@@ -682,7 +651,7 @@ sheet-model-to-model-dirty: ChainListJ/cols2 on h2	refused	DialectCapability: a 
 sheet-model-to-model-dirty: ChainListJ/filter on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model-dirty: ChainListJ/none on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model-dirty: ChainListJ/size on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-sheet-lists-dirty: T/InnerWithOuterjoined on sqlite	differs	[1, pen:,pen:nib,pen:nib] [2, null] [3, cup:lid] [4, null] [5, null]
+sheet-lists-dirty: T/InnerWithOuterjoined on sqlite	differs	[1, pen:,pen:nib,pen:nib] [2, ] [3, cup:lid] [4, ] [5, ]
 sheet-lists-dirty: T/InnerSizegrouped	fails inside	DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate functi
 sheet-lists-dirty: T/InnerSizegrouped on h2	fails inside	DataError: Column "t0.ID" must be in the GROUP BY list
 sheet-lists-dirty: T/Sortedcol	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
@@ -1045,13 +1014,6 @@ sheet-lists-dirty: J/RowsStepDroprows	refused	NotImplementedException: a query o
 sheet-lists-dirty: J/RowsStepDroprowsList	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads 
 sheet-lists-dirty: J/RowsStepDroprowsOne	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads 
 sheet-lists-dirty: J/RowsStepDroprowsSize	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads 
-sheet-model-to-model-mixed: SumX/fetch	wrong	not what legend-pure answers
-sheet-model-to-model-mixed: SumX/checked	wrong	not what legend-pure answers
-sheet-model-to-model-mixed: SumX/first2	wrong	not what legend-pure answers
-sheet-model-to-model-mixed: SumX/cols	wrong	not what legend-pure answers
-sheet-model-to-model-mixed: SumX/grouped	wrong	not what legend-pure answers
-sheet-model-to-model-mixed: JoinedX/cols	wrong	not what legend-pure answers
-sheet-model-to-model-mixed: JoinedX/grouped	wrong	not what legend-pure answers
 sheet-model-to-model-mixed: MadeEachX/filter	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
 sheet-model-to-model-mixed: MadeEachX/none	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
 sheet-model-to-model-mixed: MadeEachX/size	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
@@ -1628,7 +1590,7 @@ reviews-789: E_3/groupF on h2	refused	DialectCapability: UNNEST reached a dialec
 reviews-789: E_3/fetchF on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-789: E_3/take on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-789: E_3/join on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
-reviews-789: E_3/join on sqlite	differs	[1, o1+o2+o2] [2, null] [3, o3]
+reviews-789: E_3/join on sqlite	differs	[1, o1+o2+o2] [2, ] [3, o3]
 reviews-789: E_3/bothProps on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-789: H_2/capL on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-789: H_2/noCapL on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
@@ -3286,3 +3248,41 @@ sorted-first-in-a-line: FirstMakerT/fetch	refused	NotImplementedException: prope
 sorted-first-in-a-line: FirstMakerT/cols	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'maker' of
 sorted-first-in-a-line: FirstPartsT/fetch	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'parts' of
 sorted-first-in-a-line: FirstPartsT/cols	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'parts' of
+list-of-nothing: TimesT/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+list-of-nothing: TimesT/cols on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+list-of-nothing: SumJ/fetch on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
+list-of-nothing: SumJ/cols on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
+list-of-nothing: SumPlusJ/fetch on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
+list-of-nothing: SumPlusJ/cols on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
+list-of-nothing: PlusJ/fetch on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
+list-of-nothing: PlusJ/cols on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
+list-of-nothing: TimesJ/fetch on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+list-of-nothing: TimesJ/cols on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+list-of-nothing: JoinJ/fetch on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+list-of-nothing: JoinJ/cols on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+list-of-nothing: JoinPreJ/fetch on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+list-of-nothing: JoinPreJ/cols on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+list-of-nothing: JoinLenJ/fetch on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+list-of-nothing: JoinLenJ/cols on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+list-of-nothing: MaxJ/fetch on h2	refused	DialectCapability: LIST_MAX reached a dialect without a list encoding
+list-of-nothing: MaxJ/cols on h2	refused	DialectCapability: LIST_MAX reached a dialect without a list encoding
+list-of-nothing: AvgJ/fetch on h2	refused	DialectCapability: LIST_AVG reached a dialect without a list encoding
+list-of-nothing: AvgJ/cols on h2	refused	DialectCapability: LIST_AVG reached a dialect without a list encoding
+list-of-nothing: SizeJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+list-of-nothing: SizeJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+list-of-nothing: AndJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+list-of-nothing: AndJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+list-of-nothing: OrJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+list-of-nothing: OrJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+list-of-nothing: Own/times on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+list-of-nothing: Own/groupNote	wrong	a group's joined text whose every value is absent is no value, where legend-pure answers the empty text
+list-of-nothing: Grp/sum	wrong	a group's total whose every value is absent is no value, where legend-pure answers 0
+list-of-nothing: Grp/sumPlus	wrong	a group's total whose every value is absent is no value, where legend-pure answers 1
+list-of-nothing: Grp/join	wrong	a group's joined text whose every value is absent is no value, where legend-pure answers the empty text
+list-of-nothing: Grp/relSum	wrong	a group's total whose every value is absent is no value, where legend-pure answers 0
+list-of-nothing: JoinBareJ/fetch on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+list-of-nothing: JoinBareJ/cols on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+list-of-nothing: TextPlusJ/fetch on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+list-of-nothing: TextPlusJ/cols on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+list-of-nothing: OneT/rootTimes on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+list-of-nothing: OneT/rootTimesSome on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding

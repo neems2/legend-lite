@@ -66,7 +66,11 @@ public final class Ask {
             }
             String said;
             try {
-                List<List<Object>> rows = Lean.run(model, q[3], q[2], session).rows();
+                // EDITION=engine asks the code as legend-engine's edition types it; lite's otherwise
+                List<List<Object>> rows = ("engine".equals(System.getenv("EDITION"))
+                        ? Lean.run(Compiler.query(Compiler.compileModel(model), q[3])
+                                .inEdition(com.legend.compiler.spec.edition.Edition.ENGINE), q[2], session)
+                        : Lean.run(model, q[3], q[2], session)).rows();
                 said = System.getenv("ROWS") == null ? rows.toString()
                         : String.join(System.getenv("ROWS"), rows.stream().map(Object::toString).sorted().toList());
             } catch (Throwable t) {

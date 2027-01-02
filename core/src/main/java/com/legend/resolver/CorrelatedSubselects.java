@@ -1170,7 +1170,7 @@ private static boolean referencesVar(TypedSpec n, String var) {
             TypedSpec extra = d.node().args().get(i);
             if (referencesVar(extra, aj.target().rowVar())) {
                 throw new NotImplementedException("aggregate '"
-                        + d.node().callee().qualifiedName()
+                        + d.node().writtenName()
                         + "' over navigation '" + head + "' with an"
                         + " instance-dependent extra argument is not"
                         + " supported");
@@ -1230,7 +1230,7 @@ private static boolean referencesVar(TypedSpec n, String var) {
         if (orderLambda != null) {
             order.add(new TypedAggCol.AggOrder(orderLambda, d.orderAsc(), null));
         }
-        if (com.legend.builtin.Pure.AT_STRING_JOIN_STRINGS.contains(d.node().callee().id())) {
+        if (Questions.joinsTexts(d.node())) {
             order.addAll(listed(map));
         }
         return new TypedAggCol(alias, map, reduce, order);
@@ -2939,7 +2939,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
             if (path != null && path.size() > 2
                     && toManyHead.test(cs, path.get(0))) {
                 throw new NotImplementedException("aggregate '"
-                        + nc.callee().qualifiedName() + "' over the multi-hop"
+                        + nc.writtenName() + "' over the multi-hop"
                         + " to-many navigation " + String.join(".", path)
                         + " is not supported yet");
             }
@@ -2964,14 +2964,14 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
                                     .Multiplicity.Bounded mb
                             && Integer.valueOf(1).equals(mb.upper()))) {
                 throw new NotImplementedException("aggregate '"
-                        + nc.callee().qualifiedName() + "' over the navigation "
+                        + nc.writtenName() + "' over the navigation "
                         + String.join(".", path) + " whose to-many hop sits"
                         + " BEHIND a to-one head is not supported yet"
                         + " (study #12 — the silent-eaten-aggregate class)");
             }
             if (path == null && containsToManyCrossing(nc.args().get(0), userVar, cs, toManyHead)) {
                 throw new NotImplementedException("aggregate '"
-                        + nc.callee().qualifiedName() + "' over an expression"
+                        + nc.writtenName() + "' over an expression"
                         + " containing a to-many navigation is not supported yet");
             }
         }
@@ -3208,6 +3208,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
             com.legend.compiler.spec.typed.TypedNativeCall nc) {
         String n = nc.callee().qualifiedName();
         return n.equals("meta::pure::functions::math::sum")
+                || n.equals(com.legend.builtin.Pure.Lite.SUM_AS_THE_DATABASE)
                 || n.equals("meta::pure::functions::math::average")
                 || n.equals("meta::pure::functions::math::mean");
     }

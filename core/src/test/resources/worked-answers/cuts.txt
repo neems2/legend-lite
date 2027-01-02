@@ -387,7 +387,7 @@ z::P.all()->filter(x|$x.tags->contains('y')).staff->project([b1|$b1.id, b1|$b1.f
 z::F.all()->filter(x|$x.sites->forAll(c2|$c2.cap->isEmpty())).people->project([b1|$b1.id, b1|$b1.boss.friends.age->sum()],['id','v'])
 @@a
 [3, 41]
-[5, null]
+[5, 0]
 @@seed U
 PE|1|ann|null|30|null|1|Rome|null
 PE|2|bob|b|41|1|1|null|null
@@ -719,48 +719,48 @@ z::F.all()->project([x|$x.id, x|$x.people->sortBy(y|-$y.id)->take(2)->map(y|$y.n
 @@a
 [1, bob1,ann2]
 [2, eve0,cat0]
-[3, null]
+[3, ]
 [4, fay0]
 @@q Z order.text-of-the-filtered z::RT
 z::F.all()->project([x|$x.id, x|$x.people->sortBy(y|-$y.id)->take(2)->filter(y|$y.pets->size() >= 0).name->joinStrings(',')],['id','v'])
 @@a
 [1, bob,ann]
 [2, eve,cat]
-[3, null]
+[3, ]
 [4, fay]
 @@q Z order.text-of-the-kept z::RT
 z::F.all()->project([x|$x.id, x|$x.people->sortBy(y|-$y.id)->take(2)->filter(y|$y.id > 0).name->joinStrings(',')],['id','v'])
 @@a
 [1, bob,ann]
 [2, eve,cat]
-[3, null]
+[3, ]
 [4, fay]
 @@q Z order.text-after-a-step z::RT
 z::P.all()->project([x|$x.id, x|$x.friends->sortBy(y|-$y.id)->take(2).firm.nm->joinStrings(',')],['id','v'])
 @@a
 [1, two,one]
 [2, one]
-[3, null]
-[4, null]
-[5, null]
+[3, ]
+[4, ]
+[5, ]
 [6, one]
 @@q Z order.text-after-a-list z::RT
 z::P.all()->project([x|$x.id, x|$x.friends->sortBy(y|-$y.id)->take(3).pets->filter(t|$t.w >= 5)->map(t|$t.pn + $t.id->toString())->joinStrings(',')],['id','v'])
 @@a
 [1, rex3]
 [2, rex1]
-[3, null]
+[3, ]
 [4, zed5]
-[5, null]
+[5, ]
 [6, zed5,rex3,rex1]
 @@q Z order.cut-twice z::RT
 z::P.all()->project([x|$x.id, x|$x.friends->sortBy(y|-$y.id)->take(3)->filter(y|$y.id < 4)->take(1).name->joinStrings(',')],['id','v'])
 @@a
 [1, cat]
 [2, ann]
-[3, null]
-[4, null]
-[5, null]
+[3, ]
+[4, ]
+[5, ]
 [6, bob]
 @@q Z order.in-a-group z::RT
 z::P.all()->sortBy(b|-$b.id)->take(5)->groupBy([y|$y.id > 0],[agg(y|$y.staff.name, z|$z->joinStrings(','))],['n','v'])

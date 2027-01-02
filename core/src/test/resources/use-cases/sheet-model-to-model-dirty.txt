@@ -1431,7 +1431,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
 [{"k":1,"p":4}]
-[{"k":2,"p":null}]
+[{"k":2,"p":0}]
 [{"k":3,"p":0}]
 [{"k":4,"p":5}]
 [{"k":5,"p":1}]
@@ -1439,7 +1439,7 @@ ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"value":{"id":1,"orders":[{"qty":2},{"qty":null},{"qty":2}]}},"value":{"k":1,"p":4}}]
-[{"defects":[],"source":{"defects":[],"value":{"id":2,"orders":[]}},"value":{"k":2,"p":null}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"orders":[]}},"value":{"k":2,"p":0}}]
 [{"defects":[],"source":{"defects":[],"value":{"id":3,"orders":[{"qty":0}]}},"value":{"k":3,"p":0}}]
 [{"defects":[],"source":{"defects":[],"value":{"id":4,"orders":[{"qty":5}]}},"value":{"k":4,"p":5}}]
 [{"defects":[],"source":{"defects":[],"value":{"id":5,"orders":[{"qty":1}]}},"value":{"k":5,"p":1}}]
@@ -1447,12 +1447,12 @@ ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
 [{"k":1,"p":4}]
-[{"k":2,"p":null}]
+[{"k":2,"p":0}]
 @@q SumT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
 @@a
 [1, 4]
-[2, null]
+[2, 0]
 [3, 0]
 [4, 5]
 [5, 1]
@@ -1462,11 +1462,10 @@ ask::T.all()->filter(t|$t.p == 30)->project([t|$t.k], ['k'])
 @@q SumT grouped ask::RT
 ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
 @@a
-[0, 1]
+[0, 2]
 [1, 1]
 [4, 1]
 [5, 1]
-[null, 1]
 @@model JoinedJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
@@ -1591,7 +1590,7 @@ ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#
 ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
 @@a
 [1, pen,pen]
-[2, null]
+[2, ]
 [3, cup]
 [4, box]
 [5, ink]
@@ -1602,10 +1601,10 @@ ask::T.all()->filter(t|$t.p == 'cup')->project([t|$t.k], ['k'])
 @@q JoinedT grouped ask::RT
 ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
 @@a
+[, 1]
 [box, 1]
 [cup, 1]
 [ink, 1]
-[null, 1]
 [pen,pen, 1]
 @@model ObjectJ
 ###Pure

@@ -224,7 +224,7 @@ f::Calls.all()->project(~[i: x|$x.id, v: x|$x.kept])->sort([~i->ascending(), ~v-
 @@a in order
 [1, y]
 [2, z]
-[3, null]
+[3, ]
 @@q F c_loud f::Over
 f::Calls.all()->project(~[i: x|$x.id, v: x|$x.loud])->sort([~i->ascending(), ~v->ascending()])
 @@a in order
@@ -237,7 +237,7 @@ f::Calls.all()->project(~[i: x|$x.id, v: x|$x.all])->sort([~i->ascending(), ~v->
 @@a in order
 [1, x,y]
 [2, z]
-[3, null]
+[3, ]
 @@q F c_size f::Over
 f::Calls.all()->project(~[i: x|$x.id, v: x|$x.size])->sort([~i->ascending(), ~v->ascending()])
 @@a in order
@@ -255,7 +255,7 @@ f::Calls.all()->project(~[i: x|$x.id, v: x|$x.joined])->sort([~i->ascending(), ~
 @@a in order
 [1, x+y]
 [2, z]
-[3, null]
+[3, ]
 @@q F c_derived f::Over
 f::Calls.all()->project(~[i: x|$x.id, v: x|$x.derived])->sort(~i->ascending())
 @@a in order
@@ -371,7 +371,7 @@ t::D.all()->project(~[i: x|$x.id, a: x|$x.hops.up])->sort([~i->ascending(), ~a->
 t::D3.all()->project(~[i: x|$x.id, a: x|$x.bodies.joined])->sort([~i->ascending(), ~a->ascending()])
 @@a in order
 [1, h1+h2]
-[2, null]
+[2, ]
 [3, null]
 @@q K l7_all t::RT
 t::L7.all()->project(~[i: x|$x.id, v: x|$x.all])->sort(~i->ascending())

@@ -37,9 +37,9 @@ public final class Aggregates {
     }
 
     static {
-        family(SqlAgg.Fn.SUM, Pure.AT_MATH_SUM);
+        family(SqlAgg.Fn.SUM, com.legend.model.FunctionId.all(Pure.AT_MATH_SUM, Pure.AT_LEGEND_LITE_SUM_AS_THE_DATABASE));
         // Pure spells numeric reduction via plus: y|$y->plus() == sum.
-        family(SqlAgg.Fn.SUM, com.legend.model.FunctionId.all(Pure.AT_MATH_PLUS, Pure.AT_STRING_PLUS));
+        family(SqlAgg.Fn.SUM, com.legend.model.FunctionId.all(Pure.AT_MATH_PLUS, Pure.AT_LEGEND_LITE_PLUS_AS_THE_DATABASE));
         family(SqlAgg.Fn.COUNT, Pure.AT_COLLECTION_COUNT);
         family(SqlAgg.Fn.AVG, Pure.AT_MATH_AVERAGE);
         family(SqlAgg.Fn.MIN, com.legend.model.FunctionId.all(Pure.AT_DATE_MIN, Pure.AT_MATH_MIN, Pure.AT_COLLECTION_MIN));
@@ -62,7 +62,10 @@ public final class Aggregates {
         family(SqlAgg.Fn.COUNT, com.legend.model.FunctionId.all(Pure.AT_RELATION_SIZE, Pure.AT_COLLECTION_SIZE));
         // joinStrings carries its separator as an EXTRA reduce-call argument
         // (handled in the lowering's aggExpr).
-        family(SqlAgg.Fn.STRING_AGG, com.legend.model.FunctionId.all(Pure.AT_STRING_JOIN_STRINGS, Pure.AT_RELATION_JOIN_STRINGS));
+        family(SqlAgg.Fn.STRING_AGG, com.legend.model.FunctionId.all(Pure.AT_STRING_JOIN_STRINGS, Pure.AT_RELATION_JOIN_STRINGS,
+                Pure.AT_LEGEND_LITE_JOIN_STRINGS_AS_THE_DATABASE));
+        // a text's plus joins with no separator
+        family(SqlAgg.Fn.STRING_AGG, com.legend.model.FunctionId.all(Pure.AT_STRING_PLUS, Pure.AT_LEGEND_LITE_TEXT_PLUS_AS_THE_DATABASE));
         family(SqlAgg.Fn.STDDEV_POP, Pure.AT_MATH_STD_DEV_POPULATION);
         family(SqlAgg.Fn.VAR_SAMP, Pure.AT_MATH_VARIANCE_SAMPLE);
         family(SqlAgg.Fn.VAR_POP, Pure.AT_MATH_VARIANCE_POPULATION);

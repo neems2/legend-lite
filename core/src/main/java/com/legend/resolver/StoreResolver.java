@@ -99,6 +99,8 @@ public final class StoreResolver {
     /** Query-body lets, shared by reference with every TemporalFrame. */
     private final Map<String, TypedSpec> letBindings =
             new java.util.LinkedHashMap<>();
+    /** The names the statements being resolved read and none of them binds: the query's parameters. */
+    private final java.util.Set<String> parameters = new LinkedHashSet<>();
 
     /** A variable's let binding in this body (the engine's inScopeVars),
      * else the node itself. */
@@ -266,6 +268,10 @@ public final class StoreResolver {
         // (rebuild W0.6 push 2 / E1).
         java.util.Set<String> queryScope = new java.util.HashSet<>(letBindings.keySet());
         java.util.Set<String> reserved = new java.util.HashSet<>(letBindings.keySet());
+        // a name the statements read and nothing in them binds is the query's parameter: no binder is read as one
+        parameters.addAll(com.legend.compiler.spec.typed.FreeVars.ofBody(body));
+        queryScope.addAll(parameters);
+        reserved.addAll(parameters);
         for (TypedSpec st : body) {
             if (st instanceof com.legend.compiler.spec.typed.TypedLet let) {
                 queryScope.add(let.name());
@@ -766,8 +772,7 @@ public final class StoreResolver {
             // args resolve structurally; CLASS-typed emptiness rewrites
             // FIRST (constant-project relation -> lowerer EXISTS; map §2).
             case TypedNativeCall nc ->
-                    structural(Pipelines.classEmptinessRewrite(nc,
-                            this::objectSpace), context);
+                    ofNoRows(nc, structural(Pipelines.classEmptinessRewrite(nc, this::objectSpace), context));
             // collection literal whose ELEMENTS carry class chains:
             // each element resolves independently, structurally
             case com.legend.compiler.spec.typed.TypedCollection col ->
@@ -835,6 +840,26 @@ public final class StoreResolver {
      * reassembles — no field can be re-founded by hand. */
     private TypedSpec structural(TypedSpec n, Context context) {
         return n.mapChildren(k -> resolveNode(k, context));
+    }
+
+    /** {@code resolved}, with what it answers of no values where {@code asked} is a function of all the values a query
+     *  reads: the database's aggregate answers none of no rows. A count and a whether-distinct it answers itself. A
+     *  call that reads a row around it, or the objects a question asks about, is not one: what asks it answers it. */
+    private TypedSpec ofNoRows(TypedNativeCall asked, TypedSpec resolved) {
+        if (!(resolved instanceof TypedNativeCall c) || c.args().size() != 1
+                || !(Type.relationSchema(c.args().get(0).info().type()) instanceof Type.RelationType row)
+                || row.columns().size() != 1 || row.columns().get(0).type() instanceof Type.ClassType
+                || CorrelatedSubselects.emptyGroupValue(c) != null
+                || asked.anyNode(k -> k instanceof TypedGetAll all && QuestionPlanner.holds(all))) {
+            return resolved;
+        }
+        java.util.Set<String> ofNoRow = new LinkedHashSet<>(letBindings.keySet());
+        ofNoRow.addAll(parameters);
+        if (!SubQueryLift.uncorrelated(asked, ofNoRow)) {
+            return resolved;
+        }
+        return Questions.orOfNone(resolved,
+                Questions.ofNoValues(c, ctx, JsonSourceFrame.ofADocument(c.args().get(0))), callees);
     }
 
     /** The element CLASS of an object-space chain (for synthetic lambdas). */
@@ -2406,8 +2431,7 @@ public final class StoreResolver {
             ord = 0;
             for (AggDemand d : entry.getValue()) {
                 aggReads.put(d.node(), new Substitution.AggRead(prefix + "agg_" + ord++,
-                        JsonSourceFrame.ofADocument(aj.target().pipeline()) ? Questions.ofNoValues(d.node(), ctx)
-                                : CorrelatedSubselects.emptyGroupValue(d.node())));
+                        Questions.ofNoValues(d.node(), ctx, JsonSourceFrame.ofADocument(aj.target().pipeline()))));
             }
         }
         m = new Pipelines.Materialized(withJoins, m.slotPrefixes(), m.stripped());

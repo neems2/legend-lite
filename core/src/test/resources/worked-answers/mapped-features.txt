@@ -499,21 +499,21 @@ count::P.all()->graphFetch(#{count::P{k,v}}#)->serialize(#{count::P{k,v}}#)
 sum::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
 @@a in order
 [1, 3]
-[2, null]
+[2, 0]
 [3, 3]
 [4, 1]
 @@q T sum_fetch t::RT
 sum::P.all()->graphFetch(#{sum::P{k,v}}#)->serialize(#{sum::P{k,v}}#)
 @@a
 [{"k":1,"v":3}]
-[{"k":2,"v":null}]
+[{"k":2,"v":0}]
 [{"k":3,"v":3}]
 [{"k":4,"v":1}]
 @@q T joined_columns t::RT
 joined::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
 @@a in order
 [1, pen,ink]
-[2, null]
+[2, ]
 [3, cup]
 [4, pen]
 @@q T joined_fetch t::RT

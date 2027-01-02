@@ -95,7 +95,7 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
 t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made->joinStrings(',')])->sort(~i->ascending())
 @@a in order
 [1, x?,z?]
-[2, null]
+[2, ]
 [5, x?]
 @@q A ts_join_kept t::RT
 t::Own.all()->filter(o|$o.ts.made->joinStrings(',') == 'x?,z?')->project(~[i: o|$o.id])->sort(~i->ascending())
@@ -126,7 +126,7 @@ t::Own.all()->filter(o|$o.ts.opt->count() == 1)->project(~[i: o|$o.id])->sort(~i
 t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.twice->sum()])->sort(~i->ascending())
 @@a in order
 [1, 8]
-[2, null]
+[2, 0]
 [5, 8]
 @@q A ts_sum_kept t::RT
 t::Own.all()->filter(o|$o.ts.twice->sum() == 8)->project(~[i: o|$o.id])->sort(~i->ascending())
@@ -166,7 +166,7 @@ t::Own.all()->filter(o|$o.xs.opt->count() == 1)->project(~[i: o|$o.id])->sort(~i
 t::Own.all()->project(~[i: o|$o.id, v: o|$o.xs.twice->sum()])->sort(~i->ascending())
 @@a in order
 [1, 8]
-[2, null]
+[2, 0]
 [5, 8]
 @@q A xs_sum_kept t::RT
 t::Own.all()->filter(o|$o.xs.twice->sum() == 8)->project(~[i: o|$o.id])->sort(~i->ascending())
@@ -201,19 +201,19 @@ t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made->map(z|$z + '!')])->sort([~i
 t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made->map(z|$z + '!')->joinStrings(',')])->sort(~i->ascending())
 @@a in order
 [1, x?!,z?!]
-[2, null]
+[2, ]
 [5, x?!]
 @@q A ts_kept_join t::RT
 t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->filter(t|$t.n > 1).made->joinStrings(',')])->sort(~i->ascending())
 @@a in order
 [1, z?]
-[2, null]
+[2, ]
 [5, x?]
 @@q L ts_join t::RT
 t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made->joinStrings(',')])->sort(~i->ascending())
 @@a in order
 [1, x?!,z?!]
-[2, null]
+[2, ]
 [5, x?!]
 @@q L ts_join_kept t::RT
 t::Own.all()->filter(o|$o.ts.made->joinStrings(',') == 'x?!,z?!')->project(~[i: o|$o.id])->sort(~i->ascending())
@@ -244,7 +244,7 @@ t::Own.all()->filter(o|$o.ts.opt->count() == 1)->project(~[i: o|$o.id])->sort(~i
 t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.twice->sum()])->sort(~i->ascending())
 @@a in order
 [1, 10]
-[2, null]
+[2, 0]
 [5, 9]
 @@q L ts_sum_kept t::RT
 t::Own.all()->filter(o|$o.ts.twice->sum() == 10)->project(~[i: o|$o.id])->sort(~i->ascending())

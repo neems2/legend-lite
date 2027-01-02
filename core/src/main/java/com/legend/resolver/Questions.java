@@ -801,7 +801,7 @@ final class Questions {
         boolean sorted = sorted(c.args().get(0));
         boolean anyOne = Pure.AT_COLLECTION_FIRST.contains(c.callee().id()) && !sorted && !holds(values, Questions::orders);
         if (!anyOne && !com.legend.compiler.element.Reducers.isDemandReducer(c.callee())
-                || Pure.AT_STRING_JOIN_STRINGS.contains(c.callee().id()) && !sorted
+                || joinsTexts(c) && !sorted
                         && holds(values, r -> losesOrder(r) && holds(r, Questions::sorts))) {
             return answered;
         }
@@ -966,8 +966,18 @@ final class Questions {
         return new com.legend.compiler.spec.typed.TypedCBoolean(value, ExprType.one(Type.Primitive.BOOLEAN));
     }
 
-    /** What Pure answers {@code question} of no values; null where that is no value. */
-    static @Nullable TypedSpec ofNoValues(TypedNativeCall question, ModelContext ctx) {
+    /** Whether {@code c} joins texts, in the order of its list: {@code joinStrings} or a text's {@code plus}, Pure's
+     *  or the edition's that answers a list of nothing as the database does. */
+    static boolean joinsTexts(TypedNativeCall c) {
+        FunctionId id = c.callee().id();
+        return Pure.AT_STRING_JOIN_STRINGS.contains(id) || Pure.AT_STRING_PLUS.contains(id)
+                || Pure.AT_LEGEND_LITE_JOIN_STRINGS_AS_THE_DATABASE.contains(id)
+                || Pure.AT_LEGEND_LITE_TEXT_PLUS_AS_THE_DATABASE.contains(id);
+    }
+
+    /** What {@code question} answers of no values; null where that is no value. A function that answers as the
+     *  database does has no value over tables, and Pure's over a document, which no database totals. */
+    static @Nullable TypedSpec ofNoValues(TypedNativeCall question, ModelContext ctx, boolean ofADocument) {
         FunctionId id = question.callee().id();
         ExprType one = ExprType.one(question.info().type());
         if (Pure.AT_COLLECTION_AND.contains(id) || Pure.AT_COLLECTION_OR.contains(id)) {
@@ -979,12 +989,16 @@ final class Questions {
                     List.of(question.args().get(1), question.args().get(3)),
                     new ExprType(Type.Primitive.STRING, new Multiplicity.Bounded(2, 2)), false)), one);
         }
-        if (Pure.AT_STRING_JOIN_STRINGS.contains(id) || Pure.AT_STRING_PLUS.contains(id)) {
+        if (Pure.AT_STRING_JOIN_STRINGS.contains(id) || Pure.AT_STRING_PLUS.contains(id)
+                || ofADocument && (Pure.AT_LEGEND_LITE_JOIN_STRINGS_AS_THE_DATABASE.contains(id)
+                        || Pure.AT_LEGEND_LITE_TEXT_PLUS_AS_THE_DATABASE.contains(id))) {
             return new TypedCString("", one);
         }
         boolean times = Pure.AT_MATH_TIMES.contains(id);
-        return times || Pure.AT_MATH_SUM.contains(id) || Pure.AT_MATH_PLUS.contains(id) ? number(times ? 1 : 0, one)
-                : CorrelatedSubselects.emptyGroupValue(question);
+        boolean total = Pure.AT_MATH_SUM.contains(id) || Pure.AT_MATH_PLUS.contains(id)
+                || ofADocument && (Pure.AT_LEGEND_LITE_SUM_AS_THE_DATABASE.contains(id)
+                        || Pure.AT_LEGEND_LITE_PLUS_AS_THE_DATABASE.contains(id));
+        return times || total ? number(times ? 1 : 0, one) : CorrelatedSubselects.emptyGroupValue(question);
     }
 
     private static TypedSpec number(long value, ExprType as) {

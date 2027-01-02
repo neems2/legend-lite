@@ -292,10 +292,12 @@ final class RelationPredicates {
                         ? base.projections().get(0).expr()
                         : Fold.sourceColumn(base.from(),
                                 rt2.columns().get(0).name());
+                // texts joined with no separator: the database's own is a comma
+                List<SqlExpr> of = fam == SqlAgg.Fn.STRING_AGG ? List.of(col, new SqlExpr.StringLit("")) : List.of(col);
                 // §4AD census, batch-6 split (see the COUNT arm)
                 return new SqlExpr.ScalarSubquery(base.withProjections(
                         List.of(new SqlSelect.Projection(
-                                new SqlAgg.Reducer(fam, List.of(col), false,
+                                new SqlAgg.Reducer(fam, of, false,
                                         List.of()), null, null))));
             };
         }

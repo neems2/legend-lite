@@ -1026,7 +1026,7 @@ t::Own.all()->filter(o|$o.ts->filter(z|$z.n > 1)->size() == 3)->project(~[i: o|$
 t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->filter(z|$z.n > 1).twice->sum()])->sort(~i->ascending())
 @@a
 [1, 39]
-[2, null]
+[2, 0]
 [5, 12]
 @@q N kept_sum_kept t::RT
 t::Own.all()->filter(o|$o.ts->filter(z|$z.n > 1).twice->sum() == 39)->project(~[i: o|$o.id])->sort(~i->ascending())
@@ -1036,7 +1036,7 @@ t::Own.all()->filter(o|$o.ts->filter(z|$z.n > 1).twice->sum() == 39)->project(~[
 t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->map(z|$z.n + 1)->sum()])->sort(~i->ascending())
 @@a
 [1, 19]
-[2, null]
+[2, 0]
 [5, 5]
 @@q N map_sum_kept t::RT
 t::Own.all()->filter(o|$o.ts->map(z|$z.n + 1)->sum() == 19)->project(~[i: o|$o.id])->sort(~i->ascending())
@@ -1076,7 +1076,7 @@ t::Own.all()->filter(o|$o.ts.opt->count() == 3)->project(~[i: o|$o.id])->sort(~i
 t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.twice->sum()])->sort(~i->ascending())
 @@a
 [1, 41]
-[2, null]
+[2, 0]
 [5, 12]
 @@q N twice_sum_kept t::RT
 t::Own.all()->filter(o|$o.ts.twice->sum() == 41)->project(~[i: o|$o.id])->sort(~i->ascending())
@@ -1096,7 +1096,7 @@ t::Own.all()->filter(o|$o.ts.twice->max() == 18)->project(~[i: o|$o.id])->sort(~
 t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made->joinStrings(',')->length()])->sort(~i->ascending())
 @@a
 [1, 11]
-[2, null]
+[2, 0]
 [5, 2]
 @@q N joined_length_kept t::RT
 t::Own.all()->filter(o|$o.ts.made->joinStrings(',')->length() == 11)->project(~[i: o|$o.id])->sort(~i->ascending())
@@ -1274,7 +1274,7 @@ t::Own.all()->filter(o|$o.ts->filter(z|$z.n > 1)->size() == 4)->project(~[i: o|$
 t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->filter(z|$z.n > 1).twice->sum()])->sort(~i->ascending())
 @@a
 [1, 48]
-[2, null]
+[2, 0]
 [5, 12]
 @@q V kept_sum_kept t::RT
 t::Own.all()->filter(o|$o.ts->filter(z|$z.n > 1).twice->sum() == 48)->project(~[i: o|$o.id])->sort(~i->ascending())
@@ -1284,7 +1284,7 @@ t::Own.all()->filter(o|$o.ts->filter(z|$z.n > 1).twice->sum() == 48)->project(~[
 t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->map(z|$z.n + 1)->sum()])->sort(~i->ascending())
 @@a
 [1, 23]
-[2, null]
+[2, 0]
 [5, 5]
 @@q V map_sum_kept t::RT
 t::Own.all()->filter(o|$o.ts->map(z|$z.n + 1)->sum() == 23)->project(~[i: o|$o.id])->sort(~i->ascending())
@@ -1324,7 +1324,7 @@ t::Own.all()->filter(o|$o.ts.opt->count() == 4)->project(~[i: o|$o.id])->sort(~i
 t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.twice->sum()])->sort(~i->ascending())
 @@a
 [1, 50]
-[2, null]
+[2, 0]
 [5, 12]
 @@q V twice_sum_kept t::RT
 t::Own.all()->filter(o|$o.ts.twice->sum() == 50)->project(~[i: o|$o.id])->sort(~i->ascending())
@@ -1344,7 +1344,7 @@ t::Own.all()->filter(o|$o.ts.twice->max() == 18)->project(~[i: o|$o.id])->sort(~
 t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made->joinStrings(',')->length()])->sort(~i->ascending())
 @@a
 [1, 14]
-[2, null]
+[2, 0]
 [5, 2]
 @@q V joined_length_kept t::RT
 t::Own.all()->filter(o|$o.ts.made->joinStrings(',')->length() == 14)->project(~[i: o|$o.id])->sort(~i->ascending())

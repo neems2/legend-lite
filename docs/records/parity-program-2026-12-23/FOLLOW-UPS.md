@@ -971,6 +971,54 @@ on each question of a fetch in `use-cases/serializer-options` that it can be ask
   four on, the value's own digits. Not ruled, and no test asks for it.
 - **`includeObjectReference`** is read of both forms, and answers as before.
 
+### What is left of a total and a joined text of a list of nothing (the order's second table, row 1)
+
+The page: `docs/designs/2026-12-31-a-list-of-nothing.md`. Its first part is built (2027-01-01); what it leaves:
+
+- **The rows after a step**, the page's second part: `Firm.all().employees->project(...)` and `->groupBy(...)` keep a
+  row for an owner with none in every edition, where Pure has none. The edition's choice has to be held by the node
+  (`TypedProject`, `TypedGroupBy`), as a slice holds its function; 46 of the suite's answers move.
+- **A group's total whose every value is absent** is no value in every edition, where Pure answers `0` (register
+  `group-total-of-nothing`; `use-cases/list-of-nothing`: `Grp/sum`, `Grp/sumPlus`, `Grp/join`, `Grp/relSum`,
+  `Own/groupNote`, each marked wrong). The SQL door writes Pure's `sum` and `joinStrings` for SQL's own (`SqlToPure`),
+  in lite's edition, so the aggregate cannot mean Pure's yet. The way: that door writes `sumAsTheDatabase` and
+  `joinStringsAsTheDatabase`, which exist now; then the aggregate's lowering gives Pure's functions Pure's answer
+  where the value totalled may be absent. The user's to ask for.
+- **`average` of nothing** is no value (register S19), where Pure raises and legend-engine's own Java answers `0.0`.
+- **A class mapped in Pure over classes of the same mapping, no chain named in the runtime, read as columns,** answers
+  Pure's `0` in legend-engine's edition too: lite places such a mapping's code where legend-engine's own Java would
+  run it (`planner.Placement`), and legend-engine cannot run the shape at all.
+- **A comparison with a total, turned round** (`forAll`, a `!` over `exists`): `Questions.notSo` still writes a `CASE`
+  for a total that could be no value. Pure's total never is now, so a `NOT` would do there: the answers are right
+  (`Own/allSum`, `Own/noneSum`), the SQL could be smaller.
+- **A product of one value that may be absent** (`$p.firm.size->times()`, the firm optional) is no value in every
+  edition, where Pure answers `1`. A total of one such value is Pure's `0` now, by the lowering of Pure's `sum` and
+  `plus` (legend-engine's edition keeps no value by its own functions). `times` has no function of legend-engine's
+  edition, and for one value legend-engine's SQL is right wherever the value is there, so Pure's `1` there would be a
+  new difference from legend-engine in its edition: it needs a function of the edition's own (`timesAsTheDatabase`)
+  and the user's word.
+- **A product of all the values a query reads, on H2** (`|Person.all().orders.qty->times()`, a query's root) fails
+  with "LIST_FILTER reached a dialect without a list encoding", on `main` as now: lite's H2 dialect does not write
+  it yet. DuckDB and SQLite answer.
+- **A query that reads no row, inside a lambda, with a parameter of the query in it** is taken for one that reads
+  the row around it (`resolver.SubQueryLift.uncorrelated`'s three callers know the lets and not the parameters), so
+  it is not lifted to a query of its own and is refused further on, where the same with the value written in answers.
+  The resolver's entry knows the parameters now (`StoreResolver.parameters`): those callers can be given them, each
+  with a test of what it then answers.
+- **Whether a list a query reads is empty, asked at the query's root, answers wrongly** (found 2027-01-02 by the
+  third review of #815, on `main`): for a person with no orders,
+  `|S.all()->filter(s|$s.id == 2).orders.qty->isNotEmpty()` answers `true` and `->isEmpty()` answers `false`, on
+  DuckDB and H2, the id written in or passed; `->size()` of the same list answers `0`, rightly. And
+  `.orders->exists(o|$o.qty > 0)` at a query's root fails on DuckDB ("Invalid LIST argument during lambda function
+  binding!") and is refused on H2. Both are a function of all the values a query reads, as the total is
+  (`StoreResolver.ofNoRows` is where the total's answer of nothing is given): a fix of their own, with a question
+  for each in `use-cases/list-of-nothing`.
+- **A cut inside a mapper is taken of all the rows** (found 2027-01-01, on `main`):
+  `Person.all()->map(p | $p.orders->sortBy(o | $o.qty)->take(1))->map(o | $o.item)` is each person's smallest order
+  by Pure's `map` (`ink`, `cup`), and lite answers `ink` alone: the mapper's steps are read as steps of the whole
+  query. Legend-engine's answer is to be read before it is fixed. The same with the cut outside the mapper is one
+  row, rightly.
+
 ## 5. Typed objects in place of JSON text
 
 The user, 2026-12-24: "we want to see if makes sense to return typed objects from the database like structs instead of
