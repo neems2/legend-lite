@@ -30,6 +30,7 @@ public final class DuckConnection implements AutoCloseable {
     private final AtomicReference<@Nullable DuckResult> streaming = new AtomicReference<>();
     /** Whether {@link #interrupt} was asked since the statement now running on it began ({@link #starting}). */
     private final AtomicBoolean interruptAsked = new AtomicBoolean();
+    private final AtomicReference<@Nullable Guard> guard = new AtomicReference<>();
     /** Whether each statement commits itself (JDBC's auto-commit). One caller's at a time, as the connection is. */
     private boolean autoCommit = true;
     /** Whether a transaction this connection began is open: the caller's (auto-commit off, and a statement sent since
@@ -62,9 +63,41 @@ public final class DuckConnection implements AutoCloseable {
         return streaming.get() != null;
     }
 
+    /**
+     * What a connection asks of a statement's text before it is sent, once it has one: a connection that answers for
+     * one person refuses what they may not run, as a database with accounts does. It is asked here, where every text
+     * goes by, so no caller sends past it.
+     */
+    public interface Guard {
+        /** Refuses {@code sql} by what it throws. Its own questions go by {@code asks}, which nobody guards. */
+        void check(Unguarded asks, String sql) throws DuckException;
+    }
+
+    /** The connection's own way to a statement, for its guard's questions alone. */
+    public interface Unguarded {
+        /** As {@link DuckConnection#prepare}, unasked. */
+        DuckStatement prepare(String sql) throws DuckException;
+    }
+
+    /** {@code guard} is asked before every text sent on it from now on, and for as long as it is open: a second is
+     *  refused. */
+    public void guardedBy(Guard guard) {
+        if (!this.guard.compareAndSet(null, guard)) {
+            throw new IllegalStateException("this connection has its guard");
+        }
+    }
+
     /** {@code sql} prepared: a script's statements before its last run first, each as it is prepared, the last the
-     *  statement returned, the caller's to close. */
+     *  statement returned, the caller's to close. Its guard, where it has one, is asked first. */
     public DuckStatement prepare(String sql) throws DuckException {
+        Guard asked = guard.get();
+        if (asked != null) {
+            asked.check(this::prepared, sql);
+        }
+        return prepared(sql);
+    }
+
+    private DuckStatement prepared(String sql) throws DuckException {
         open();
         Duck d = Duck.api();
         try (Arena a = Arena.ofConfined()) {

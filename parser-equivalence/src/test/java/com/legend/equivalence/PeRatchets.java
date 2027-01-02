@@ -421,7 +421,12 @@ public final class PeRatchets {
                     + " page, a data space that names a product and no runtime): two pieces that its new tests put together"
                     + " with its model, a second deployment of a product and the connection that one keeps its history on,"
                     + " lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16"
-                    + " LITE-DESIGN-lakehouse)");
+                    + " LITE-DESIGN-lakehouse)",
+            "own_corpus.rejected:src/test/java/com/legend/server/OneDuckDbServerTest.java 0 -> 1 and"
+                    + " src/test/java/com/legend/server/OneDuckDbIcebergTest.java 0 -> 1, two new test files (2027-01-01,"
+                    + " docs/designs/2027-01-01-one-duckdb-for-several-people.md, its first pull request): each one's model,"
+                    + " a ###Lakehouse ingest, its Deployment on Iceberg tables and a ###DataProduct, lite's own declared"
+                    + " grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {

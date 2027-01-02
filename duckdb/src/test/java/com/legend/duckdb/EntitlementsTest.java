@@ -1,0 +1,244 @@
+// Copyright 2026 Legend Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+package com.legend.duckdb;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.legend.duckdb.check.Entitlements;
+import com.legend.duckdb.check.PersonGuard;
+import com.legend.testing.Runfile;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The record of who was given what on a DuckDB that several people share, and the guard of a person's connection
+ * that asks it: a table, a view and a function in a file, Carol the account that gives rights, Bob a person.
+ */
+class EntitlementsTest {
+
+    private static final PersonGuard.Server CAROL_GIVES = new PersonGuard.Server() {
+        private final AtomicReference<Set<String>> listed = new AtomicReference<>();
+
+        @Override
+        public boolean entitles(String account) {
+            return "carol".equals(account);
+        }
+
+        @Override
+        public Set<String> needNoGrant() {
+            return listed.get();
+        }
+
+        @Override
+        public void needNoGrant(Set<String> own) {
+            listed.set(own);
+        }
+    };
+
+    @BeforeAll
+    static void load() {
+        Duck.load(Runfile.property("legend.duckdb.library.rlocation"));
+    }
+
+    private static Path file() throws Exception {
+        return file("desk.duckdb");
+    }
+
+    private static Path file(String name) throws Exception {
+        return Files.createTempDirectory(Path.of(System.getenv("TEST_TMPDIR")), "rights").resolve(name);
+    }
+
+    /** The shared database at {@code file}, its record open, with what the tests read made in it once. */
+    private static DuckDatabase shared(Path file) throws DuckException {
+        DuckDatabase database = DuckDatabase.file(file.toString(), Map.of());
+        String record = file + ".entitlements";
+        database.attach(new DuckDatabase.Catalog(Entitlements.DATABASE, record, List.of()),
+                connection -> Entitlements.open(connection, record));
+        try (DuckConnection makes = database.connect()) {
+            makes.run("CREATE TABLE IF NOT EXISTS main.t AS SELECT 7 AS x");
+            makes.run("CREATE VIEW IF NOT EXISTS main.v AS SELECT x FROM main.t");
+            makes.run("CREATE MACRO IF NOT EXISTS main.f() AS TABLE SELECT x FROM main.t");
+        }
+        return database;
+    }
+
+    private static DuckConnection as(DuckDatabase database, String person, boolean changes) throws DuckException {
+        DuckConnection theirs = database.connect(!changes);
+        PersonGuard.on(theirs, person, CAROL_GIVES);
+        return theirs;
+    }
+
+    /** The statement that a {@code GRANT} or a {@code REVOKE} is planned to, as lite's DuckDB dialect writes it. */
+    private static String change(boolean gives, String privilege, String account, String name) {
+        return "INSERT INTO \"lite_entitlements\".\"main\".\"change\" (gives, privilege, account, catalog, schema, name)"
+                + " VALUES (" + (gives ? "TRUE" : "FALSE") + ", '" + privilege + "', '" + account + "', '', 'main', '" + name
+                + "');";
+    }
+
+    /** {@link #change}, its thing named with {@code catalog} before its schema, as the dialect writes that. */
+    private static String change(boolean gives, String privilege, String account, String catalog, String name) {
+        return change(gives, privilege, account, name).replace(", '', 'main', ", ", CASE WHEN '" + catalog
+                + "' = lower(current_database()) THEN '' ELSE '" + catalog + "' END, 'main', ");
+    }
+
+    private static List<String> answers(DuckConnection on, String sql) throws DuckException {
+        List<String> out = new ArrayList<>();
+        try (DuckStatement asked = on.prepare(sql); DuckResult rows = asked.execute()) {
+            int type = rows.columns().get(0).type().id();
+            for (DuckChunk next; (next = rows.next()) != null; ) {
+                try (DuckChunk chunk = next) {
+                    for (int r = 0; r < chunk.size(); r++) {
+                        DuckVector v = chunk.vector(0);
+                        out.add(!v.valid(r) ? "NULL" : type == Duck.VARCHAR ? v.getString(r)
+                                : type == Duck.BIGINT ? String.valueOf(v.getLong(r)) : String.valueOf(v.getInt(r)));
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    private static void refused(DuckConnection on, String sql, String words) {
+        DuckException refusal = assertThrows(DuckException.class, () -> answers(on, sql), sql);
+        assertTrue(String.valueOf(refusal.getMessage()).contains(words), refusal.getMessage());
+    }
+
+    @Test
+    void aRightHoldsFromItsGivingToItsTaking() throws Exception {
+        try (DuckDatabase database = shared(file()); DuckConnection carol = as(database, "carol", true);
+                DuckConnection bob = as(database, "bob", false)) {
+            refused(bob, "SELECT x FROM main.v", "permission denied: bob");
+            carol.run(change(true, "SELECT", "bob", "v"));
+            assertEquals(List.of("7"), answers(bob, "SELECT x FROM main.v"));
+            assertEquals(List.of("7"), answers(bob, "SELECT x FROM MAIN.V"));
+            refused(bob, "SELECT x FROM main.t", "no SELECT granted");
+            carol.run(change(false, "SELECT", "bob", "v"));
+            refused(bob, "SELECT x FROM main.v", "no SELECT granted");
+            carol.run(change(true, "SELECT", "bob", "v"));
+            assertEquals(List.of("7"), answers(bob, "SELECT x FROM main.v"));
+        }
+    }
+
+    @Test
+    void toReadAndToCallAreTwoRights() throws Exception {
+        try (DuckDatabase database = shared(file()); DuckConnection carol = as(database, "carol", true);
+                DuckConnection bob = as(database, "bob", false)) {
+            carol.run(change(true, "SELECT", "bob", "f"));
+            refused(bob, "SELECT x FROM main.f()", "no EXECUTE granted");
+            carol.run(change(true, "EXECUTE", "bob", "v"));
+            refused(bob, "SELECT x FROM main.v", "no SELECT granted");
+            carol.run(change(true, "EXECUTE", "bob", "f"));
+            assertEquals(List.of("7"), answers(bob, "SELECT x FROM main.f()"));
+            refused(bob, "SELECT x FROM main.v", "no SELECT granted");
+        }
+    }
+
+    @Test
+    void onlyTheAccountThatGivesRightsAddsToTheRecordAndNobodyChangesIt() throws Exception {
+        String record = "lite_entitlements.main.change";
+        try (DuckDatabase database = shared(file()); DuckConnection carol = as(database, "carol", true);
+                DuckConnection bob = as(database, "bob", true)) {
+            refused(bob, change(true, "SELECT", "bob", "v"), "permission denied: bob gives and takes no rights");
+            refused(bob, "SELECT account FROM " + record, "no SELECT granted");
+            carol.run(change(true, "SELECT", "bob", "v"));
+            for (String other : List.of("DELETE FROM " + record, "UPDATE " + record + " SET gives = FALSE",
+                    "DROP TABLE " + record, "INSERT INTO " + record + " (changed_by, gives, privilege, account, catalog,"
+                            + " schema, name) VALUES ('bob', TRUE, 'SELECT', 'bob', '', 'main', 't')",
+                    "INSERT INTO " + record + " (gives, privilege, account, catalog, schema, name) SELECT TRUE, 'SELECT',"
+                            + " 'bob', '', 'main', 't'",
+                    change(true, "SELECT", "bob", "t") + " DELETE FROM " + record + ";", "DETACH lite_entitlements")) {
+                refused(carol, other, "permission denied: carol");
+                refused(bob, other, "permission denied: bob");
+            }
+            try (DuckConnection reads = database.connect()) {
+                assertEquals(List.of("1 carol true SELECT bob  main v"), answers(reads, "SELECT concat_ws(' ', n, changed_by,"
+                        + " gives, privilege, account, catalog, schema, name) FROM " + record + " ORDER BY n"));
+            }
+        }
+    }
+
+    @Test
+    void aRightOnAThingOfTheFileIsKeptWithoutTheFilesName() throws Exception {
+        Path file = file();
+        try (DuckDatabase database = shared(file); DuckConnection carol = as(database, "carol", true);
+                DuckConnection bob = as(database, "bob", false)) {
+            carol.run(change(true, "SELECT", "bob", "v"));
+            carol.run(change(false, "SELECT", "bob", "desk", "v"));
+            refused(bob, "SELECT x FROM main.v", "no SELECT granted");
+            refused(bob, "SELECT x FROM desk.main.v", "no SELECT granted");
+            carol.run(change(true, "EXECUTE", "bob", "desk", "f"));
+            assertEquals(List.of("7"), answers(bob, "SELECT x FROM main.f()"));
+            carol.run(change(true, "SELECT", "bob", "elsewhere", "t"));
+            refused(bob, "SELECT x FROM main.t", "no SELECT granted");
+        }
+        // the file under another name: what was taken stays taken, and what was given stays given
+        Path renamed = file.resolveSibling("lake.duckdb");
+        Files.move(file, renamed);
+        Files.move(Path.of(file + ".entitlements"), Path.of(renamed + ".entitlements"));
+        try (DuckDatabase database = shared(renamed); DuckConnection bob = as(database, "bob", false);
+                DuckConnection reads = database.connect()) {
+            refused(bob, "SELECT x FROM main.v", "no SELECT granted");
+            refused(bob, "SELECT x FROM lake.main.v", "no SELECT granted");
+            assertEquals(List.of("7"), answers(bob, "SELECT x FROM main.f()"));
+            assertEquals(List.of("7"), answers(bob, "SELECT x FROM lake.main.f()"));
+            refused(bob, "SELECT x FROM main.t", "no SELECT granted");
+            assertEquals(List.of("[] v", "[] v", "[] f", "[elsewhere] t"), answers(reads, "SELECT '[' || catalog || '] ' || name"
+                    + " FROM lite_entitlements.main.change ORDER BY n"));
+        }
+    }
+
+    @Test
+    void aFileOfTheRecordsOwnNameKeepsNoRecord() throws Exception {
+        Path file = file("lite_entitlements.duckdb");
+        String record = file + ".entitlements";
+        try (DuckDatabase database = DuckDatabase.file(file.toString(), Map.of())) {
+            DuckException refusal = assertThrows(DuckException.class, () -> database.attach(new DuckDatabase.Catalog(
+                    Entitlements.DATABASE, record, List.of()), connection -> Entitlements.open(connection, record)));
+            assertTrue(String.valueOf(refusal.getMessage()).contains("that is the name the record goes by"),
+                    refusal.getMessage());
+            try (DuckConnection reads = database.connect()) {
+                assertEquals(List.of("0"), answers(reads, "SELECT count(*) FROM duckdb_tables() WHERE table_name = 'change'"));
+            }
+        }
+    }
+
+    @Test
+    void theRecordSaysWhoGaveAndTookEachRightAndInWhichOrder() throws Exception {
+        Path file = file();
+        try (DuckDatabase database = shared(file)) {
+            try (DuckConnection carol = as(database, "carol", true)) {
+                carol.run(change(true, "SELECT", "bob", "v"));
+                carol.run(change(true, "EXECUTE", "bob", "f"));
+                carol.run(change(false, "SELECT", "bob", "v"));
+            }
+            try (DuckConnection reads = database.connect()) {
+                assertEquals(List.of("1 carol true SELECT bob v", "2 carol true EXECUTE bob f", "3 carol false SELECT bob v"),
+                        answers(reads, "SELECT concat_ws(' ', n, changed_by, gives, privilege, account, name) FROM"
+                                + " lite_entitlements.main.change ORDER BY changed_at, n"));
+                assertEquals(List.of("0"), answers(reads, "SELECT count(*) FROM lite_entitlements.main.change WHERE"
+                        + " changed_at > now()"));
+            }
+        }
+        // a server that starts again: the file opened again holds what was given, and counts on from it
+        try (DuckDatabase database = shared(file); DuckConnection carol = as(database, "carol", true);
+                DuckConnection bob = as(database, "bob", false)) {
+            assertEquals(List.of("7"), answers(bob, "SELECT x FROM main.f()"));
+            refused(bob, "SELECT x FROM main.v", "no SELECT granted");
+            carol.run(change(true, "SELECT", "bob", "v"));
+            assertEquals(List.of("7"), answers(bob, "SELECT x FROM main.v"));
+            try (DuckConnection reads = database.connect()) {
+                assertEquals(List.of("4"), answers(reads, "SELECT max(n) FROM lite_entitlements.main.change"));
+            }
+        }
+    }
+}

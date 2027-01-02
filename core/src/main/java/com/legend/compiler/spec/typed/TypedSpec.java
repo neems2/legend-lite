@@ -16,6 +16,7 @@ import java.util.List;
  */
 public sealed interface TypedSpec permits
         TypedRawSqlRelation,
+        TypedRightsChange,
         TypedCatalogGrid,
         TypedFrameRef,
         TypedHeldTable,

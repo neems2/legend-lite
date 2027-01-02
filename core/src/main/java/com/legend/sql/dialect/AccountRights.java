@@ -111,6 +111,21 @@ public abstract class AccountRights {
     /** What the account that {@code does} read a data product needs, once a deploy has made it as {@code made}. */
     public abstract List<Right> reads(Whole of, String does, List<DeployedViews.Made> made);
 
+    /** A right given or taken, as one of the two statements {@link #reads} lists: {@code gives} it or takes it,
+     *  {@code calls} a function or reads a table or a view, named by {@code thing}'s parts as the database names
+     *  it, for {@code account}. */
+    public record Change(boolean gives, boolean calls, List<String> thing, String account) {
+        public Change {
+            thing = List.copyOf(thing);
+        }
+    }
+
+    /** The statement that records {@code change} on a database whose rights lite's server keeps. Null on one whose
+     *  own tools give its rights: lite sends it no such statement. */
+    public @Nullable RenderedStatement records(Change change) {
+        return null;
+    }
+
     // ---- what the databases share
 
     /** The schema {@code table} is in, as its statements write it. */

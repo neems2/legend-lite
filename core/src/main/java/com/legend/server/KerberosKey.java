@@ -67,6 +67,17 @@ final class KerberosKey implements AutoCloseable {
         }
     }
 
+    /** The realm this machine's Kerberos configuration names as its own: that of the people a server with its one
+     *  DuckDB answers, each by the name in their ticket. Refused by name where it names none. */
+    static String realm() {
+        try {
+            return new javax.security.auth.kerberos.KerberosPrincipal("lite").getRealm();
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("--duckdb: this machine's Kerberos configuration names no realm of its"
+                    + " own, so the server cannot say whose people it answers (" + e.getMessage() + ")", e);
+        }
+    }
+
     /** Who sent {@code authorization}, a request's header: null where it carries no ticket; unproven where the ticket is
      *  forged, ended, sent twice, for another service or not handed on, which only a run that opens a database as them
      *  is refused for. {@code proof} is given the server's half, which a client that

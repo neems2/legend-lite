@@ -73,6 +73,8 @@ legend_java_library(
         # DuckDB's C API through java.lang.foreign: the repository's one binding, its own module since the serving
         # path's step 8 (8c, PR #276), core's DuckDB sessions on it too
         "//duckdb",
+        # what a reader may run, the check that lite's server's one DuckDB uses too
+        "//duckdb:duckdb_check",
         "//json",
         # the site's media types, the one table every host serving a site answers with (C4)
         "//site:types",

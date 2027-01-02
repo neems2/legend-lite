@@ -2113,6 +2113,11 @@ class SystemArchitectureTest {
             // pool, for every process that runs exec (a test swaps its own in and closes it)
             java.util.Map.entry("com.legend.exec.ConnectionPool.PROCESS", StaticKind.RESOURCE),
             java.util.Map.entry("com.legend.base.EngineShare.WAYS", StaticKind.RESOURCE),
+            // 2027-01-01 (docs/designs/2027-01-01-one-duckdb-for-several-people.md, its first pull request): the database
+            // a server keeps for several people, said once as it starts (--duckdb) and read by every run of the process,
+            // whatever way its request came in: a run a request could start without it would open the file unchecked (a
+            // test starts its own and closes it)
+            java.util.Map.entry("com.legend.caller.Shared.STARTED", StaticKind.RESOURCE),
             // the boot model compiled once; a bare name's referents and a built call's names over the platform's tables
             java.util.Map.entry("com.legend.Compiler.BOOT", StaticKind.CACHE),
             // a library's text compiled once a process, by its content (the timeseries branch's A5, docs/TS_V1_PROGRAM

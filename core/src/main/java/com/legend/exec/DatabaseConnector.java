@@ -206,6 +206,12 @@ public interface DatabaseConnector {
          *  failure is a {@link com.legend.error.DataError}. */
         void attach(Catalog catalog);
 
+        /** Tells the open database of the record of who was given what on it, kept in {@code file} beside it, for every
+         *  session on it: made where the file is new. A failure is a {@link com.legend.error.DataError}. */
+        default void keepsRights(String file) {
+            throw new IllegalStateException("this database keeps no record of rights beside its file");
+        }
+
         /** A session of its own on the file, which stays open for it even once this is closed: one that reads,
          *  whose database refuses it a change, or one that {@code writes}. */
         Sessions.Session connect(boolean writes);

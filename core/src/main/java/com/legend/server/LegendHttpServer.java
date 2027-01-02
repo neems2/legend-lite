@@ -9,6 +9,7 @@ import com.legend.json.Json;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -1081,6 +1082,7 @@ public class LegendHttpServer {
                                 [--write-stall SECONDS] [--keep-alive SECONDS] [--max-queries N] [--max-control N]
                                 [--max-body MIB] [--stop-wait SECONDS] [--run-deadline SECONDS]
                                 [--busy-wait SECONDS] [--kerberos-keytab FILE] [--kerberos-principal NAME]
+                                [--duckdb FILE --entitlements NAME [--iceberg 'uri=ADDRESS warehouse=NAME']...]
                                 [--uploads FILE] [--duckdb-library FILE] [--help]
               PORT                the port to listen on (or $PORT; 8080 by default)
               --query-store DIR   the saved queries' directory (DataCube's saved pages in DIR/dataCube)
@@ -1136,6 +1138,19 @@ public class LegendHttpServer {
                                   too, on the databases the login server lists for this account (postgres/<its host>;
                                   Windows: "Trust this user for delegation to specified services only"). Without it
                                   the server signs in nowhere
+              --duckdb FILE       the server's one DuckDB, for several people: a query on a DuckDB connection that
+                                  names FILE and says auth: DelegatedKerberos runs as the person who sent it, by the
+                                  name in their ticket (--kerberos-keytab, which it needs), and reads only what that
+                                  person was given. The server then opens no other database inside itself: a model
+                                  that names one is refused
+              --entitlements NAME the account that gives and takes rights on that DuckDB, and nobody else does: a
+                                  GRANT or a REVOKE in #SQL{ }#, which names a view or a function as the database
+                                  does (schema.name), sent to the call a query is sent to
+              --iceberg 'uri=ADDRESS warehouse=NAME'
+                                  a catalog of Iceberg tables that DuckDB's tables are kept in, as a deployment says
+                                  (history: ... as Iceberg). The server signs in to it with the key its own
+                                  environment holds under the names the model's connection gives, and to no catalog
+                                  it was not started with. Once for each catalog
               --uploads FILE      where a page sends a load's files for Snowflake to read: FILE says the S3 bucket, its
                                   region, the folder in it, the address Snowflake reads that folder at (address =
                                   @db.schema.stage) and a key (keyId, secretKey, and sessionToken where it has one) that
@@ -1285,6 +1300,55 @@ public class LegendHttpServer {
         System.setProperty("legend.duckdb.library", file.toString());
     }
 
+    /**
+     * The server's one DuckDB, for several people ({@code --duckdb}: {@code caller.Shared}), or null where the startup
+     * settings name none. Its people are those of this machine's Kerberos realm, each by the name in
+     * their ticket, so it needs the key that reads one ({@code keytab}); {@code entitlements} gives and takes their
+     * rights; each of {@code iceberg} is a catalog, {@code uri=ADDRESS warehouse=NAME}. A setting that is missing or
+     * not so is refused by name.
+     */
+    static com.legend.caller.@com.legend.base.Nullable Shared shared(@com.legend.base.Nullable String database,
+            @com.legend.base.Nullable String entitlements, List<String> iceberg, @com.legend.base.Nullable String keytab,
+            Map<String, String> environment) {
+        if (database == null) {
+            if (entitlements != null || !iceberg.isEmpty()) {
+                throw new IllegalArgumentException((entitlements != null ? "--entitlements" : "--iceberg") + " is a"
+                        + " setting of a server with its one DuckDB: name its file, --duckdb FILE");
+            }
+            return null;
+        }
+        if (keytab == null) {
+            throw new IllegalArgumentException("--duckdb " + database + ": the server answers each person as themselves"
+                    + " there, so it needs the key that reads their tickets: --kerberos-keytab FILE");
+        }
+        if (entitlements == null || entitlements.strip().isEmpty()) {
+            throw new IllegalArgumentException("--duckdb " + database + ": name the account that gives and takes rights"
+                    + " there: --entitlements NAME");
+        }
+        java.nio.file.Path file = java.nio.file.Path.of(database).toAbsolutePath();
+        if (file.getParent() == null || !java.nio.file.Files.isDirectory(file.getParent())) {
+            throw new IllegalArgumentException("--duckdb " + database + ": its folder is not there");
+        }
+        List<Map.Entry<String, String>> catalogs = new java.util.ArrayList<>();
+        for (String said : iceberg) {
+            Map<String, String> named = new java.util.LinkedHashMap<>();
+            for (String part : said.strip().split("\\s+")) {
+                int is = part.indexOf('=');
+                if (is <= 0 || named.put(part.substring(0, is), part.substring(is + 1)) != null) {
+                    named.put("", "");
+                }
+            }
+            String uri = named.get("uri");
+            String warehouse = named.get("warehouse");
+            if (named.size() != 2 || uri == null || uri.isEmpty() || warehouse == null || warehouse.isEmpty()) {
+                throw new IllegalArgumentException("--iceberg " + said + ": a catalog is named by its address and its"
+                        + " warehouse, 'uri=ADDRESS warehouse=NAME'");
+            }
+            catalogs.add(Map.entry(uri, warehouse));
+        }
+        return com.legend.caller.Shared.start(file, catalogs, KerberosKey.realm(), entitlements.strip(), environment);
+    }
+
     /** The engine the startup settings name: {@code --engine NAME} of {@code args}, else none. */
     static @com.legend.base.Nullable String engineOf(String[] args) {
         for (int i = 0; i < args.length; i++) {
@@ -1346,6 +1410,9 @@ public class LegendHttpServer {
         String keytab = null;
         String principal = null;
         String uploads = null;
+        String database = null;
+        String entitlements = null;
+        List<String> iceberg = new java.util.ArrayList<>();
         for (int i = 0; i < args.length; i++) {
             if ("--help".equals(args[i]) || "-h".equals(args[i])) {
                 System.out.println(USAGE);
@@ -1393,6 +1460,12 @@ public class LegendHttpServer {
                 principal = args[++i];
             } else if ("--uploads".equals(args[i]) && i + 1 < args.length) {
                 uploads = args[++i];
+            } else if ("--duckdb".equals(args[i]) && i + 1 < args.length) {
+                database = args[++i];
+            } else if ("--entitlements".equals(args[i]) && i + 1 < args.length) {
+                entitlements = args[++i];
+            } else if ("--iceberg".equals(args[i]) && i + 1 < args.length) {
+                iceberg.add(args[++i]);
             } else if ("--query-log".equals(args[i]) && i + 1 < args.length) {
                 // the query log (step 9's S11, 2026-11-30): the planner's typed observer heard by the server, which
                 // owns the file; off unless named
@@ -1436,6 +1509,7 @@ public class LegendHttpServer {
                     sources, mount,
                     transport.at(new Transport.Listen(address, port, Transport.Listen.stall(writeStall),
                             Transport.Listen.keepAlive(keepAlive), limits)), busy, keytab, principal, uploads);
+            shared(database, entitlements, iceberg, keytab, System.getenv());
         } catch (IllegalArgumentException refused) {
             // a startup setting that names no folder, a --write-stall that is no whole number of seconds from 1 to
             // 29, a --keep-alive out of its range, a limit out of its range, or a --busy-wait out of its: refused by

@@ -18,6 +18,17 @@ legend_java_library(
     deps = ["//base"],
 )
 
+# What a person may run on a DuckDB that several people share: DuckDB's own parse of their statement, walked against
+# what they were given. One library for the warehouse and for lite's server's one DuckDB
+# (docs/designs/2027-01-01-one-duckdb-for-several-people.md, point 5). The check asks the database through its caller;
+# beside it is the guard that a connection of the binding asks before it sends a person's statement.
+legend_java_library(
+    name = "duckdb_check",
+    srcs = glob(["src/main/java/com/legend/duckdb/check/*.java"]),
+    visibility = ["//core:__pkg__", "//warehouse:__pkg__"],
+    deps = [":duckdb", "//base", "//json"],
+)
+
 # DuckDB's native library for this platform, out of the pinned JDBC jar (2.0.1.0): the C API the binding calls, loaded
 # from a path it is given, never unpacked at run time (8f). Core's, and the warehouse's server's and the DataCube
 # app's since 2026-12-20 (//warehouse:duckdb_library is this). The table of names is defs.bzl's.
@@ -29,7 +40,8 @@ jar_entry(
     visibility = ["//visibility:public"],
 )
 
-# the binding's own rules (no reflection, downcalls only) and a round trip through the library
+# the binding's own rules (no reflection, downcalls only), a round trip through the library, and the record of who was
+# given what with the guard that asks it
 junit_test(
     name = "duckdb_test",
     size = "small",
@@ -47,6 +59,7 @@ junit_test(
     select = ["--select-package=com.legend.duckdb"],
     deps = [
         ":duckdb",
+        ":duckdb_check",
         "//base",
         "//json",
         "//testing",

@@ -579,6 +579,28 @@ Each value comes back exact, as a page's own DuckDB and lite's server (`LiteServ
 give one: a whole number past 2^53 with every digit, a decimal's digits as they are, a day, a time and a date-time as their
 text. Python's `ll.run_query` asks DuckDB, Postgres and Snowflake.
 
+**One DuckDB for several people.** A DuckDB file has no accounts, so lite's server keeps them: started with its DuckDB,
+it answers each person as themselves there, by their Kerberos ticket, and lets them read only what they were given.
+
+```bash
+LAKE_ID=... LAKE_SECRET=... java -jar server_deploy.jar 8080 --duckdb /data/lake.duckdb \
+  --iceberg 'uri=https://catalog.example.com warehouse=desk' --entitlements security --kerberos-keytab /etc/lite.keytab
+```
+
+The model's connection names that file and says `auth: DelegatedKerberos;`. The account that `--entitlements` names, and
+nobody else, gives and takes a right, in the SQL a database takes, sent to the call that a query is sent to:
+`#SQL{ GRANT SELECT ON desk__book.ids TO bob }#`, `GRANT EXECUTE ON FUNCTION ...` for a function, and `REVOKE ... FROM
+bob`. `legend-lite rights` lists the statements for each reader of a deployment. Every statement sent for a person is
+checked first, by DuckDB's own reading of it, against what they were given; a query on any other database inside the
+server is refused by name. The server reads today; a deploy, a load and a refresh on that file are still the command
+line's.
+
+What was given is kept as a database keeps it: in a DuckDB file beside the server's (`/data/lake.duckdb.entitlements`),
+one row for each right given or taken, with who gave it and when, and rows are only added. Back the two files up
+together: with the record lost, nobody reads anything until rights are given again. A row keeps no file's name, so the
+two files may be renamed together. The record goes by the name `lite_entitlements`, which the server's own file cannot
+have.
+
 **Check a data quality rule** wherever a query runs, from a page (`engine-client/src/doors/rule-check.ts`) or from
 Python (`ll.check_rule`): each validation, how many rows break it, and those asked for; of a rule on a class, each
 constraint it names, how many objects break it, and those; of a comparison, the rows that its two sides do not hold alike.

@@ -26,7 +26,8 @@ final class RightsCommand {
             legend-lite rights --model PATH... [--dependency PATH]... --deployment NAME [--help]
               --model PATH         the model: a .pure file, or a folder with every .pure file under it; repeatable
             """ + ModelFiles.DEPENDENCY_USAGE + """
-              --deployment NAME    the deployment whose accounts' rights are listed, on Postgres or Snowflake
+              --deployment NAME    the deployment whose accounts' rights are listed: on Postgres, on Snowflake, or on
+                                   the DuckDB that lite's server keeps for several people
             Prints the rights that each account of the deployment needs in its database, as a script of the statements that
             give them, for whoever gives rights there. legend-lite runs none of them, here or in a deploy, a load or a
             refresh, and asks no database: they are worked out from the model, so they can be read before anything is
@@ -40,7 +41,9 @@ final class RightsCommand {
             <loads trades::Trades>. Put its name in the place of that. One account may do several of these things.
             After a change to the model run this again: a list that has a new line is given again, and what was given before
             stays, each deploy after the first too.
-            DuckDB has no accounts, and says so. BigQuery and Databricks are not listed yet.
+            A DuckDB that lite's server keeps for several people (its connection opens as the person asking, auth:
+            DelegatedKerberos) lists what its entitlements account gives each reader; any other DuckDB has no accounts,
+            and says so. BigQuery and Databricks are not listed yet.
             Exits with 0 where the rights are listed, 1 where the deployment is refused, 2 where this command line is
             wrong.""";
 

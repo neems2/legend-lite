@@ -124,6 +124,8 @@ final class CollectionLanes {
             case TypedPackageableRef ignored -> true;
             // compile-time reflection carrier — folds before lowering
             case com.legend.compiler.spec.typed.TypedDeactivate ignored -> true;
+            case com.legend.compiler.spec.typed.TypedRightsChange gives -> throw new IllegalStateException("a "
+                    + gives.word() + " is a query's whole body, planned as itself: it is no value of a collection");
             // ---- lane-preserving transforms: the SOURCE decides ----
             case TypedIf i -> valueLane(PureSql.thunkBody(i.thenBranch()))
                     && i.elseBranch()

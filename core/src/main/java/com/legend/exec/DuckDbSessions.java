@@ -68,6 +68,16 @@ public final class DuckDbSessions {
         }
 
         @Override
+        public void keepsRights(String file) {
+            try {
+                database.attach(new com.legend.duckdb.DuckDatabase.Catalog(com.legend.duckdb.check.Entitlements.DATABASE,
+                        file, java.util.List.of()), connection -> com.legend.duckdb.check.Entitlements.open(connection, file));
+            } catch (DuckException e) {
+                throw connectionError(e);
+            }
+        }
+
+        @Override
         public void close() {
             database.close();
         }
@@ -95,7 +105,6 @@ public final class DuckDbSessions {
         private final boolean owning;
         private final Sessions.@Nullable FileFolder folder;
         private final SessionState state = new SessionState();
-
         Native(DuckConnection c, boolean owning, Sessions.@Nullable FileFolder folder) {
             this.c = c;
             this.owning = owning;
@@ -110,6 +119,30 @@ public final class DuckDbSessions {
         @Override
         public SessionState state() {
             return state;
+        }
+
+        @Override
+        void asks(com.legend.caller.Shared shared, String person) {
+            try {
+                com.legend.duckdb.check.PersonGuard.on(c, person, new com.legend.duckdb.check.PersonGuard.Server() {
+                    @Override
+                    public boolean entitles(String account) {
+                        return shared.entitles(account);
+                    }
+
+                    @Override
+                    public java.util.@Nullable Set<String> needNoGrant() {
+                        return shared.needNoGrant();
+                    }
+
+                    @Override
+                    public void needNoGrant(java.util.Set<String> listed) {
+                        shared.needNoGrant(listed);
+                    }
+                });
+            } catch (DuckException e) {
+                throw connectionError(e);
+            }
         }
 
         @Override

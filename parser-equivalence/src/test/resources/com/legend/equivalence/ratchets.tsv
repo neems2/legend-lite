@@ -80,6 +80,7 @@
 # own_corpus.rejected:src/test/java/com/legend/planner/PublicFileTest.java 0 -> 10, src/test/java/com/legend/planner/OtherTeamsTest.java 0 -> 3 and src/test/java/com/legend/server/PublishCommandTest.java 0 -> 4, three new test files (2027-01-01, step 3 of the same page, a team publishes its data space): two teams' ###Lakehouse ingests, Deployments and ###DataProducts, the file that one publishes, and classes over an access point read by its name (#P{...}#), lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse); three are pieces of those that a test puts together
 # own_corpus.rejected:src/test/java/com/legend/exec/DeployedAccessPoints.java 1 -> 2 (2026-12-31, the same page: a product read beside each row of a class): its second model, a class, its mapping and two functions that read a data product's access points, #P{...}#, an accessor that none of the pinned legend-engine's grammars reads (register data-product-shape)
 # own_corpus.rejected:src/test/java/com/legend/planner/AskedThroughADataSpaceTest.java 1 -> 3 (2027-01-01, the same page, a data space that names a product and no runtime): two pieces that its new tests put together with its model, a second deployment of a product and the connection that one keeps its history on, lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)
+# own_corpus.rejected:src/test/java/com/legend/server/OneDuckDbServerTest.java 0 -> 1 and src/test/java/com/legend/server/OneDuckDbIcebergTest.java 0 -> 1, two new test files (2027-01-01, docs/designs/2027-01-01-one-duckdb-for-several-people.md, its first pull request): each one's model, a ###Lakehouse ingest, its Deployment on Iceberg tables and a ###DataProduct, lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)
 mutation.deck	950
 
 own_corpus.matched:src/test/java/com/legend/AssertVerdictSpliceTest.java	17
@@ -1351,6 +1352,10 @@ own_corpus.rejected:src/test/java/com/legend/server/LoadIntoACatalogDuckDbTest.j
 own_corpus.rejected:src/test/java/com/legend/server/ModelTextInjectionFuzzTest.java	2
 
 own_corpus.rejected:src/test/java/com/legend/server/ModelWriterUpstreamTest.java	1
+
+own_corpus.rejected:src/test/java/com/legend/server/OneDuckDbIcebergTest.java	1
+
+own_corpus.rejected:src/test/java/com/legend/server/OneDuckDbServerTest.java	1
 
 own_corpus.rejected:src/test/java/com/legend/server/PostgresArmTest.java	2
 

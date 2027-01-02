@@ -73,6 +73,46 @@ public final class SqlParser {
         return new SqlParser(SqlLexer.tokenize(sql)).statementToEnd();
     }
 
+    /** The {@code GRANT} or the {@code REVOKE} that {@code sql} is, or null where it begins with neither word. */
+    public static SqlAst.@com.legend.base.Nullable Access access(String sql) {
+        SqlParser p = new SqlParser(SqlLexer.tokenize(sql));
+        if (!gives(p.peek())) {
+            return null;
+        }
+        SqlAst.Access access = p.access();
+        p.accept(Kind.SEMICOLON);
+        if (p.peek().kind() != Kind.EOF) {
+            throw p.unexpected();
+        }
+        return access;
+    }
+
+    private static boolean gives(Token t) {
+        return t.is("grant") || t.is("revoke");
+    }
+
+    /** {@code GRANT SELECT ON [TABLE] thing TO account}, {@code GRANT EXECUTE ON FUNCTION thing TO account}, and the same
+     *  {@code REVOKE ... FROM account}. */
+    private SqlAst.Access access() {
+        Token first = next();
+        boolean gives = first.is("grant");
+        boolean calls = peek().is("execute");
+        if (!calls && !peek().is("select")) {
+            throw error((gives ? "GRANT " : "REVOKE ") + peek().text() + ": the right given here is to read what a name"
+                    + " answers, SELECT on a table or a view and EXECUTE on a function");
+        }
+        next();
+        expectWord("on");
+        if (calls) {
+            expectWord("function");
+        } else {
+            acceptWord("table");
+        }
+        List<SqlAst.Ident> thing = qualifiedName();
+        expectWord(gives ? "to" : "from");
+        return new SqlAst.Access(gives, calls, thing, ident(expectName()), first.pos());
+    }
+
     /** A whole statement from {@code tokens} (ending EOF): as {@link #parse} reads a text's -- the #TS reader's plain
      *  SQL over its series queries (TsParser.plain). */
     public static SqlAst.Statement statement(List<Token> tokens) {
@@ -128,6 +168,10 @@ public final class SqlParser {
         if (!t.is("select") && !t.is("values") && !t.is("table") && t.kind() != Kind.LPAREN) {
             if (t.kind() == Kind.EOF) {
                 throw error("syntax error at end of input");
+            }
+            if (gives(t)) {
+                throw error("a GRANT or a REVOKE is no query: it is sent alone, to a server that keeps its people's"
+                        + " rights (one started with its DuckDB, --duckdb)");
             }
             throw error("only queries and INSERT, UPDATE and DELETE are supported: a statement must begin with"
                     + " SELECT, not \"" + t.text() + "\"");

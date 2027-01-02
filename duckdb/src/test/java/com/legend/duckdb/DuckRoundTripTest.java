@@ -670,4 +670,38 @@ class DuckRoundTripTest {
             assertTrue(e.getMessage().contains("closed"), e.getMessage());
         }
     }
+
+    /** A connection that has a guard sends no text the guard was not asked about, whichever way it is sent: a
+     *  statement prepared, one run, a script. What the guard refuses is not sent; its own questions are asked of
+     *  nobody; and a connection takes one guard. */
+    @Test
+    void aGuardIsAskedBeforeEveryText() throws Exception {
+        try (DuckDatabase db = DuckDatabase.memory(Map.of()); DuckConnection c = db.connect()) {
+            c.run("CREATE TABLE t AS SELECT 1 AS i");
+            List<String> asked = new ArrayList<>();
+            c.guardedBy((asks, sql) -> {
+                asked.add(sql);
+                try (DuckStatement own = asks.prepare("SELECT count(*) FROM t"); DuckResult r = own.execute()) {
+                    assertEquals(List.of(List.of(1L)), rows(r));
+                }
+                if (sql.contains("DROP")) {
+                    throw new DuckException(0, "not theirs to drop");
+                }
+            });
+            assertTrue(c.run("SELECT i FROM t"));
+            try (DuckStatement st = c.prepare("SELECT i + ? FROM t")) {
+                st.bindLong(1, 41);
+                try (DuckResult r = st.execute()) {
+                    assertEquals(List.of(List.of(42L)), rows(r));
+                }
+            }
+            DuckException refused = assertThrows(DuckException.class, () -> c.run("DROP TABLE t"));
+            assertEquals("not theirs to drop", refused.getMessage());
+            assertThrows(DuckException.class, () -> c.prepare("SELECT 1; DROP TABLE t; SELECT 2"));
+            assertTrue(c.run("SELECT i FROM t"));
+            assertEquals(List.of("SELECT i FROM t", "SELECT i + ? FROM t", "DROP TABLE t",
+                    "SELECT 1; DROP TABLE t; SELECT 2", "SELECT i FROM t"), asked);
+            assertThrows(IllegalStateException.class, () -> c.guardedBy((asks, sql) -> { }));
+        }
+    }
 }

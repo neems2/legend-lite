@@ -156,6 +156,11 @@ public final class PlanMaker {
         String runtime = runtimeOf(query, given);
         // THE QUERY DOOR (B6, B12 item 1): a test's kinds refused by name before anything is planned
         QueryDoor.refuseTestOnly(query, runtime);
+        if (query.body().size() == 1 && query.body().get(0) instanceof com.legend.compiler.spec.typed.TypedRightsChange gives) {
+            Decided on = decide(query.context(), runtime);
+            return new Read(RightsChange.plan(gives, on.target(), on.dialect(), target(on.target(),
+                    Objects.requireNonNull(runtime), query.context(), on.dialect(), projectDatabase)), null);
+        }
         List<QueryParameters.Declared> declared = query.parameters();
         List<SqlExpr.PlanParam> slots = slots(declared);
         if (query.writes()) {

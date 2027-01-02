@@ -103,6 +103,25 @@ public final class Caller implements AutoCloseable {
         return principal;
     }
 
+    /** What a request with no ticket is told. */
+    public static final String NO_TICKET = "this request carried no Kerberos ticket that was read: send one"
+            + " (Authorization: Negotiate) to lite's own API";
+
+    /** Why a server that answers the people of {@code realm}, each as themselves, does not answer as them; null where
+     *  they are one of its people: somebody whose ticket said who they are, of that realm. A name of another realm is
+     *  somebody else's, though it reads the same without it. */
+    public @Nullable String strangerTo(String realm) {
+        if (!known()) {
+            return unproven != null ? unproven : "this request's Kerberos ticket does not say who is asking";
+        }
+        int at = principal.lastIndexOf('@');
+        if (at <= 0 || !principal.substring(at + 1).equals(realm)) {
+            return principal + " is of another realm than this server's people: their names here are its own realm's"
+                    + " alone";
+        }
+        return null;
+    }
+
     /** Why no session can be opened as them, or null where one can. */
     public @Nullable String unproven() {
         return unproven;

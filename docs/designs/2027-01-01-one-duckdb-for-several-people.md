@@ -300,3 +300,202 @@ without the kept text, counts every statement that a deploy and a load send, and
 Two corrections come with it. The accounts' table says again that a loading account makes nothing lasting, as signed on
 28 December: a load makes temporary tables. And the page on Iceberg tables names this page where it named the unsigned
 one that this page replaced.
+
+## Amended 2027-01-02: entitlements as a database keeps them, and what the first pull request built
+
+**Signed off:** the user, 2027-01-02: "Now that we have the right design build it, keep going until we have a v1 duckdb
+as server", and "Make sure we write everything down first please so we don't deviate from design and plan". They had
+asked "shouldn't we design the entitlements correctly from the start? It's kind of the heart of the whole thing and
+feels like we keep hacking around it? What's the right clean sheet expert design of entitlements?", were shown the six
+points below, and asked "Is this the right design? Do you like it?". On whether entitlements should be a pull request
+of their own: "Do whatever is best for building and landing don't let my question bias".
+
+And the same day, on what the first pull request (#818) had put to them, each in their words and as it was asked:
+
+- **The run code reaching the check's library:** "3 okay but then better be small code", asked "Let the run code use
+  the shared statement check, recorded in two guard lists."
+- **The parser comparison's two rows:** "4 okay", asked "Two new rows in the parser comparison's count."
+- **Closing DuckDB itself off in the second pull request:** "5 okay", asked "Move "DuckDB itself closed off" to the
+  second pull request."
+- **The check inside the connection:** "Yes on 6", asked "Is it yes to moving the check into the connection now in
+  #818 (which drops point 6)". They had asked "Why can't both of these be in the plan with parameters? Or bad idea"
+  and "Is point 6 the right expert clean sheet design now?".
+- **The server's settings in one slot of the process:** "I don't mind the server configs", told that the slot held the
+  server's settings (its file, its catalogs, its realm, its entitlements account) and, then, the grants. The grants
+  leave it (below), so it holds settings alone.
+- **The grants in a text file:** "1 fine to start", and then the question above. The text file is withdrawn: point 4
+  stands as it was signed, a DuckDB file, and this section says how.
+
+### Entitlements
+
+Point 4 says what the server keeps and that it stands in a small DuckDB file of its own. The first pull request went
+round that with a text file, a copy in the server's memory and a handler of its own in the server. This is what
+stands in their place, as a database keeps its rights.
+
+1. **One record, in the database.** A DuckDB file beside the server's (`<file>.entitlements`) holds one table of
+   changes. It is opened with the server's DuckDB, under the name `lite_entitlements`, before anybody's connection. A
+   row is one right given or taken, and rows are only ever added:
+
+   | Column | What it holds | Who writes it |
+   |---|---|---|
+   | `n` | the order of the changes | the database, from a counter of the record's own |
+   | `changed_at` | when | the database's clock |
+   | `changed_by` | who gave or took it: the person of the connection that added the row | the database |
+   | `gives` | given, or taken | the statement |
+   | `privilege` | `SELECT` or `EXECUTE` | the statement |
+   | `account` | who holds it, by their exact name | the statement |
+   | `catalog`, `schema`, `name` | the thing, as the database names it, in lower case; the catalog is empty for the server's own file, so a file that is renamed keeps its rights | the statement |
+
+   What somebody holds now is what the last change says for that account, that privilege and that thing. No row means
+   not given. So the record is also the history of who gave what and when, and nothing else keeps a copy: the check
+   asks the record each time.
+2. **One way to change it.** `GRANT` and `REVOKE` in `#SQL{ }#`, on the call a query is sent to, as signed. Each is
+   planned into one statement of a plan, which adds one row to the record, and the run code runs it on the connection
+   of whoever asked, like any plan's statement. It names six columns and gives six values; the database fills in the
+   other three. So who gave a right is who the connection says is asking, and no statement can say otherwise. The
+   statement is the first of point 5's writes: a short head that names the one table, and one read.
+   - *How it is carried* (amended below, 2027-01-02). A `GRANT` or a `REVOKE` that is a query's whole body is a
+     statement of lite's SQL, as an `INSERT` there is: the compiler types it as itself, the planner plans it where it
+     plans a query, and the run code runs it where it runs a query, on a connection that may change the record. The
+     handler in the server and its test of the request's words are removed, and nothing stands in their place. One
+     guard list takes a dated row, the register of the planner's classes; it is listed in the pull request for the
+     user, with its landing.
+   - The request says which database as a query's does, by its runtime, whose one connection is the server's DuckDB.
+     Any other is refused by name: on Postgres and Snowflake the database's own tools give rights (as "What it will
+     not do" has it).
+3. **One place it is enforced: the connection's guard.** Before a person's statement is sent, the guard asks the
+   record about each thing that the statement names, on that same connection: the last change for this person, this
+   privilege and this thing. A table or a view needs `SELECT`; a function needs `EXECUTE`. Nothing found is a
+   refusal. The words that `rights` prints are the words that are checked. (The first pull request had one right for
+   both; two is what a database has, and what the record's column means.)
+4. **One hard rule: only the entitlements account adds to the record, only by those two statements, and nobody can be
+   given that.** The guard lets the record's one statement through for the account that the server was started with
+   (`--entitlements`) and for nobody else, whatever the record says. No form changes or removes a row. Reading the
+   record is a right like any other, which the entitlements account may give. This is the ruling of 28 December: "the
+   invariant is that only the entitlements service cans do any entitlements no matter what".
+5. **Names that stay put.** An account is one by its exact name, as its ticket has it. In a `GRANT` a name that is
+   not quoted is in lower case, as SQL reads it. A thing is named as the database names it.
+6. **Room for roles, which are not built now.** A role is an account that people are members of: a second table of
+   the record (who is a member of what, as changes), and the check then asks for the person and for each role of
+   theirs. The first table does not change. None of the 55 steps needs a role, so they come after the five pull
+   requests, on the user's word. The rights of the second pull request (to add to and change a table, to make things
+   in a schema) are more words in `privilege`, and a row with an empty `name` is a right on a whole schema.
+
+**The server's settings** (its file, its catalogs, its realm, its entitlements account, its environment) are fixed as
+the server starts and are one object of the process, `com.legend.caller.Shared`: one row of the register of static
+state (`SystemArchitectureTest.STATIC_STATE`). It holds no right. The list of DuckDB's own functions, which need no
+grant, is kept beside them once it has been asked.
+
+**Measured on DuckDB 2.0.1, 2027-01-02,** from Python on the session's machine:
+
+- A file attached beside the server's takes the table, its counter and the three columns that the database fills
+  in: a row added on a connection told that `security` asks says `security`; one added on a connection told nothing
+  is refused.
+- A connection whose transactions only read still reads the record, and is refused a row.
+- One transaction writes one database. A `GRANT` writes the record alone, so this binds nothing now; a later statement
+  that changed the server's file and the record together would be refused by DuckDB.
+- A schema of the record's name in the server's file makes `lite_entitlements.change` ambiguous, and leaves
+  `lite_entitlements.main.change` as it is. Every statement writes the three names.
+- A check costs 1.7 ms with 50,000 changes in the record and 2.4 ms with 500,000, where one over an empty record
+  costs 1.3 ms. The file is 4 MB at 500,000. A right given costs 1.6 ms.
+
+**The downsides.**
+
+- **A check asks the database,** about 2 ms for each thing a statement names, where the copy in memory answered in
+  none. A question over five tables waits about 10 ms more. If that is ever too much, all of a statement's things can
+  be asked in one question.
+- **Two files to keep together.** Whoever backs the server up copies both. With the record lost, nobody reads
+  anything until rights are given again; with an old record, people hold what they held then.
+- **Nobody asks the record in SQL through the server until the third pull request.** `#SQL{ }#` names things as the
+  model does, and the record is in no model. Until a query names what is deployed as the database does, whoever runs
+  the machine reads the file with DuckDB itself while the server is stopped.
+- **A record that cannot be opened stops the server's DuckDB for everybody,** by name. Nothing is guessed about who
+  may read what.
+- **The record only grows.** A right given and taken a thousand times is two thousand rows. At 500,000 rows it is
+  4 MB and a check is still 2.4 ms; nothing trims it.
+- **A kind of typed statement more in the compiler,** which one branch of the planner reads and nothing lowers, and
+  its row in one guard list. A `GRANT` that names a runtime the model does not have is refused in a query's words
+  ("runtime ... is not defined").
+
+**What it will not do,** beside the page's list: roles (above); a right on a whole schema, a right to add to or
+change a table or to make things in a schema (the second pull request, where `rights` first prints them); `GRANT` with
+several rights, several things or several accounts in one statement; `WITH GRANT OPTION`; a right by column or by row
+(a product's own filter does that); rights on Postgres or Snowflake, which are the database's.
+
+**The proof,** beside the page's: a right given holds at once and after the server starts again; a right taken is
+refused at once; the record says who gave and took each and in which order; anybody but the entitlements account is
+refused a `GRANT`, by the database's own refusal; `SELECT` on a function's name does not call it, and `EXECUTE` on a
+view's does not read it; a model whose connection names the record is refused by name (a catalog's name always
+holds its warehouse and its address, so it cannot be the record's, and DuckDB itself takes no second catalog of a
+name); a person's statement that names the record is refused.
+
+### What else the first pull request built
+
+**One pull request, not two.** The first pull request keeps entitlements. Without them it would refuse everybody
+everything: the steps it names could not pass (9.26 ends with a right given), and its tests, which give a right and
+then read, would be written twice.
+
+**The check (point 5)** is the warehouse's, now a library that both use. The connection itself asks it before it
+sends any text, as its guard (`com.legend.duckdb.check.PersonGuard`, which the binding's `DuckConnection` asks in the
+one place every text goes by), so nothing is sent past it whoever sends, and a refusal comes back as a database's
+does. DuckDB has no accounts and no hook that checks a name as it is resolved, so this is the place nearest to one.
+The guard's own questions to DuckDB (its parse of the text, a deployed function's text, its list of functions, and
+now the record's last change for a thing) are fixed texts with bound parameters and are in no plan: a check carried by
+what it checks guards only the plans that carry it. The run code sends only a plan's statements, as the charter says
+(`docs/TENET_CHARTER.md`, A3). It opens the record with the server's DuckDB and puts the guard on a person's
+connection as it opens, both session management; for that alone `tools/deps/core-layers.txt` lets `exec` reach
+`//duckdb:duckdb_check` and `ArchitectureTest.EXEC_MAY_REACH` names the package.
+
+**Who is asking (point 3)** is fixed on the connection as it opens by two statements of the guard's own, fixed texts
+with the person's name bound as a parameter, never written into SQL: DuckDB's `current_user` answers the person from
+then on, in a view or a function that they read too, and no statement that the check lets a person run changes it.
+
+**Two more records** move with the pull request, as for every new test file of lite's own grammar: the
+parser-equivalence ratchet takes a row for each of its two test files (`own_corpus.rejected`, 0 to 1 each).
+
+**One part of point 5 waits for the second pull request:** closing DuckDB itself off behind the check (no file,
+address or database but a load's folder, the server's catalogs and the record). The first pull request reads, and
+gives and takes rights; its check is the connection's guard. The review of #818 found no way past the check.
+
+### Amended 2027-01-02: a `GRANT` on the query's road, with no door of its own
+
+**Signed off:** the user, 2027-01-02: "I'm fine with everything on 818 except explain what --entitlements does and why
+we need that", asked "May I land pull request #818 on `main` as built, with a `GRANT` riding the ordinary query road
+instead of a door of its own?". What `--entitlements` does was explained to them after.
+
+Point 2 above said, as first signed, that a `GRANT` "has a door of its own, beside the one that carries a deploy and a
+load", and that each guard list naming the doors takes a row. Built so, it worked, and the one-seam scoreboard
+counted two more calls into hooks from outside their place: one into the server's runner and one into the result
+sink. Those pins rise only on the user's own word, and the goal is that they fall to none.
+
+What is built instead, and what point 2, the downsides and the proof above now say:
+
+- **A `GRANT` or a `REVOKE` that is a query's whole body is a statement of lite's SQL, as an `INSERT` there is.** The
+  compiler types it as itself (it means nothing in Pure, so it is translated to none), the planner plans it where it
+  plans a query, and the run code runs it where it runs a query, on a connection that may change the record. One
+  compiler, one planner, one run. One that is part of a query is refused where its SQL is read, as before.
+- **The server has no code for it.** The handler and its test of the request's words are removed, and nothing stands
+  in their place: the request is a query's.
+- **It answers its own word,** `GRANT` or `REVOKE`, as a database does, where the first build answered an empty
+  table.
+- **One guard list takes a row,** the register of the planner's classes, for the class that plans it. No hook, no
+  flag and no door is added, and no one-seam pin moves.
+- The database is the one a query of that runtime or deployment runs on, found as a query's is.
+
+### The order of work to version 1
+
+Version 1 is the five pull requests of "Tier and landing" above: at its end the desk's week is played through lite's
+server on its DuckDB, over Iceberg tables and over the server's own file, by a test that every pull request runs. The
+door that speaks Postgres's protocol, and roles, come after it. Each pull request lands on the user's yes. Where the
+work would leave this page, it stops: what stops no step of the 55 is one line in the piece's list of things for
+later, and what changes this page is put to the user first.
+
+1. **People, reading and entitlements** (#818), in this order: the record and its check; `SELECT` and `EXECUTE` as
+   two rights; `GRANT` and `REVOKE` planned and run on the query's road; the handler, the text file and the memory's
+   copy removed; the proof above; then continuous integration, one review, and the user's yes.
+2. **Deploy, load and refresh as the person.** It starts from the count of every statement that a deploy and a load
+   send (made on 2 January: 253 and 783 statements), tries to do without the kept text, and brings the user the list
+   of forms. It adds the rights to add to and change a table and to make things in a schema, and closes DuckDB off.
+3. **A query names what is deployed as the database does.**
+4. **The week as a test on every pull request,** over Iceberg tables.
+5. **The same week over the server's own file.**

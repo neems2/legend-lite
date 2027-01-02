@@ -131,6 +131,13 @@ public final class Parse {
         return dialect.parse(sql);
     }
 
+    /** The {@code GRANT} or the {@code REVOKE} that a {@code #SQL} island's text is, or null where it is neither: read
+     *  as the island's own statement is. */
+    public static SqlAst.@com.legend.base.Nullable Access sqlAccess(String sql) {
+        com.legend.base.RunScope.planning("parse a SQL island (phase C)");
+        return com.legend.protocol.sql.SqlParser.access(sql);
+    }
+
     /** A {@code #TS} island's query as its tree (an island's text, phase C): what {@code TsToPure} translates and the
      *  server's {@code jsonToTs} shows. */
     public static TsAst.Query tsIsland(String text) {
