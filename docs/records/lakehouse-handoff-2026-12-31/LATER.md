@@ -169,3 +169,9 @@ On `main` or in the seven steps. None stops one of the 55.
 - Three comments in the code say that legend-pure has no ModelJoin. A note of 29 December says that the pinned release has one
   (`ModelJoinProcessor.java`). The `pure` edition's checks rest on it.
 - More: `background/trial-2026-12-29.md`, `background/left-over-from-734.md`.
+- 2 January (the entitlements design). Roles: an account that people are members of, a second table of the record. None of the 55
+  steps needs one; after the five pull requests, on the owner's word.
+- 2 January (the entitlements design). Asking the record in SQL through the server (who may read what) waits for the third pull
+  request, where a query names a thing as the database does. Until then the file is read with DuckDB while the server is stopped.
+- 2 January (the entitlements design). A check asks the record once for each thing a statement names (about 2 ms each). All of a
+  statement's things could be asked in one question.
