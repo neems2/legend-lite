@@ -2213,6 +2213,8 @@ public final class Pure {
     // a Pure function in legend-engine (metaExtension.pure: $any->type().name->toOne()); a native here: an object's
     // class is asked of what its rows say, and no Type is made to name
     public static final NativeFunctionDefinition TYPE_NAME__ANY_1 = signature("native function meta::pure::functions::meta::typeName(any:meta::pure::metamodel::type::Any[1]):meta::pure::metamodel::type::String[1];");
+    // its sibling (metaExtension.pure: $any->type()->elementToPath()), a native for the same reason
+    public static final NativeFunctionDefinition TYPE_PATH__ANY_1 = signature("native function meta::pure::functions::meta::typePath(any:meta::pure::metamodel::type::Any[1]):meta::pure::metamodel::type::String[1];");
     public static final NativeFunctionDefinition WHEN_SUB_TYPE__ANY_1__T_1 = signature("native function meta::pure::functions::lang::whenSubType<T>(source:meta::pure::metamodel::type::Any[1], object:T[1]):T[0..1];");
     public static final NativeFunctionDefinition WHEN_SUB_TYPE__ANY_01__T_1 = signature("native function meta::pure::functions::lang::whenSubType<T>(source:meta::pure::metamodel::type::Any[0..1], object:T[1]):T[0..1];");
     public static final NativeFunctionDefinition WHEN_SUB_TYPE__ANY_MANY__T_1 = signature("native function meta::pure::functions::lang::whenSubType<T>(source:meta::pure::metamodel::type::Any[*], object:T[1]):T[*];");
@@ -3721,6 +3723,7 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_META_STEREOTYPE = com.legend.model.FunctionId.ofAll(STEREOTYPE__PROFILE_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_META_TYPE = com.legend.model.FunctionId.ofAll(TYPE__ANY_1);
     public static final List<com.legend.model.FunctionId> AT_META_TYPE_NAME = com.legend.model.FunctionId.ofAll(TYPE_NAME__ANY_1);
+    public static final List<com.legend.model.FunctionId> AT_META_TYPE_PATH = com.legend.model.FunctionId.ofAll(TYPE_PATH__ANY_1);
     public static final List<com.legend.model.FunctionId> AT_MULTIPLICITY_TO_ONE = com.legend.model.FunctionId.ofAll(TO_ONE__T_MANY, TO_ONE__T_MANY__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_MULTIPLICITY_TO_ONE_MANY = com.legend.model.FunctionId.ofAll(TO_ONE_MANY__T_MANY, TO_ONE_MANY__T_MANY__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_RELATION__RANGE = com.legend.model.FunctionId.ofAll(_RANGE__NUMBER_1__NUMBER_1, _RANGE__UNBOUNDED_1__NUMBER_1, _RANGE__NUMBER_1__UNBOUNDED_1, _RANGE__INT_1__DU_1__INT_1__DU_1, _RANGE__UNBOUNDED_1__INT_1__DU_1, _RANGE__INT_1__DU_1__UNBOUNDED_1, _RANGE__UNBOUNDED_1__UNBOUNDED_1);

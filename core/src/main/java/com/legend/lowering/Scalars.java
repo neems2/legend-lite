@@ -2334,6 +2334,12 @@ final class Scalars {
         RULES.put(com.legend.model.FunctionId.of(Pure.IN__ANY_0_1__ANY_MANY),
                 inOfOptionalRule(EqMember::in));
         RULES.put(com.legend.model.FunctionId.of(Pure.IN__ANY_1__ANY_MANY), EqMember::in);
+        for (com.legend.model.FunctionId f : Pure.AT_META_TYPE_NAME) {
+            RULES.put(f, Scalars::classOfAValue);
+        }
+        for (com.legend.model.FunctionId f : Pure.AT_META_TYPE_PATH) {
+            RULES.put(f, Scalars::classOfAValue);
+        }
         // a compatibility door's comparison is a function of its own with its own rule, in its own file (step 6B,
         // slice 7, 2026-11-28; until then both doors' tables named one rule for lite's functions, and the lowering
         // asked the table)
@@ -2367,10 +2373,39 @@ final class Scalars {
                 : new SqlExpr.Call(SqlFn.PLUS, List.of(e, new SqlExpr.IntLit(1)));
     }
 
-    /** {@code typeName} that reached here: an object's class is asked of what its rows say, which the resolver
-     *  answers where a record holds the object. Of any other value it is refused, never guessed from the type. */
+    /** The primitive types that have no type under them: a value of one is of no other. */
+    private static final java.util.Set<Type.Primitive> LEAVES = java.util.Set.of(Type.Primitive.STRING,
+            Type.Primitive.BOOLEAN, Type.Primitive.INTEGER, Type.Primitive.FLOAT, Type.Primitive.DECIMAL,
+            Type.Primitive.STRICT_DATE, Type.Primitive.DATE_TIME);
+
+    /** The path of the one class that every value of {@code type} is of, as Pure's {@code elementToPath} writes it:
+     *  an enumeration's, or that of a primitive with no type under it (a decimal of any size is a Decimal). Null
+     *  where a value's class is its own to say (an object's, a Number's, a Date's). */
+    static @com.legend.base.Nullable String classOfEvery(Type type) {
+        return type instanceof Type.EnumType values ? values.fqn()
+                : type instanceof Type.PrecisionDecimal ? Type.Primitive.DECIMAL.typeName()
+                : type instanceof Type.Primitive p && LEAVES.contains(p) ? p.typeName() : null;
+    }
+
+    /** {@code typeName} or {@code typePath} of a value whose type says its class: that class, by its name or its
+     *  path, wherever the value is there. The value is still read, so what it raises is raised and a value that is
+     *  not there has no class. */
+    private static SqlExpr classOfAValue(TypedNativeCall n, List<SqlExpr> args) {
+        String path = classOfEvery(n.args().get(0).info().type());
+        if (path == null) {
+            throw typeNameUnasked(n);
+        }
+        String written = Pure.AT_META_TYPE_PATH.contains(n.callee().id()) ? path : MixedEncoding.simpleName(path);
+        return new SqlExpr.Case(List.of(new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.IS_NOT_NULL, args.get(0)),
+                new SqlExpr.StringLit(written))), null, SqlExpr.Reason.USER);
+    }
+
+    /** {@code typeName} or {@code typePath} that reached here of a value whose type does not say its class: an
+     *  object's class is asked of what its rows say, which the resolver answers where a record holds the object. Of
+     *  any other value it is refused, never guessed from the type. */
     static NotImplementedException typeNameUnasked(TypedNativeCall n) {
-        return new NotImplementedException("typeName is answered of an object that a JSON record holds: of "
+        return new NotImplementedException((Pure.AT_META_TYPE_PATH.contains(n.callee().id()) ? "typePath" : "typeName")
+                + " is answered of an object that a JSON record holds: of "
                 + n.args().get(0).info().type() + " it is not supported yet");
     }
 

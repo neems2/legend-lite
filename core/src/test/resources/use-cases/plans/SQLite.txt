@@ -1,1 +1,2 @@
 serializer-options	DialectCapability: nested checked defects reached a dialect without list lambdas	SC/chk_plain SC/chk_callN SC/chk_callE SC/chk_callB
+type-names	DialectCapability: a Decimal's arithmetic (TIMES) reached SQLite, which holds no exact decimal (a de	D/ofADecimalWorkedOut
