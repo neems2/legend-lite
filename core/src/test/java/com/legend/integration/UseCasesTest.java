@@ -116,7 +116,9 @@ class UseCasesTest {
                 .collect(Collectors.joining("\n"));
         String listed;
         try (InputStream in = UseCasesTest.class.getResourceAsStream("/use-cases/KNOWN.txt")) {
-            listed = new String(Objects.requireNonNull(in).readAllBytes(), StandardCharsets.UTF_8).strip();
+            // the file's last line break alone: a line cut at a space ends in one
+            listed = new String(Objects.requireNonNull(in).readAllBytes(), StandardCharsets.UTF_8)
+                    .replaceFirst("\\n$", "");
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
