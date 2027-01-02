@@ -482,6 +482,73 @@ What is built instead, and what point 2, the downsides and the proof above now s
   flag and no door is added, and no one-seam pin moves.
 - The database is the one a query of that runtime or deployment runs on, found as a query's is.
 
+### Asked 2027-01-02, not signed: what a deploy and a load send, and how each statement is checked
+
+**Not signed.** Put to the user with the second pull request: "May a deploy and a load send these forms of statement
+on the server's DuckDB, each checked as below?"
+
+The second pull request ran a deploy and a load through the server's call for commands, on its DuckDB over Iceberg
+tables, with the check writing down each statement and refusing none: 68 statements (45 of the deploy, 23 of the
+load). They are of the forms below, and the list of point 5 now holds them. A statement in none of them is checked as
+a read, which refuses whatever is not one.
+
+| What is sent | What its account needs |
+|---|---|
+| A read | `SELECT` on each table and view it names, `EXECUTE` on each function |
+| `SET VARIABLE` of one of four names lite uses | what its value reads |
+| The session's own temporary tables (`__made`, `__landed_<n>`, `__batch`): made, filled, dropped | what fills one reads |
+| `CREATE SCHEMA IF NOT EXISTS` | `CREATE` on the schema |
+| `CREATE TABLE IF NOT EXISTS` with columns and their types alone; `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` | `CREATE` on its schema |
+| `CREATE OR REPLACE VIEW ... AS` a read; `CREATE OR REPLACE MACRO ... AS TABLE` a read; `COMMENT ON` one; `DROP` of a view, a function or a table | `CREATE` on its schema, and what the read names |
+| `INSERT INTO` a table, its columns named, from a read | `INSERT` on the table, and what the read names |
+| `UPDATE` of a table by an alias, with `SET` and `WHERE` | `UPDATE` on the table; `SELECT` on it, and on whatever its values and its condition read |
+| The joining of an Iceberg table's small files after a load | `INSERT` on the table |
+| Several of these between `BEGIN TRANSACTION` and `COMMIT` or `ROLLBACK` | each statement's own |
+
+**What these statements read that a reader's do not.**
+
+- **DuckDB's own lists of what is there** (`duckdb_tables()`, `duckdb_views()`, `duckdb_functions()`,
+  `duckdb_columns()`). Each is given like any function, `EXECUTE` on its name, and `rights` prints the line.
+- **What a thing's columns are** (`DESCRIBE` of a table, a view or a read). It needs `SELECT` on what it names.
+- **The session's own temporary tables,** by their bare names. Nothing that lasts may be made with one of those
+  names.
+- **A load's file.** The file is the statement's parameter, which the server binds to the file that the account sent
+  it. A statement that names a file itself is refused.
+- **A text kept in a variable and run** (`query(getvariable(...))`). Doing without it was tried and it stays: a
+  deploy asks a table that may not be there yet whether it is as its model declares it, and on a catalog the other
+  way (make the tables first, then ask) would leave tables behind a deploy that is then refused. Only two variables'
+  texts are run. The text is read back on the connection, as the statement that runs it is about to run, and checked
+  as the read it is: a text that reads what the account may not is refused there.
+
+**Each statement of a text of several is checked as it is about to run,** and sent by itself. A deploy keeps a text
+in one statement and runs it in the next of the same text, so a check of the whole text before any of it ran would
+check the text that the variable held before. The server's DuckDB is told each statement alone, so it runs what was
+checked and no more.
+
+**`rights` prints this database's lists.** The deploying account: `CREATE` on each schema, `EXECUTE` on the four
+lists, `SELECT` on each table and on each view it makes (there are no owners here, so a deploy that asks what it made
+before needs the right like anybody). Each loading account: `EXECUTE` on the list of tables, and `SELECT`, `INSERT`
+and `UPDATE` on its ingest's tables as each is used. A loading account has no `CREATE`, so it makes nothing lasting
+(9.3), and a load's record says who ran it by the name in their ticket (9.12).
+
+**The downsides.**
+
+- **A view reads what its maker could read on the day it was made.** The maker's right to the tables under a view is
+  checked as the view is made, and a reader's right is to the view. Taking the maker's right away afterwards stops
+  the next deploy, and not the view. On Postgres the view would stop too.
+- **A statement refused in the middle of a text leaves the ones before it run,** inside the transaction that the text
+  opened. The connection then closes and DuckDB undoes them. Before, a refused text ran none of itself. On a catalog
+  nothing changes: its tables are made outside such texts, after everything has been asked.
+- **One more question of the database for each kept text that is run,** and the record is asked for each statement
+  of a deploy and a load as it is for a read.
+- **`DELETE` is a right that nothing uses yet.** Only a load into the server's own file sends one: its form comes with
+  the fifth pull request.
+
+**The proof:** a deploy and a load sent to the server by accounts that hold exactly their lists, and refused before;
+the loading account refused a deploy and the deploying account refused a load; the load's record naming its account;
+each form held to its head and its one read; a text set and run inside one text refused by what it reads; a file
+named in a statement refused.
+
 ### The order of work to version 1
 
 Version 1 is the five pull requests of "Tier and landing" above: at its end the desk's week is played through lite's
@@ -495,7 +562,8 @@ later, and what changes this page is put to the user first.
    copy removed; the proof above; then continuous integration, one review, and the user's yes.
 2. **Deploy, load and refresh as the person.** It starts from the count of every statement that a deploy and a load
    send (made on 2 January: 253 and 783 statements), tries to do without the kept text, and brings the user the list
-   of forms. It adds the rights to add to and change a table and to make things in a schema, and closes DuckDB off.
+   of forms (the section above, asked and not signed). It adds the rights to add to and change a table and to make
+   things in a schema, and closes DuckDB off.
 3. **A query names what is deployed as the database does.**
 4. **The week as a test on every pull request,** over Iceberg tables.
 5. **The same week over the server's own file.**
