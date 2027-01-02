@@ -1,0 +1,320 @@
+###Pure
+Class <<temporal.businesstemporal>> dat::V { name: String[1]; }
+Class <<temporal.businesstemporal>> dat::O { name: String[1]; vehicle: dat::V[1]; }
+Class <<temporal.businesstemporal>> dat::T { who: String[1]; car: String[1]; }
+Class dat::N { who: String[1]; car: String[1]; }
+Class dat::L { who: String[1]; cars: String[*]; }
+Class dat::D { who: String[1]; on: Date[1]; }
+Class <<temporal.businesstemporal>> dat::TV { name: String[1]; }
+Class <<temporal.businesstemporal>> dat::TO { who: String[1]; vehicle: dat::TV[1]; }
+Class <<temporal.businesstemporal>> datnone::V { name: String[1]; }
+Class <<temporal.businesstemporal>> datnone::O { name: String[1]; vehicle: datnone::V[1]; }
+Class <<temporal.businesstemporal>> datnone::T { who: String[1]; car: String[1]; }
+Class datnone::N { who: String[1]; car: String[1]; }
+Class datnone::L { who: String[1]; cars: String[*]; }
+Class datnone::D { who: String[1]; on: Date[1]; }
+Class <<temporal.businesstemporal>> datnone::TV { name: String[1]; }
+Class <<temporal.businesstemporal>> datnone::TO { who: String[1]; vehicle: datnone::TV[1]; }
+Class <<temporal.businesstemporal>> dattwo::V { name: String[1]; }
+Class <<temporal.businesstemporal>> dattwo::O { name: String[1]; vehicle: dattwo::V[1]; }
+Class <<temporal.businesstemporal>> dattwo::T { who: String[1]; car: String[1]; }
+Class dattwo::N { who: String[1]; car: String[1]; }
+Class dattwo::L { who: String[1]; cars: String[*]; }
+Class dattwo::D { who: String[1]; on: Date[1]; }
+Class <<temporal.businesstemporal>> dattwo::TV { name: String[1]; }
+Class <<temporal.businesstemporal>> dattwo::TO { who: String[1]; vehicle: dattwo::TV[1]; }
+Class <<temporal.businesstemporal>> datplain::V { name: String[1]; }
+Class <<temporal.businesstemporal>> datplain::O { name: String[1]; vehicle: datplain::V[1]; }
+Class <<temporal.businesstemporal>> datplain::T { who: String[1]; car: String[1]; }
+Class datplain::N { who: String[1]; car: String[1]; }
+Class datplain::L { who: String[1]; cars: String[*]; }
+Class datplain::D { who: String[1]; on: Date[1]; }
+Class <<temporal.businesstemporal>> datplain::TV { name: String[1]; }
+Class <<temporal.businesstemporal>> datplain::TO { who: String[1]; vehicle: datplain::TV[1]; }
+Class <<temporal.businesstemporal>> drootother::V { name: String[1]; }
+Class <<temporal.businesstemporal>> drootother::O { name: String[1]; vehicle: drootother::V[1]; }
+Class <<temporal.businesstemporal>> drootother::T { who: String[1]; car: String[1]; }
+Class drootother::N { who: String[1]; car: String[1]; }
+Class drootother::L { who: String[1]; cars: String[*]; }
+Class drootother::D { who: String[1]; on: Date[1]; }
+Class <<temporal.businesstemporal>> drootother::TV { name: String[1]; }
+Class <<temporal.businesstemporal>> drootother::TO { who: String[1]; vehicle: drootother::TV[1]; }
+Class <<temporal.businesstemporal>> drootversions::V { name: String[1]; }
+Class <<temporal.businesstemporal>> drootversions::O { name: String[1]; vehicle: drootversions::V[1]; }
+Class <<temporal.businesstemporal>> drootversions::T { who: String[1]; car: String[1]; }
+Class drootversions::N { who: String[1]; car: String[1]; }
+Class drootversions::L { who: String[1]; cars: String[*]; }
+Class drootversions::D { who: String[1]; on: Date[1]; }
+Class <<temporal.businesstemporal>> drootversions::TV { name: String[1]; }
+Class <<temporal.businesstemporal>> drootversions::TO { who: String[1]; vehicle: drootversions::TV[1]; }
+Class <<temporal.businesstemporal>> drootrange::V { name: String[1]; }
+Class <<temporal.businesstemporal>> drootrange::O { name: String[1]; vehicle: drootrange::V[1]; }
+Class <<temporal.businesstemporal>> drootrange::T { who: String[1]; car: String[1]; }
+Class drootrange::N { who: String[1]; car: String[1]; }
+Class drootrange::L { who: String[1]; cars: String[*]; }
+Class drootrange::D { who: String[1]; on: Date[1]; }
+Class <<temporal.businesstemporal>> drootrange::TV { name: String[1]; }
+Class <<temporal.businesstemporal>> drootrange::TO { who: String[1]; vehicle: drootrange::TV[1]; }
+Class <<temporal.businesstemporal>> drootdate::V { name: String[1]; }
+Class <<temporal.businesstemporal>> drootdate::O { name: String[1]; vehicle: drootdate::V[1]; }
+Class <<temporal.businesstemporal>> drootdate::T { who: String[1]; car: String[1]; }
+Class drootdate::N { who: String[1]; car: String[1]; }
+Class drootdate::L { who: String[1]; cars: String[*]; }
+Class drootdate::D { who: String[1]; on: Date[1]; }
+Class <<temporal.businesstemporal>> drootdate::TV { name: String[1]; }
+Class <<temporal.businesstemporal>> drootdate::TO { who: String[1]; vehicle: drootdate::TV[1]; }
+Class <<temporal.businesstemporal>> down::V { name: String[1]; }
+Class <<temporal.businesstemporal>> down::O { name: String[1]; vehicle: down::V[1]; }
+Class <<temporal.businesstemporal>> down::T { who: String[1]; car: String[1]; }
+Class down::N { who: String[1]; car: String[1]; }
+Class down::L { who: String[1]; cars: String[*]; }
+Class down::D { who: String[1]; on: Date[1]; }
+Class <<temporal.businesstemporal>> down::TV { name: String[1]; }
+Class <<temporal.businesstemporal>> down::TO { who: String[1]; vehicle: down::TV[1]; }
+Class <<temporal.businesstemporal>> dundated::V { name: String[1]; }
+Class <<temporal.businesstemporal>> dundated::O { name: String[1]; vehicle: dundated::V[1]; }
+Class <<temporal.businesstemporal>> dundated::T { who: String[1]; car: String[1]; }
+Class dundated::N { who: String[1]; car: String[1]; }
+Class dundated::L { who: String[1]; cars: String[*]; }
+Class dundated::D { who: String[1]; on: Date[1]; }
+Class <<temporal.businesstemporal>> dundated::TV { name: String[1]; }
+Class <<temporal.businesstemporal>> dundated::TO { who: String[1]; vehicle: dundated::TV[1]; }
+Class <<temporal.businesstemporal>> dversions::V { name: String[1]; }
+Class <<temporal.businesstemporal>> dversions::O { name: String[1]; vehicle: dversions::V[1]; }
+Class <<temporal.businesstemporal>> dversions::T { who: String[1]; car: String[1]; }
+Class dversions::N { who: String[1]; car: String[1]; }
+Class dversions::L { who: String[1]; cars: String[*]; }
+Class dversions::D { who: String[1]; on: Date[1]; }
+Class <<temporal.businesstemporal>> dversions::TV { name: String[1]; }
+Class <<temporal.businesstemporal>> dversions::TO { who: String[1]; vehicle: dversions::TV[1]; }
+Class <<temporal.businesstemporal>> drange::V { name: String[1]; }
+Class <<temporal.businesstemporal>> drange::O { name: String[1]; vehicle: drange::V[1]; }
+Class <<temporal.businesstemporal>> drange::T { who: String[1]; car: String[1]; }
+Class drange::N { who: String[1]; car: String[1]; }
+Class drange::L { who: String[1]; cars: String[*]; }
+Class drange::D { who: String[1]; on: Date[1]; }
+Class <<temporal.businesstemporal>> drange::TV { name: String[1]; }
+Class <<temporal.businesstemporal>> drange::TO { who: String[1]; vehicle: drange::TV[1]; }
+Class <<temporal.businesstemporal>> drangelate::V { name: String[1]; }
+Class <<temporal.businesstemporal>> drangelate::O { name: String[1]; vehicle: drangelate::V[1]; }
+Class <<temporal.businesstemporal>> drangelate::T { who: String[1]; car: String[1]; }
+Class drangelate::N { who: String[1]; car: String[1]; }
+Class drangelate::L { who: String[1]; cars: String[*]; }
+Class drangelate::D { who: String[1]; on: Date[1]; }
+Class <<temporal.businesstemporal>> drangelate::TV { name: String[1]; }
+Class <<temporal.businesstemporal>> drangelate::TO { who: String[1]; vehicle: drangelate::TV[1]; }
+Class <<temporal.businesstemporal>> dsrcdate::V { name: String[1]; }
+Class <<temporal.businesstemporal>> dsrcdate::O { name: String[1]; vehicle: dsrcdate::V[1]; }
+Class <<temporal.businesstemporal>> dsrcdate::T { who: String[1]; car: String[1]; }
+Class dsrcdate::N { who: String[1]; car: String[1]; }
+Class dsrcdate::L { who: String[1]; cars: String[*]; }
+Class dsrcdate::D { who: String[1]; on: Date[1]; }
+Class <<temporal.businesstemporal>> dsrcdate::TV { name: String[1]; }
+Class <<temporal.businesstemporal>> dsrcdate::TO { who: String[1]; vehicle: dsrcdate::TV[1]; }
+Class <<temporal.businesstemporal>> dnested::V { name: String[1]; }
+Class <<temporal.businesstemporal>> dnested::O { name: String[1]; vehicle: dnested::V[1]; }
+Class <<temporal.businesstemporal>> dnested::T { who: String[1]; car: String[1]; }
+Class dnested::N { who: String[1]; car: String[1]; }
+Class dnested::L { who: String[1]; cars: String[*]; }
+Class dnested::D { who: String[1]; on: Date[1]; }
+Class <<temporal.businesstemporal>> dnested::TV { name: String[1]; }
+Class <<temporal.businesstemporal>> dnested::TO { who: String[1]; vehicle: dnested::TV[1]; }
+Class <<temporal.businesstemporal>> dnestedother::V { name: String[1]; }
+Class <<temporal.businesstemporal>> dnestedother::O { name: String[1]; vehicle: dnestedother::V[1]; }
+Class <<temporal.businesstemporal>> dnestedother::T { who: String[1]; car: String[1]; }
+Class dnestedother::N { who: String[1]; car: String[1]; }
+Class dnestedother::L { who: String[1]; cars: String[*]; }
+Class dnestedother::D { who: String[1]; on: Date[1]; }
+Class <<temporal.businesstemporal>> dnestedother::TV { name: String[1]; }
+Class <<temporal.businesstemporal>> dnestedother::TO { who: String[1]; vehicle: dnestedother::TV[1]; }
+Class <<temporal.businesstemporal>> dnestedat::V { name: String[1]; }
+Class <<temporal.businesstemporal>> dnestedat::O { name: String[1]; vehicle: dnestedat::V[1]; }
+Class <<temporal.businesstemporal>> dnestedat::T { who: String[1]; car: String[1]; }
+Class dnestedat::N { who: String[1]; car: String[1]; }
+Class dnestedat::L { who: String[1]; cars: String[*]; }
+Class dnestedat::D { who: String[1]; on: Date[1]; }
+Class <<temporal.businesstemporal>> dnestedat::TV { name: String[1]; }
+Class <<temporal.businesstemporal>> dnestedat::TO { who: String[1]; vehicle: dnestedat::TV[1]; }
+Class <<temporal.businesstemporal>> dnestedatother::V { name: String[1]; }
+Class <<temporal.businesstemporal>> dnestedatother::O { name: String[1]; vehicle: dnestedatother::V[1]; }
+Class <<temporal.businesstemporal>> dnestedatother::T { who: String[1]; car: String[1]; }
+Class dnestedatother::N { who: String[1]; car: String[1]; }
+Class dnestedatother::L { who: String[1]; cars: String[*]; }
+Class dnestedatother::D { who: String[1]; on: Date[1]; }
+Class <<temporal.businesstemporal>> dnestedatother::TV { name: String[1]; }
+Class <<temporal.businesstemporal>> dnestedatother::TO { who: String[1]; vehicle: dnestedatother::TV[1]; }
+Class <<temporal.businesstemporal>> dnestedversions::V { name: String[1]; }
+Class <<temporal.businesstemporal>> dnestedversions::O { name: String[1]; vehicle: dnestedversions::V[1]; }
+Class <<temporal.businesstemporal>> dnestedversions::T { who: String[1]; car: String[1]; }
+Class dnestedversions::N { who: String[1]; car: String[1]; }
+Class dnestedversions::L { who: String[1]; cars: String[*]; }
+Class dnestedversions::D { who: String[1]; on: Date[1]; }
+Class <<temporal.businesstemporal>> dnestedversions::TV { name: String[1]; }
+Class <<temporal.businesstemporal>> dnestedversions::TO { who: String[1]; vehicle: dnestedversions::TV[1]; }
+###Mapping
+Mapping dat::M ( *dat::T: Pure { ~src dat::O who: $src.name, car: $src.vehicle(%2020-10-15).name } )
+Mapping datnone::M ( *datnone::T: Pure { ~src datnone::O who: $src.name, car: $src.vehicle(%2020-10-15).name } )
+Mapping dattwo::M ( *dattwo::T: Pure { ~src dattwo::O who: $src.name, car: $src.vehicle(%2020-10-15).name } )
+Mapping datplain::M ( *datplain::T: Pure { ~src datplain::O who: $src.name, car: $src.vehicle(%2020-10-15).name } )
+Mapping drootother::M ( *drootother::T: Pure { ~src drootother::O who: $src.name, car: $src.vehicle(%2020-10-15).name } )
+Mapping drootversions::M ( *drootversions::T: Pure { ~src drootversions::O who: $src.name, car: $src.vehicle(%2020-10-15).name } )
+Mapping drootrange::M ( *drootrange::T: Pure { ~src drootrange::O who: $src.name, car: $src.vehicle(%2020-10-15).name } )
+Mapping drootdate::M ( *drootdate::T: Pure { ~src drootdate::O who: $src.name, car: $src.vehicle(%2020-10-15).name } )
+Mapping down::M ( *down::T: Pure { ~src down::O who: $src.name, car: $src.vehicle.name } )
+Mapping dundated::M ( *dundated::N: Pure { ~src dundated::O who: $src.name, car: $src.vehicle(%2020-10-15).name } )
+Mapping dversions::M ( *dversions::L: Pure { ~src dversions::O who: $src.name, cars: $src.vehicleAllVersions.name } )
+Mapping drange::M ( *drange::L: Pure { ~src drange::O who: $src.name, cars: $src.vehicleAllVersionsInRange(%2020-10-14, %2020-10-15).name } )
+Mapping drangelate::M ( *drangelate::L: Pure { ~src drangelate::O who: $src.name, cars: $src.vehicleAllVersionsInRange(%2020-10-15, %2020-10-31).name } )
+Mapping dsrcdate::M ( *dsrcdate::D: Pure { ~src dsrcdate::O who: $src.name, on: $src.businessDate } )
+Mapping dnested::M ( *dnested::TO: Pure { ~src dnested::O who: $src.name, vehicle: $src.vehicleAllVersions } *dnested::TV: Pure { ~src dnested::V name: $src.name } )
+Mapping dnestedother::M ( *dnestedother::TO: Pure { ~src dnestedother::O who: $src.name, vehicle: $src.vehicleAllVersions } *dnestedother::TV: Pure { ~src dnestedother::V name: $src.name } )
+Mapping dnestedat::M ( *dnestedat::TO: Pure { ~src dnestedat::O who: $src.name, vehicle: $src.vehicle(%2020-10-15) } *dnestedat::TV: Pure { ~src dnestedat::V name: $src.name } )
+Mapping dnestedatother::M ( *dnestedatother::TO: Pure { ~src dnestedatother::O who: $src.name, vehicle: $src.vehicle(%2020-10-15) } *dnestedatother::TV: Pure { ~src dnestedatother::V name: $src.name } )
+Mapping dnestedversions::M ( *dnestedversions::TO: Pure { ~src dnestedversions::O who: $src.name, vehicle: $src.vehicleAllVersions } *dnestedversions::TV: Pure { ~src dnestedversions::V name: $src.name } )
+###Runtime
+Runtime dat::R { mappings: [ dat::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: dat::O; url: 'data:application/json,[{"businessDate":"2020-10-15","name":"Ram","vehicleAllVersions":[{"name":"A","businessDate":"2020-10-14"},{"name":"B","businessDate":"2020-10-15"}]}]'; } }# ] ]; }
+Runtime datnone::R { mappings: [ datnone::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: datnone::O; url: 'data:application/json,[{"businessDate":"2020-10-15","name":"Ram","vehicleAllVersions":[{"name":"A","businessDate":"2020-10-14"}]}]'; } }# ] ]; }
+Runtime dattwo::R { mappings: [ dattwo::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: dattwo::O; url: 'data:application/json,[{"businessDate":"2020-10-15","name":"Ram","vehicleAllVersions":[{"name":"A","businessDate":"2020-10-15"},{"name":"B","businessDate":"2020-10-15"}]}]'; } }# ] ]; }
+Runtime datplain::R { mappings: [ datplain::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: datplain::O; url: 'data:application/json,[{"businessDate":"2020-10-15","name":"Ram","vehicle":{"name":"P","businessDate":"2020-10-15"}}]'; } }# ] ]; }
+Runtime drootother::R { mappings: [ drootother::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: drootother::O; url: 'data:application/json,[{"businessDate":"2020-10-15","name":"Ram","vehicleAllVersions":[{"name":"A","businessDate":"2020-10-14"},{"name":"B","businessDate":"2020-10-15"}]},{"businessDate":"2020-10-14","name":"Old","vehicleAllVersions":[{"name":"C","businessDate":"2020-10-14"},{"name":"D","businessDate":"2020-10-15"}]}]'; } }# ] ]; }
+Runtime drootversions::R { mappings: [ drootversions::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: drootversions::O; url: 'data:application/json,[{"businessDate":"2020-10-15","name":"Ram","vehicleAllVersions":[{"name":"A","businessDate":"2020-10-14"},{"name":"B","businessDate":"2020-10-15"}]},{"businessDate":"2020-10-14","name":"Old","vehicleAllVersions":[{"name":"C","businessDate":"2020-10-14"},{"name":"D","businessDate":"2020-10-15"}]}]'; } }# ] ]; }
+Runtime drootrange::R { mappings: [ drootrange::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: drootrange::O; url: 'data:application/json,[{"businessDate":"2020-10-15","name":"Ram","vehicleAllVersions":[{"name":"A","businessDate":"2020-10-14"},{"name":"B","businessDate":"2020-10-15"}]},{"businessDate":"2020-10-14","name":"Old","vehicleAllVersions":[{"name":"C","businessDate":"2020-10-14"},{"name":"D","businessDate":"2020-10-15"}]}]'; } }# ] ]; }
+Runtime drootdate::R { mappings: [ drootdate::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: drootdate::O; url: 'data:application/json,[{"businessDate":"2020-10-15","name":"Ram","vehicleAllVersions":[{"name":"A","businessDate":"2020-10-14"},{"name":"B","businessDate":"2020-10-15"}]},{"businessDate":"2020-10-14","name":"Old","vehicleAllVersions":[{"name":"C","businessDate":"2020-10-14"},{"name":"D","businessDate":"2020-10-15"}]}]'; } }# ] ]; }
+Runtime down::R { mappings: [ down::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: down::O; url: 'data:application/json,[{"businessDate":"2020-10-15","name":"Ram","vehicleAllVersions":[{"name":"A","businessDate":"2020-10-14"},{"name":"B","businessDate":"2020-10-15"}]},{"businessDate":"2020-10-14","name":"Old","vehicleAllVersions":[{"name":"C","businessDate":"2020-10-14"},{"name":"D","businessDate":"2020-10-15"}]}]'; } }# ] ]; }
+Runtime dundated::R { mappings: [ dundated::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: dundated::O; url: 'data:application/json,[{"businessDate":"2020-10-15","name":"Ram","vehicleAllVersions":[{"name":"A","businessDate":"2020-10-14"},{"name":"B","businessDate":"2020-10-15"}]}]'; } }# ] ]; }
+Runtime dversions::R { mappings: [ dversions::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: dversions::O; url: 'data:application/json,[{"businessDate":"2020-10-15","name":"Ram","vehicleAllVersions":[{"name":"A","businessDate":"2020-10-14"},{"name":"B","businessDate":"2020-10-15"}]}]'; } }# ] ]; }
+Runtime drange::R { mappings: [ drange::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: drange::O; url: 'data:application/json,[{"businessDate":"2020-10-15","name":"Ram","vehicleAllVersions":[{"name":"A","businessDate":"2020-10-14"},{"name":"B","businessDate":"2020-10-15"}]}]'; } }# ] ]; }
+Runtime drangelate::R { mappings: [ drangelate::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: drangelate::O; url: 'data:application/json,[{"businessDate":"2020-10-15","name":"Ram","vehicleAllVersions":[{"name":"A","businessDate":"2020-10-14"},{"name":"B","businessDate":"2020-10-15"}]}]'; } }# ] ]; }
+Runtime dsrcdate::R { mappings: [ dsrcdate::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: dsrcdate::O; url: 'data:application/json,[{"businessDate":"2020-10-15","name":"Ram","vehicleAllVersions":[{"name":"A","businessDate":"2020-10-14"},{"name":"B","businessDate":"2020-10-15"}]},{"businessDate":"2020-10-14","name":"Old","vehicleAllVersions":[{"name":"C","businessDate":"2020-10-14"},{"name":"D","businessDate":"2020-10-15"}]}]'; } }# ] ]; }
+Runtime dnested::R { mappings: [ dnested::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: dnested::O; url: 'data:application/json,[{"businessDate":"2020-10-15","name":"Ram","vehicleAllVersions":[{"name":"A","businessDate":"2020-10-14"},{"name":"B","businessDate":"2020-10-15"}]}]'; } }# ] ]; }
+Runtime dnestedother::R { mappings: [ dnestedother::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: dnestedother::O; url: 'data:application/json,[{"businessDate":"2020-10-15","name":"Ram","vehicleAllVersions":[{"name":"A","businessDate":"2020-10-14"},{"name":"B","businessDate":"2020-10-15"}]}]'; } }# ] ]; }
+Runtime dnestedat::R { mappings: [ dnestedat::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: dnestedat::O; url: 'data:application/json,[{"businessDate":"2020-10-15","name":"Ram","vehicleAllVersions":[{"name":"A","businessDate":"2020-10-14"},{"name":"B","businessDate":"2020-10-15"}]}]'; } }# ] ]; }
+Runtime dnestedatother::R { mappings: [ dnestedatother::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: dnestedatother::O; url: 'data:application/json,[{"businessDate":"2020-10-15","name":"Ram","vehicleAllVersions":[{"name":"A","businessDate":"2020-10-14"},{"name":"B","businessDate":"2020-10-15"}]}]'; } }# ] ]; }
+Runtime dnestedversions::R { mappings: [ dnestedversions::M ]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: dnestedversions::O; url: 'data:application/json,[{"businessDate":"2020-10-15","name":"Ram","vehicleAllVersions":[{"name":"A","businessDate":"2020-10-14"},{"name":"B","businessDate":"2020-10-15"}]}]'; } }# ] ]; }
+###Service
+Service demo::S_at
+{
+  pattern: '/demo/at';
+  documentation: 'x';
+  execution: Single { query: |dat::T.all(%2020-10-15)->graphFetch(#{dat::T{who, car}}#)->serialize(#{dat::T{who, car}}#); mapping: dat::M; runtime: dat::R; }
+  testSuites: [ s_at: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_atnone
+{
+  pattern: '/demo/atnone';
+  documentation: 'x';
+  execution: Single { query: |datnone::T.all(%2020-10-15)->graphFetch(#{datnone::T{who, car}}#)->serialize(#{datnone::T{who, car}}#); mapping: datnone::M; runtime: datnone::R; }
+  testSuites: [ s_atnone: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_attwo
+{
+  pattern: '/demo/attwo';
+  documentation: 'x';
+  execution: Single { query: |dattwo::T.all(%2020-10-15)->graphFetch(#{dattwo::T{who, car}}#)->serialize(#{dattwo::T{who, car}}#); mapping: dattwo::M; runtime: dattwo::R; }
+  testSuites: [ s_attwo: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_atplain
+{
+  pattern: '/demo/atplain';
+  documentation: 'x';
+  execution: Single { query: |datplain::T.all(%2020-10-15)->graphFetch(#{datplain::T{who, car}}#)->serialize(#{datplain::T{who, car}}#); mapping: datplain::M; runtime: datplain::R; }
+  testSuites: [ s_atplain: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_rootother
+{
+  pattern: '/demo/rootother';
+  documentation: 'x';
+  execution: Single { query: |drootother::T.all(%2020-10-14)->graphFetch(#{drootother::T{who, car}}#)->serialize(#{drootother::T{who, car}}#); mapping: drootother::M; runtime: drootother::R; }
+  testSuites: [ s_rootother: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_rootversions
+{
+  pattern: '/demo/rootversions';
+  documentation: 'x';
+  execution: Single { query: |drootversions::T.allVersions()->graphFetch(#{drootversions::T{who, car}}#)->serialize(#{drootversions::T{who, car}}#); mapping: drootversions::M; runtime: drootversions::R; }
+  testSuites: [ s_rootversions: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_rootdate
+{
+  pattern: '/demo/rootdate';
+  documentation: 'x';
+  execution: Single { query: |drootdate::T.all(%2020-10-14)->graphFetch(#{drootdate::T{who, businessDate}}#)->serialize(#{drootdate::T{who, businessDate}}#); mapping: drootdate::M; runtime: drootdate::R; }
+  testSuites: [ s_rootdate: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_own
+{
+  pattern: '/demo/own';
+  documentation: 'x';
+  execution: Single { query: |down::T.all(%2020-10-15)->graphFetch(#{down::T{who, car}}#)->serialize(#{down::T{who, car}}#); mapping: down::M; runtime: down::R; }
+  testSuites: [ s_own: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_undated
+{
+  pattern: '/demo/undated';
+  documentation: 'x';
+  execution: Single { query: |dundated::N.all()->graphFetch(#{dundated::N{who, car}}#)->serialize(#{dundated::N{who, car}}#); mapping: dundated::M; runtime: dundated::R; }
+  testSuites: [ s_undated: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_versions
+{
+  pattern: '/demo/versions';
+  documentation: 'x';
+  execution: Single { query: |dversions::L.all()->graphFetch(#{dversions::L{who, cars}}#)->serialize(#{dversions::L{who, cars}}#); mapping: dversions::M; runtime: dversions::R; }
+  testSuites: [ s_versions: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_range
+{
+  pattern: '/demo/range';
+  documentation: 'x';
+  execution: Single { query: |drange::L.all()->graphFetch(#{drange::L{who, cars}}#)->serialize(#{drange::L{who, cars}}#); mapping: drange::M; runtime: drange::R; }
+  testSuites: [ s_range: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_rangelate
+{
+  pattern: '/demo/rangelate';
+  documentation: 'x';
+  execution: Single { query: |drangelate::L.all()->graphFetch(#{drangelate::L{who, cars}}#)->serialize(#{drangelate::L{who, cars}}#); mapping: drangelate::M; runtime: drangelate::R; }
+  testSuites: [ s_rangelate: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_srcdate
+{
+  pattern: '/demo/srcdate';
+  documentation: 'x';
+  execution: Single { query: |dsrcdate::D.all()->graphFetch(#{dsrcdate::D{who, on}}#)->serialize(#{dsrcdate::D{who, on}}#); mapping: dsrcdate::M; runtime: dsrcdate::R; }
+  testSuites: [ s_srcdate: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_nested
+{
+  pattern: '/demo/nested';
+  documentation: 'x';
+  execution: Single { query: |dnested::TO.all(%2020-10-15)->graphFetch(#{dnested::TO{who, vehicle(%2020-10-15){name}}}#)->serialize(#{dnested::TO{who, vehicle(%2020-10-15){name}}}#); mapping: dnested::M; runtime: dnested::R; }
+  testSuites: [ s_nested: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_nestedother
+{
+  pattern: '/demo/nestedother';
+  documentation: 'x';
+  execution: Single { query: |dnestedother::TO.all(%2020-10-15)->graphFetch(#{dnestedother::TO{who, vehicle(%2020-10-14){name}}}#)->serialize(#{dnestedother::TO{who, vehicle(%2020-10-14){name}}}#); mapping: dnestedother::M; runtime: dnestedother::R; }
+  testSuites: [ s_nestedother: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_nestedat
+{
+  pattern: '/demo/nestedat';
+  documentation: 'x';
+  execution: Single { query: |dnestedat::TO.all(%2020-10-15)->graphFetch(#{dnestedat::TO{who, vehicle(%2020-10-15){name}}}#)->serialize(#{dnestedat::TO{who, vehicle(%2020-10-15){name}}}#); mapping: dnestedat::M; runtime: dnestedat::R; }
+  testSuites: [ s_nestedat: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_nestedatother
+{
+  pattern: '/demo/nestedatother';
+  documentation: 'x';
+  execution: Single { query: |dnestedatother::TO.all(%2020-10-15)->graphFetch(#{dnestedatother::TO{who, vehicle(%2020-10-14){name}}}#)->serialize(#{dnestedatother::TO{who, vehicle(%2020-10-14){name}}}#); mapping: dnestedatother::M; runtime: dnestedatother::R; }
+  testSuites: [ s_nestedatother: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_nestedversions
+{
+  pattern: '/demo/nestedversions';
+  documentation: 'x';
+  execution: Single { query: |dnestedversions::TO.all(%2020-10-15)->graphFetch(#{dnestedversions::TO{who, vehicleAllVersions{name}}}#)->serialize(#{dnestedversions::TO{who, vehicleAllVersions{name}}}#); mapping: dnestedversions::M; runtime: dnestedversions::R; }
+  testSuites: [ s_nestedversions: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}

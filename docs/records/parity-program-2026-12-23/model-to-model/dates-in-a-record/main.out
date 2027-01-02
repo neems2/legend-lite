@@ -1,0 +1,19 @@
+at = !! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+atnone = !! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+attwo = !! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+atplain = [[{"who":"Ram","car":"P"}]]
+rootother = !! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+rootversions = !! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+rootrange = !! ParseException: [1:59] .allVersionsInRange(%2020-10-15,%2020-10-31) is not supported
+rootdate = [[{"who":"Ram","businessDate":"2020-10-14"}], [{"who":"Old","businessDate":"2020-10-14"}]]
+own = !! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+undated = !! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+versions = !! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+range = !! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+rangelate = !! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+srcdate = !! MappingResolutionException: property 'businessDate' of class 'dsrcdate::O' is not mapped in mapping 'dsrcdate::M'
+nested = !! TypeInferenceException: in function 'dnested::M$class$dnested::TO': property 'vehicle' of 'dnested::TO' declares multiplicity Bounded[lower=1, upper=1] but the value has Bounded[lower=0, upper=null]
+nestedother = !! TypeInferenceException: in function 'dnestedother::M$class$dnestedother::TO': property 'vehicle' of 'dnestedother::TO' declares multiplicity Bounded[lower=1, upper=1] but the value has Bounded[lower=0, upper=null]
+nestedat = !! NotImplementedException: a query over a class mapped in Pure, 'dnestedat::TO', reads a dated read of a property that is not the source's own, passed on, which is not supported yet
+nestedatother = !! NotImplementedException: a query over a class mapped in Pure, 'dnestedatother::TO', reads a dated read of a property that is not the source's own, passed on, which is not supported yet
+nestedversions = !! TypeInferenceException: in function 'dnestedversions::M$class$dnestedversions::TO': property 'vehicle' of 'dnestedversions::TO' declares multiplicity Bounded[lower=1, upper=1] but the value has Bounded[lower=0, upper=null]
