@@ -3286,3 +3286,65 @@ list-of-nothing: TextPlusJ/fetch on h2	refused	DialectCapability: collection red
 list-of-nothing: TextPlusJ/cols on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 list-of-nothing: OneT/rootTimes on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 list-of-nothing: OneT/rootTimesSome on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+dated-from-undated: UJ/fetchSame on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: UJ/fetchSame on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: UJ/fetchOther on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: UJ/fetchOther on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: UJ/fetchOwn on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: UJ/fetchOwn on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: UJ/fetchVersions on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: UJ/fetchVersions on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: UJ/fetchRange	refused	TypeInferenceException: graphFetch tree: class t::O has no property 'vsAllVersionsInRange'
+dated-from-undated: UJ/colSame on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: UJ/colSame on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: UJ/colOwn on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: UJ/colOwn on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: UJ/colVersions on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: UJ/colVersions on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: UJ/colOne on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: UJ/colOne on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: UJ/count on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: UJ/count on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: UJ/filter on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: UJ/filter on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: UJ/filterOwn on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: UJ/filterOwn on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: UJ/rootVersions on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: UJ/rootVersions on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: UJ/rootV	refused	NotImplementedException: a query over a class mapped in Pure, 't::O', reads the objects that 'vs' leads to as 
+dated-from-undated: UJ/processing on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: UJ/processing on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: UJ/undatedOwner on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: UJ/undatedOwner on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: UJ/undatedOwnerVersions on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: UJ/undatedOwnerVersions on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: UT/fetchRange	refused	TypeInferenceException: graphFetch tree: class t::O has no property 'vsAllVersionsInRange'
+dated-from-undated: UT/rootV	refused	NotImplementedException: a query over a class mapped in Pure, 't::O', reads the objects that 'vs' leads to as 
+dated-from-undated: LJ/fetchSame on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: LJ/fetchSame on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: LJ/fetchOther on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: LJ/fetchOther on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: LJ/fetchOwn on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: LJ/fetchOwn on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: LJ/fetchVersions on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: LJ/fetchVersions on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: LJ/col on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: LJ/col on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: LJ/colOwn on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: LJ/colOwn on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: LJ/colVersions on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: LJ/colVersions on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: LJ/count on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: LJ/count on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: LJ/filter on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: LJ/filter on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: LJ/back on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: LJ/back on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: LJ/backFetch on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: LJ/backFetch on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: LJ/undatedOwner on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: LJ/undatedOwner on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: LJ/undatedOwnerCol on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: LJ/undatedOwnerCol on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: LJ/toUndated on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: LJ/toUndated on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch

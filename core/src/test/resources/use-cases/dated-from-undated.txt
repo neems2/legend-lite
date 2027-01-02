@@ -1,0 +1,550 @@
+A dated class filled from one that keeps no dates: the object is there at every date. From JSON and from tables; through a line of the mapping and through an association between two classes mapped in Pure; fetched, as a column, counted, in a filter.
+@@model UJ
+###Pure
+Class s::V { name: String[1]; n: Integer[1]; }
+Class s::O { name: String[1]; vs: s::V[*]; one: s::V[0..1]; }
+Class <<temporal.businesstemporal>> t::V { name: String[1]; n: Integer[1]; }
+Class <<temporal.businesstemporal>> t::O { who: String[1]; vs: t::V[*]; one: t::V[0..1]; }
+Class <<temporal.processingtemporal>> t::PV { name: String[1]; }
+Class <<temporal.processingtemporal>> t::PO { who: String[1]; vs: t::PV[*]; }
+Class t::U { who: String[1]; vs: t::V[*]; }
+###Mapping
+Mapping t::M (
+*t::O: Pure { ~src s::O who: $src.name, vs: $src.vs, one: $src.one }
+*t::V: Pure { ~src s::V name: $src.name, n: $src.n }
+*t::PO: Pure { ~src s::O who: $src.name, vs: $src.vs }
+*t::PV: Pure { ~src s::V name: $src.name }
+*t::U: Pure { ~src s::O who: $src.name, vs: $src.vs }
+)
+###Connection
+JsonModelConnection t::J { class: s::O; url: 'data:application/json,[{"name":"Ram","vs":[{"name":"A","n":1},{"name":"B","n":2}],"one":{"name":"C","n":3}},{"name":"Sita","vs":[]}]'; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ ModelStore: [ j: t::J ] ]; }
+@@q UJ fetchSame t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vs(%2020-10-15){name},one(%2020-10-15){name}}}#)->serialize(#{t::O{who,vs(%2020-10-15){name},one(%2020-10-15){name}}}#)
+@@a
+[{"who":"Ram","vs(%2020-10-15)":[{"name":"A"},{"name":"B"}],"one(%2020-10-15)":{"name":"C"}}]
+[{"who":"Sita","vs(%2020-10-15)":[],"one(%2020-10-15)":null}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q UJ fetchOther t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vs(%2021-01-01){name}}}#)->serialize(#{t::O{who,vs(%2021-01-01){name}}}#)
+@@a
+[{"who":"Ram","vs(%2021-01-01)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","vs(%2021-01-01)":[]}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q UJ fetchOwn t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vs{name}}}#)->serialize(#{t::O{who,vs{name}}}#)
+@@a
+[{"who":"Ram","vs(%2020-10-15)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","vs(%2020-10-15)":[]}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q UJ fetchVersions t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vsAllVersions{name}}}#)->serialize(#{t::O{who,vsAllVersions{name}}}#)
+@@a
+[{"who":"Ram","vsAllVersions":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","vsAllVersions":[]}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q UJ fetchRange t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vsAllVersionsInRange(%2020-01-01,%2020-12-31){name}}}#)->serialize(#{t::O{who,vsAllVersionsInRange(%2020-01-01,%2020-12-31){name}}}#)
+@@a
+!! TypeInferenceException: graphFetch tree: class t::O has no property 'vsAllVersionsInRange'
+@@q UJ colSame t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vs(%2020-10-15).name])
+@@a
+[Ram, A]
+[Ram, B]
+[Sita, null]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q UJ colOwn t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vs.name])
+@@a
+[Ram, A]
+[Ram, B]
+[Sita, null]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q UJ colVersions t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vsAllVersions.name])
+@@a
+[Ram, A]
+[Ram, B]
+[Sita, null]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q UJ colOne t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.one(%2021-01-01).name])
+@@a
+[Ram, C]
+[Sita, null]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q UJ count t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, c: o|$o.vs(%2021-01-01)->size(), t: o|$o.vs.n->sum()])
+@@a
+[Ram, 2, 3]
+[Sita, 0, 0]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q UJ filter t::RT
+t::O.all(%2020-10-15)->filter(o|$o.vs(%2021-01-01)->exists(v|$v.name == 'B'))->project(~[who: o|$o.who])
+@@a
+[Ram]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q UJ filterOwn t::RT
+t::O.all(%2020-10-15)->filter(o|$o.vs.n->contains(2))->project(~[who: o|$o.who])
+@@a
+[Ram]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q UJ rootVersions t::RT
+t::O.allVersions()->graphFetch(#{t::O{who,vs(%2020-10-15){name}}}#)->serialize(#{t::O{who,vs(%2020-10-15){name}}}#)
+@@a
+[{"who":"Ram","vs(%2020-10-15)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","vs(%2020-10-15)":[]}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q UJ rootV t::RT
+t::O.all(%2020-10-15).vs(%2020-10-15)->graphFetch(#{t::V{name}}#)->serialize(#{t::V{name}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::O', reads the objects that 'vs' leads to as its rows, which is not supported yet
+@@q UJ processing t::RT
+t::PO.all(%2020-10-15)->graphFetch(#{t::PO{who,vs(%2021-01-01){name}}}#)->serialize(#{t::PO{who,vs(%2021-01-01){name}}}#)
+@@a
+[{"who":"Ram","vs(%2021-01-01)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","vs(%2021-01-01)":[]}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q UJ undatedOwner t::RT
+t::U.all()->graphFetch(#{t::U{who,vs(%2021-01-01){name}}}#)->serialize(#{t::U{who,vs(%2021-01-01){name}}}#)
+@@a
+[{"who":"Ram","vs(%2021-01-01)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","vs(%2021-01-01)":[]}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q UJ undatedOwnerVersions t::RT
+t::U.all()->project(~[who: o|$o.who, v: o|$o.vsAllVersions.name])
+@@a
+[Ram, A]
+[Ram, B]
+[Sita, null]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@seed UT
+O|1|Ram|3
+O|2|Sita|null
+V|1|1|A|1
+V|2|1|B|2
+V|3|null|C|3
+@@model UT
+###Pure
+Class s::V { name: String[1]; n: Integer[1]; }
+Class s::O { name: String[1]; vs: s::V[*]; one: s::V[0..1]; }
+Class <<temporal.businesstemporal>> t::V { name: String[1]; n: Integer[1]; }
+Class <<temporal.businesstemporal>> t::O { who: String[1]; vs: t::V[*]; one: t::V[0..1]; }
+Class <<temporal.processingtemporal>> t::PV { name: String[1]; }
+Class <<temporal.processingtemporal>> t::PO { who: String[1]; vs: t::PV[*]; }
+Class t::U { who: String[1]; vs: t::V[*]; }
+###Relational
+Database t::DB (
+  Table O (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, ONEID INTEGER)
+  Table V (VID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20) NOT NULL, N INTEGER NOT NULL)
+  Join OV (O.ID = V.OID) Join O1 (O.ONEID = V.VID) )
+###Mapping
+Mapping t::M (
+*s::O: Relational { ~mainTable [t::DB]O name: [t::DB]O.NAME, vs: [t::DB]@OV, one: [t::DB]@O1 }
+*s::V: Relational { ~mainTable [t::DB]V name: [t::DB]V.NAME, n: [t::DB]V.N }
+*t::O: Pure { ~src s::O who: $src.name, vs: $src.vs, one: $src.one }
+*t::V: Pure { ~src s::V name: $src.name, n: $src.n }
+*t::PO: Pure { ~src s::O who: $src.name, vs: $src.vs }
+*t::PV: Pure { ~src s::V name: $src.name }
+*t::U: Pure { ~src s::O who: $src.name, vs: $src.vs }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q UT fetchSame t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vs(%2020-10-15){name},one(%2020-10-15){name}}}#)->serialize(#{t::O{who,vs(%2020-10-15){name},one(%2020-10-15){name}}}#)
+@@a
+[{"who":"Ram","vs(%2020-10-15)":[{"name":"A"},{"name":"B"}],"one(%2020-10-15)":{"name":"C"}}]
+[{"who":"Sita","vs(%2020-10-15)":[],"one(%2020-10-15)":null}]
+@@q UT fetchOther t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vs(%2021-01-01){name}}}#)->serialize(#{t::O{who,vs(%2021-01-01){name}}}#)
+@@a
+[{"who":"Ram","vs(%2021-01-01)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","vs(%2021-01-01)":[]}]
+@@q UT fetchOwn t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vs{name}}}#)->serialize(#{t::O{who,vs{name}}}#)
+@@a
+[{"who":"Ram","vs(%2020-10-15)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","vs(%2020-10-15)":[]}]
+@@q UT fetchVersions t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vsAllVersions{name}}}#)->serialize(#{t::O{who,vsAllVersions{name}}}#)
+@@a
+[{"who":"Ram","vsAllVersions":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","vsAllVersions":[]}]
+@@q UT fetchRange t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vsAllVersionsInRange(%2020-01-01,%2020-12-31){name}}}#)->serialize(#{t::O{who,vsAllVersionsInRange(%2020-01-01,%2020-12-31){name}}}#)
+@@a
+!! TypeInferenceException: graphFetch tree: class t::O has no property 'vsAllVersionsInRange'
+@@q UT colSame t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vs(%2020-10-15).name])
+@@a
+[Ram, A]
+[Ram, B]
+[Sita, null]
+@@q UT colOwn t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vs.name])
+@@a
+[Ram, A]
+[Ram, B]
+[Sita, null]
+@@q UT colVersions t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vsAllVersions.name])
+@@a
+[Ram, A]
+[Ram, B]
+[Sita, null]
+@@q UT colOne t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.one(%2021-01-01).name])
+@@a
+[Ram, C]
+[Sita, null]
+@@q UT count t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, c: o|$o.vs(%2021-01-01)->size(), t: o|$o.vs.n->sum()])
+@@a
+[Ram, 2, 3]
+[Sita, 0, 0]
+@@q UT filter t::RT
+t::O.all(%2020-10-15)->filter(o|$o.vs(%2021-01-01)->exists(v|$v.name == 'B'))->project(~[who: o|$o.who])
+@@a
+[Ram]
+@@q UT filterOwn t::RT
+t::O.all(%2020-10-15)->filter(o|$o.vs.n->contains(2))->project(~[who: o|$o.who])
+@@a
+[Ram]
+@@q UT rootVersions t::RT
+t::O.allVersions()->graphFetch(#{t::O{who,vs(%2020-10-15){name}}}#)->serialize(#{t::O{who,vs(%2020-10-15){name}}}#)
+@@a
+[{"who":"Ram","vs(%2020-10-15)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","vs(%2020-10-15)":[]}]
+@@q UT rootV t::RT
+t::O.all(%2020-10-15).vs(%2020-10-15)->graphFetch(#{t::V{name}}#)->serialize(#{t::V{name}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::O', reads the objects that 'vs' leads to as its rows, which is not supported yet
+@@q UT processing t::RT
+t::PO.all(%2020-10-15)->graphFetch(#{t::PO{who,vs(%2021-01-01){name}}}#)->serialize(#{t::PO{who,vs(%2021-01-01){name}}}#)
+@@a
+[{"who":"Ram","vs(%2021-01-01)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","vs(%2021-01-01)":[]}]
+@@q UT undatedOwner t::RT
+t::U.all()->graphFetch(#{t::U{who,vs(%2021-01-01){name}}}#)->serialize(#{t::U{who,vs(%2021-01-01){name}}}#)
+@@a
+[{"who":"Ram","vs(%2021-01-01)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","vs(%2021-01-01)":[]}]
+@@q UT undatedOwnerVersions t::RT
+t::U.all()->project(~[who: o|$o.who, v: o|$o.vsAllVersions.name])
+@@a
+[Ram, A]
+[Ram, B]
+[Sita, null]
+@@seed LT
+O|1|Ram
+O|2|Sita
+V|1|1|A
+V|2|1|B
+V|3|null|C
+@@model LT
+###Pure
+Class s::V { name: String[1]; oid: Integer[0..1]; }
+Class s::O { name: String[1]; id: Integer[1]; }
+Class <<temporal.businesstemporal>> t::V { name: String[1]; oid: Integer[0..1]; }
+Class <<temporal.businesstemporal>> t::O { who: String[1]; id: Integer[1]; }
+Class t::U { who: String[1]; id: Integer[1]; }
+Association t::OV { owner: t::O[0..1]; cars: t::V[*]; }
+Association t::UV { uowner: t::U[0..1]; ucars: t::V[*]; }
+###Relational
+Database t::DB (
+  Table O (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL)
+  Table V (VID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20) NOT NULL) )
+###Mapping
+Mapping t::M (
+*s::O: Relational { ~mainTable [t::DB]O name: [t::DB]O.NAME, id: [t::DB]O.ID }
+*s::V: Relational { ~mainTable [t::DB]V name: [t::DB]V.NAME, oid: [t::DB]V.OID }
+*t::O[o]: Pure { ~src s::O who: $src.name, id: $src.id }
+*t::V[v]: Pure { ~src s::V name: $src.name, oid: $src.oid }
+*t::U[u]: Pure { ~src s::O who: $src.name, id: $src.id }
+t::OV: XStore { cars[o, v]: $this.id == $that.oid, owner[v, o]: $this.oid == $that.id }
+t::UV: XStore { ucars[u, v]: $this.id == $that.oid, uowner[v, u]: $this.oid == $that.id }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q LT fetchSame t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,cars(%2020-10-15){name}}}#)->serialize(#{t::O{who,cars(%2020-10-15){name}}}#)
+@@a
+[{"who":"Ram","cars(%2020-10-15)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","cars(%2020-10-15)":[]}]
+@@q LT fetchOther t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,cars(%2021-01-01){name}}}#)->serialize(#{t::O{who,cars(%2021-01-01){name}}}#)
+@@a
+[{"who":"Ram","cars(%2021-01-01)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","cars(%2021-01-01)":[]}]
+@@q LT fetchOwn t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,cars{name}}}#)->serialize(#{t::O{who,cars{name}}}#)
+@@a
+[{"who":"Ram","cars(%2020-10-15)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","cars(%2020-10-15)":[]}]
+@@q LT fetchVersions t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,carsAllVersions{name}}}#)->serialize(#{t::O{who,carsAllVersions{name}}}#)
+@@a
+[{"who":"Ram","carsAllVersions":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","carsAllVersions":[]}]
+@@q LT col t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.cars(%2021-01-01).name])
+@@a
+[Ram, A]
+[Ram, B]
+[Sita, null]
+@@q LT colOwn t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.cars.name])
+@@a
+[Ram, A]
+[Ram, B]
+[Sita, null]
+@@q LT colVersions t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.carsAllVersions.name])
+@@a
+[Ram, A]
+[Ram, B]
+[Sita, null]
+@@q LT count t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, c: o|$o.cars(%2021-01-01)->size()])
+@@a
+[Ram, 2]
+[Sita, 0]
+@@q LT filter t::RT
+t::O.all(%2020-10-15)->filter(o|$o.cars->exists(v|$v.name == 'B'))->project(~[who: o|$o.who])
+@@a
+[Ram]
+@@q LT back t::RT
+t::V.all(%2020-10-15)->project(~[name: v|$v.name, o: v|$v.owner(%2021-01-01).who])
+@@a
+[A, Ram]
+[B, Ram]
+[C, null]
+@@q LT backFetch t::RT
+t::V.all(%2020-10-15)->graphFetch(#{t::V{name,owner{who}}}#)->serialize(#{t::V{name,owner{who}}}#)
+@@a
+[{"name":"A","owner(%2020-10-15)":{"who":"Ram"}}]
+[{"name":"B","owner(%2020-10-15)":{"who":"Ram"}}]
+[{"name":"C","owner(%2020-10-15)":null}]
+@@q LT undatedOwner t::RT
+t::U.all()->graphFetch(#{t::U{who,ucars(%2021-01-01){name}}}#)->serialize(#{t::U{who,ucars(%2021-01-01){name}}}#)
+@@a
+[{"who":"Ram","ucars(%2021-01-01)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","ucars(%2021-01-01)":[]}]
+@@q LT undatedOwnerCol t::RT
+t::U.all()->project(~[who: o|$o.who, v: o|$o.ucarsAllVersions.name])
+@@a
+[Ram, A]
+[Ram, B]
+[Sita, null]
+@@q LT toUndated t::RT
+t::V.all(%2020-10-15)->project(~[name: v|$v.name, o: v|$v.uowner.who])
+@@a
+[A, Ram]
+[B, Ram]
+[C, null]
+@@model LJ
+###Pure
+Class s::V { name: String[1]; oid: Integer[0..1]; }
+Class s::O { name: String[1]; id: Integer[1]; }
+Class <<temporal.businesstemporal>> t::V { name: String[1]; oid: Integer[0..1]; }
+Class <<temporal.businesstemporal>> t::O { who: String[1]; id: Integer[1]; }
+Class t::U { who: String[1]; id: Integer[1]; }
+Association t::OV { owner: t::O[0..1]; cars: t::V[*]; }
+Association t::UV { uowner: t::U[0..1]; ucars: t::V[*]; }
+###Mapping
+Mapping t::M (
+*t::O[o]: Pure { ~src s::O who: $src.name, id: $src.id }
+*t::V[v]: Pure { ~src s::V name: $src.name, oid: $src.oid }
+*t::U[u]: Pure { ~src s::O who: $src.name, id: $src.id }
+t::OV: XStore { cars[o, v]: $this.id == $that.oid, owner[v, o]: $this.oid == $that.id }
+t::UV: XStore { ucars[u, v]: $this.id == $that.oid, uowner[v, u]: $this.oid == $that.id }
+)
+###Connection
+JsonModelConnection t::J1 { class: s::O; url: 'data:application/json,[{"name":"Ram","id":1},{"name":"Sita","id":2}]'; }
+###Connection
+JsonModelConnection t::J2 { class: s::V; url: 'data:application/json,[{"name":"A","oid":1},{"name":"B","oid":1},{"name":"C"}]'; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ ModelStore: [ j1: t::J1, j2: t::J2 ] ]; }
+@@q LJ fetchSame t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,cars(%2020-10-15){name}}}#)->serialize(#{t::O{who,cars(%2020-10-15){name}}}#)
+@@a
+[{"who":"Ram","cars(%2020-10-15)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","cars(%2020-10-15)":[]}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q LJ fetchOther t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,cars(%2021-01-01){name}}}#)->serialize(#{t::O{who,cars(%2021-01-01){name}}}#)
+@@a
+[{"who":"Ram","cars(%2021-01-01)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","cars(%2021-01-01)":[]}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q LJ fetchOwn t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,cars{name}}}#)->serialize(#{t::O{who,cars{name}}}#)
+@@a
+[{"who":"Ram","cars(%2020-10-15)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","cars(%2020-10-15)":[]}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q LJ fetchVersions t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,carsAllVersions{name}}}#)->serialize(#{t::O{who,carsAllVersions{name}}}#)
+@@a
+[{"who":"Ram","carsAllVersions":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","carsAllVersions":[]}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q LJ col t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.cars(%2021-01-01).name])
+@@a
+[Ram, A]
+[Ram, B]
+[Sita, null]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q LJ colOwn t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.cars.name])
+@@a
+[Ram, A]
+[Ram, B]
+[Sita, null]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q LJ colVersions t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.carsAllVersions.name])
+@@a
+[Ram, A]
+[Ram, B]
+[Sita, null]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q LJ count t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, c: o|$o.cars(%2021-01-01)->size()])
+@@a
+[Ram, 2]
+[Sita, 0]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q LJ filter t::RT
+t::O.all(%2020-10-15)->filter(o|$o.cars->exists(v|$v.name == 'B'))->project(~[who: o|$o.who])
+@@a
+[Ram]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q LJ back t::RT
+t::V.all(%2020-10-15)->project(~[name: v|$v.name, o: v|$v.owner(%2021-01-01).who])
+@@a
+[A, Ram]
+[B, Ram]
+[C, null]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q LJ backFetch t::RT
+t::V.all(%2020-10-15)->graphFetch(#{t::V{name,owner{who}}}#)->serialize(#{t::V{name,owner{who}}}#)
+@@a
+[{"name":"A","owner(%2020-10-15)":{"who":"Ram"}}]
+[{"name":"B","owner(%2020-10-15)":{"who":"Ram"}}]
+[{"name":"C","owner(%2020-10-15)":null}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q LJ undatedOwner t::RT
+t::U.all()->graphFetch(#{t::U{who,ucars(%2021-01-01){name}}}#)->serialize(#{t::U{who,ucars(%2021-01-01){name}}}#)
+@@a
+[{"who":"Ram","ucars(%2021-01-01)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","ucars(%2021-01-01)":[]}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q LJ undatedOwnerCol t::RT
+t::U.all()->project(~[who: o|$o.who, v: o|$o.ucarsAllVersions.name])
+@@a
+[Ram, A]
+[Ram, B]
+[Sita, null]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q LJ toUndated t::RT
+t::V.all(%2020-10-15)->project(~[name: v|$v.name, o: v|$v.uowner.who])
+@@a
+[A, Ram]
+[B, Ram]
+[C, null]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch

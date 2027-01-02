@@ -254,11 +254,18 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
 **Over a JSON document.** Found with step 2's JSON part, each asked on 2026-12-27; `main` refuses them or answers the same, unless
 it says otherwise. `x` is an order with lists of objects (`firms`, each with a `name`, `tags` and `staff`) and of values (`nums`, `tags`).
 
-- **A dated class made of one that keeps no dates.** Pure gives the object at any date, and so does legend-engine from JSON; from
-  tables legend-engine gives nothing, held by its test `nonMilestonedSourceToMilestonedTargetProperty::testWithHardcodedDate`,
-  which lite passes. Which of the two lite answers from tables is the user's to say, and JSON goes with it. Over JSON a plain
-  fetch answers today; a column, a question of the object and a fetch at a second date are refused, the last in words that mislead
-  ("0 mappings binding class"). With it go the last lines of the old composition that step 2 left (two `NotHere` of `SourceQueries`).
+- **A dated class made of one that keeps no dates: built (2027-01-02), as ruled 2026-12-29.** The object is there at
+  every date, from JSON and from tables, in a fetch, a column, a count and a filter, through a line and through an
+  association (`use-cases/dated-from-undated`; register `dated-class-from-one-that-keeps-no-dates`). The two `NotHere`
+  of `SourceQueries` that sent it to the old composition are gone. Four of legend-engine's eight dated tests pass with
+  it. **What is left of dated classes over JSON, its other four tests, each its own cause:**
+  - dates held inside a JSON record (2 tests): `$src.vehicle(%2020-10-15).name` where the record holds
+    `"vehicleAllVersions": [{"name": "B", "businessDate": "2020-10-15"}]` reads nothing ("Cannot cast a collection of
+    size 0 to multiplicity [1]"): a dated source's versions are a list under the property's `AllVersions` name, each
+    with its own dates;
+  - `T.allVersionsInRange(%d1, %d2)` at a query's root is not read at all (1 test);
+  - a line that gives every version to a dated property of one object, `vehicle: $src.vehicleAllVersions` for
+    `vehicle: T_Vehicle[1]`, fails the check of how many it holds (1 test): the property at a date picks one.
 - Wrong as over tables, with no error, and one fix for both: `tail()` and `init()` of a path the query writes give nothing
   (`$x.firms.name->tail()`), `concatenate('z')` a `z` for each row, `distinct()` a list of one for each;
   `$x.firms.tags->map(t|$t + '!')->joinStrings(',')` counts what isn't there (`p!,!`); a filter by a list,

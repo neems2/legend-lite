@@ -990,6 +990,20 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **Measured:** legend-engine 4.145.0, 2026-12-30
   (`docs/records/parity-program-2026-12-23/model-to-model/step-5/answers.txt`).
 
+### 81. A dated class filled from one that keeps no dates is there at every date, over tables too (ruled by the user, 2026-12-29; register `dated-class-from-one-that-keeps-no-dates`)
+- **You write** a mapping in Pure that fills a dated class from a class that keeps no dates, and read a property of
+  it at a date: `vehicle: $src.vehicle`, then `Owner.all(%2020-10-15)->graphFetch(#{Owner{name, vehicle(%2021-01-01){name}}}#)`.
+- **legend-engine** answers the objects where the source is JSON, at the owner's date or another, and nothing where
+  the source is tables (an empty list, a null).
+- **Lite** answers the objects from both, in a fetch, a column, a count and a filter, in every edition: what keeps
+  no dates is the same at every date.
+- **What to do:** nothing, if the source keeps no dates on purpose. To have the answer follow the date, give the
+  source class its dates.
+- **Measured:** legend-engine's test `nonMilestonedSourceToMilestonedTargetProperty::testWithHardcodedDate` expects
+  the empty lists over tables, under its own comment "empty target property in result because source is not
+  milestoned"; its neighbour for every version is marked to be fixed. Its four tests of the same from JSON
+  (`testM2MMappingWithNested…MilestonedTargetAndNonMilestonedSource…`) expect the objects, and lite passes them.
+
 ## Gaps lite has today (not differences by design)
 
 - **H2 functions lite does not write yet** are refused by name, never answered wrongly: `greatest`, `least`, `mode`,
