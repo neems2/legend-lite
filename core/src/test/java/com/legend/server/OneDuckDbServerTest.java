@@ -341,7 +341,8 @@ class OneDuckDbServerTest {
     @Order(11)
     void whatWasGivenIsKeptByAServerThatStartsAgain() throws Exception {
         done(asked(carol, "|#SQL{ REVOKE SELECT ON desk__book.mine FROM alice }#"));
-        done(asked(carol, "|#SQL{ GRANT SELECT ON desk__book.mine TO bob }#"));
+        // named with the server's file before it: the row keeps no file's name, so a file that is renamed keeps its rights
+        done(asked(carol, "|#SQL{ GRANT SELECT ON lake.desk__book.mine TO bob }#"));
         one.close();
         com.legend.exec.Sessions.releaseKeptFiles();
         List<String> changes = new java.util.ArrayList<>();

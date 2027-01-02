@@ -51,7 +51,11 @@ class EntitlementsTest {
     }
 
     private static Path file() throws Exception {
-        return Files.createTempDirectory(Path.of(System.getenv("TEST_TMPDIR")), "rights").resolve("desk.duckdb");
+        return file("desk.duckdb");
+    }
+
+    private static Path file(String name) throws Exception {
+        return Files.createTempDirectory(Path.of(System.getenv("TEST_TMPDIR")), "rights").resolve(name);
     }
 
     /** The shared database at {@code file}, its record open, with what the tests read made in it once. */
@@ -79,6 +83,12 @@ class EntitlementsTest {
         return "INSERT INTO \"lite_entitlements\".\"main\".\"change\" (gives, privilege, account, catalog, schema, name)"
                 + " VALUES (" + (gives ? "TRUE" : "FALSE") + ", '" + privilege + "', '" + account + "', '', 'main', '" + name
                 + "');";
+    }
+
+    /** {@link #change}, its thing named with {@code catalog} before its schema, as the dialect writes that. */
+    private static String change(boolean gives, String privilege, String account, String catalog, String name) {
+        return change(gives, privilege, account, name).replace(", '', 'main', ", ", CASE WHEN '" + catalog
+                + "' = lower(current_database()) THEN '' ELSE '" + catalog + "' END, 'main', ");
     }
 
     private static List<String> answers(DuckConnection on, String sql) throws DuckException {
@@ -153,6 +163,51 @@ class EntitlementsTest {
             try (DuckConnection reads = database.connect()) {
                 assertEquals(List.of("1 carol true SELECT bob  main v"), answers(reads, "SELECT concat_ws(' ', n, changed_by,"
                         + " gives, privilege, account, catalog, schema, name) FROM " + record + " ORDER BY n"));
+            }
+        }
+    }
+
+    @Test
+    void aRightOnAThingOfTheFileIsKeptWithoutTheFilesName() throws Exception {
+        Path file = file();
+        try (DuckDatabase database = shared(file); DuckConnection carol = as(database, "carol", true);
+                DuckConnection bob = as(database, "bob", false)) {
+            carol.run(change(true, "SELECT", "bob", "v"));
+            carol.run(change(false, "SELECT", "bob", "desk", "v"));
+            refused(bob, "SELECT x FROM main.v", "no SELECT granted");
+            refused(bob, "SELECT x FROM desk.main.v", "no SELECT granted");
+            carol.run(change(true, "EXECUTE", "bob", "desk", "f"));
+            assertEquals(List.of("7"), answers(bob, "SELECT x FROM main.f()"));
+            carol.run(change(true, "SELECT", "bob", "elsewhere", "t"));
+            refused(bob, "SELECT x FROM main.t", "no SELECT granted");
+        }
+        // the file under another name: what was taken stays taken, and what was given stays given
+        Path renamed = file.resolveSibling("lake.duckdb");
+        Files.move(file, renamed);
+        Files.move(Path.of(file + ".entitlements"), Path.of(renamed + ".entitlements"));
+        try (DuckDatabase database = shared(renamed); DuckConnection bob = as(database, "bob", false);
+                DuckConnection reads = database.connect()) {
+            refused(bob, "SELECT x FROM main.v", "no SELECT granted");
+            refused(bob, "SELECT x FROM lake.main.v", "no SELECT granted");
+            assertEquals(List.of("7"), answers(bob, "SELECT x FROM main.f()"));
+            assertEquals(List.of("7"), answers(bob, "SELECT x FROM lake.main.f()"));
+            refused(bob, "SELECT x FROM main.t", "no SELECT granted");
+            assertEquals(List.of("[] v", "[] v", "[] f", "[elsewhere] t"), answers(reads, "SELECT '[' || catalog || '] ' || name"
+                    + " FROM lite_entitlements.main.change ORDER BY n"));
+        }
+    }
+
+    @Test
+    void aFileOfTheRecordsOwnNameKeepsNoRecord() throws Exception {
+        Path file = file("lite_entitlements.duckdb");
+        String record = file + ".entitlements";
+        try (DuckDatabase database = DuckDatabase.file(file.toString(), Map.of())) {
+            DuckException refusal = assertThrows(DuckException.class, () -> database.attach(new DuckDatabase.Catalog(
+                    Entitlements.DATABASE, record, List.of()), connection -> Entitlements.open(connection, record)));
+            assertTrue(String.valueOf(refusal.getMessage()).contains("that is the name the record goes by"),
+                    refusal.getMessage());
+            try (DuckConnection reads = database.connect()) {
+                assertEquals(List.of("0"), answers(reads, "SELECT count(*) FROM duckdb_tables() WHERE table_name = 'change'"));
             }
         }
     }

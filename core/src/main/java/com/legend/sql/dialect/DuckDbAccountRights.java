@@ -78,23 +78,24 @@ final class DuckDbAccountRights extends AccountRights {
 
     /** {@inheritDoc} A name is kept as DuckDB compares it, in lower case; an account by its exact name, one that is
      *  not quoted in lower case, as SQL reads it. A thing of the server's own file is named by its schema and its name,
-     *  and a table of a catalog by the catalog before them. */
+     *  and a table of a catalog by the catalog before them. Where the name before them is the file's own, the row
+     *  keeps none: only the database can tell, as it adds the row, so a file that is renamed keeps its rights. */
     @Override
-    public com.legend.sql.SqlDml records(Change change) {
+    public RenderedStatement records(Change change) {
         List<String> thing = change.thing();
         if (thing.size() != 2 && thing.size() != 3) {
             throw new IllegalArgumentException((change.gives() ? "GRANT" : "REVOKE") + " ... ON " + String.join(".", thing)
                     + ": a thing is named as the database names it, by its schema and its name (trades__desk.positions), or"
                     + " by its catalog before them");
         }
-        List<com.legend.sql.SqlExpr> row = new ArrayList<>();
-        row.add(new com.legend.sql.SqlExpr.BoolLit(change.gives()));
-        row.add(new com.legend.sql.SqlExpr.StringLit(change.calls() ? "EXECUTE" : "SELECT"));
-        row.add(new com.legend.sql.SqlExpr.StringLit(change.account()));
-        row.add(new com.legend.sql.SqlExpr.StringLit(thing.size() == 3 ? lower(thing.get(0)) : ""));
-        row.add(new com.legend.sql.SqlExpr.StringLit(lower(thing.get(thing.size() - 2))));
-        row.add(new com.legend.sql.SqlExpr.StringLit(lower(thing.get(thing.size() - 1))));
-        return new com.legend.sql.SqlDml.InsertValues(null, CHANGES, RECORD, GIVEN, java.util.Set.of(), List.of(row));
+        String before = thing.size() == 3 ? dialect.stringLit(lower(thing.get(0))) : null;
+        String catalog = before == null ? dialect.stringLit("")
+                : "CASE WHEN " + before + " = lower(current_database()) THEN '' ELSE " + before + " END";
+        return new RenderedStatement("INSERT INTO " + dialect.ddlQualified(null, CHANGES, RECORD) + " ("
+                + String.join(", ", GIVEN) + ") VALUES (" + (change.gives() ? "TRUE" : "FALSE") + ", "
+                + dialect.stringLit(change.calls() ? "EXECUTE" : "SELECT") + ", " + dialect.stringLit(change.account()) + ", "
+                + catalog + ", " + dialect.stringLit(lower(thing.get(thing.size() - 2))) + ", "
+                + dialect.stringLit(lower(thing.get(thing.size() - 1))) + ");", List.of());
     }
 
     private static String lower(String name) {

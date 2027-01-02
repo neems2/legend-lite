@@ -122,7 +122,7 @@ public abstract class AccountRights {
 
     /** The statement that records {@code change} on a database whose rights lite's server keeps. Null on one whose
      *  own tools give its rights: lite sends it no such statement. */
-    public com.legend.sql.@Nullable SqlDml records(Change change) {
+    public @Nullable RenderedStatement records(Change change) {
         return null;
     }
 

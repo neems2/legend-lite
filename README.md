@@ -597,7 +597,9 @@ line's.
 
 What was given is kept as a database keeps it: in a DuckDB file beside the server's (`/data/lake.duckdb.entitlements`),
 one row for each right given or taken, with who gave it and when, and rows are only added. Back the two files up
-together: with the record lost, nobody reads anything until rights are given again.
+together: with the record lost, nobody reads anything until rights are given again. A row keeps no file's name, so the
+two files may be renamed together. The record goes by the name `lite_entitlements`, which the server's own file cannot
+have.
 
 **Check a data quality rule** wherever a query runs, from a page (`engine-client/src/doors/rule-check.ts`) or from
 Python (`ll.check_rule`): each validation, how many rows break it, and those asked for; of a rule on a class, each

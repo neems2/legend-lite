@@ -7,8 +7,8 @@ import com.legend.compiler.spec.typed.TypedRightsChange;
 import com.legend.database.Target;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.model.AuthenticationSpec;
-import com.legend.sql.SqlDml;
 import com.legend.sql.dialect.AccountRights;
+import com.legend.sql.dialect.RenderedStatement;
 import com.legend.sql.dialect.SqlDialect;
 
 import java.util.List;
@@ -31,7 +31,7 @@ final class RightsChange {
         // a database with no accounts that a connection opens as the person asking is one lite's server keeps them for
         boolean servers = !dialect.hasAccounts() && decided instanceof Target.Declared declared
                 && declared.connections().stream().allMatch(c -> c.authentication() instanceof AuthenticationSpec.DelegatedKerberos);
-        SqlDml recorded = !servers || rights == null ? null : rights.records(new AccountRights.Change(change.gives(),
+        RenderedStatement recorded = !servers || rights == null ? null : rights.records(new AccountRights.Change(change.gives(),
                 change.calls(), change.thing(), change.account()));
         if (recorded == null) {
             throw new IllegalArgumentException("a " + change.word() + " is sent to lite's server only where it keeps the"

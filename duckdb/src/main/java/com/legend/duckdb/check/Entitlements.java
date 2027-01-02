@@ -49,12 +49,14 @@ public final class Entitlements {
                     + "gives BOOLEAN NOT NULL, privilege VARCHAR NOT NULL, account VARCHAR NOT NULL, "
                     + "catalog VARCHAR NOT NULL, schema VARCHAR NOT NULL, name VARCHAR NOT NULL)");
 
+    /** Whether the shared database goes by the record's own name: the record would then be kept inside it. */
+    private static final String IS_THE_RECORDS_NAME = "SELECT lower(current_database()) = '" + DATABASE + "'";
+
     /** What the last change says for an account, a privilege and a thing: one row, its value null where there is no
-     *  change. A thing of the shared database's own file is kept with no catalog, whether or not a statement names
-     *  the file. */
+     *  change. A thing of the shared database's own file is kept with no catalog, so the file's name is in no row:
+     *  a statement that names the file asks for the same thing as one that does not. */
     private static final String HELD = "SELECT arg_max(gives, n) FROM " + CHANGES + " WHERE account = ? AND privilege = ?"
-            + " AND CASE WHEN catalog = lower(current_database()) THEN '' ELSE catalog END"
-            + " = CASE WHEN ? = lower(current_database()) THEN '' ELSE ? END AND schema = ? AND name = ?";
+            + " AND catalog = CASE WHEN ? = lower(current_database()) THEN '' ELSE ? END AND schema = ? AND name = ?";
 
     private Entitlements() {
     }
@@ -63,6 +65,12 @@ public final class Entitlements {
      *  where the file is new, and left as it is where it is not. {@code connection} is one that may change a
      *  database. */
     public static void open(DuckConnection connection, String file) throws DuckException {
+        try (DuckStatement named = connection.prepare(IS_THE_RECORDS_NAME)) {
+            if (Boolean.TRUE.equals(answered(named))) {
+                throw new DuckException(0, "a DuckDB file named " + DATABASE + " keeps no record of people's rights"
+                        + " beside it: that is the name the record goes by. Give the server's file another name");
+            }
+        }
         try (DuckStatement attach = connection.prepare(ATTACH)) {
             attach.bindText(1, file);
             attach.execute().close();
@@ -85,17 +93,22 @@ public final class Entitlements {
             held.bindText(4, in);
             held.bindText(5, ReaderCheck.norm(schema));
             held.bindText(6, ReaderCheck.norm(name));
-            try (DuckResult rows = held.execute()) {
-                @Nullable Boolean last = null;
-                for (DuckChunk chunk = rows.next(); chunk != null; chunk = rows.next()) {
-                    try (DuckChunk one = chunk) {
-                        if (one.size() > 0 && one.vector(0).valid(0)) {
-                            last = one.vector(0).getBoolean(0);
-                        }
+            return Boolean.TRUE.equals(answered(held));
+        }
+    }
+
+    /** The one Boolean that {@code asked} answers, null where it answers none. */
+    private static @Nullable Boolean answered(DuckStatement asked) throws DuckException {
+        try (DuckResult rows = asked.execute()) {
+            @Nullable Boolean last = null;
+            for (DuckChunk chunk = rows.next(); chunk != null; chunk = rows.next()) {
+                try (DuckChunk read = chunk) {
+                    if (read.size() > 0 && read.vector(0).valid(0)) {
+                        last = read.vector(0).getBoolean(0);
                     }
                 }
-                return last != null && last;
             }
+            return last;
         }
     }
 }
