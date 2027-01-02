@@ -1,0 +1,651 @@
+The questions the review of pull request 826 asked: a dated class from one that keeps no dates, at unions, with filters and at the latest date; the date of the objects reached; every version of one object.
+@@seed SV
+O|1|Ram|3
+O|2|Sita|null
+V|1|1|A|1
+V|2|1|B|2
+V|3|null|C|3
+@@model SV
+###Pure
+Class s::V { name: String[1]; n: Integer[1]; }
+Class s::O { name: String[1]; vs: s::V[*]; one: s::V[0..1]; }
+Class t::K { name: String[1]; }
+Class <<temporal.businesstemporal>> t::V { name: String[1]; n: Integer[1]; }
+Class <<temporal.businesstemporal>> t::O { who: String[1]; vs: t::V[*]; one: t::V[0..1]; kids: t::K[*]; }
+###Relational
+Database t::DB (
+  Table O (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, ONEID INTEGER)
+  Table V (VID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20) NOT NULL, N INTEGER NOT NULL)
+  Join OV (O.ID = V.OID) Join O1 (O.ONEID = V.VID) )
+###Mapping
+Mapping t::M (
+*s::O: Relational { ~mainTable [t::DB]O name: [t::DB]O.NAME, vs: [t::DB]@OV, one: [t::DB]@O1 }
+*s::V: Relational { ~mainTable [t::DB]V name: [t::DB]V.NAME, n: [t::DB]V.N }
+*t::V[v]: Pure { ~src s::V name: $src.name, n: $src.n }
+t::K[k1]: Pure { ~src s::V name: $src.name }
+*t::K[k2]: Pure { ~src s::V name: $src.name + '2' }
+*t::O: Pure { ~src s::O who: $src.name, vs: $src.vs, one: $src.one, kids[k1]: $src.vs, kids[k2]: $src.vs }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q SV vsOnly t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vs(%2020-10-15){name}}}#)->serialize(#{t::O{who,vs(%2020-10-15){name}}}#)
+@@a
+!! TypeInferenceException: in function 't::M$class$t::O': property 'vs' of 't::O': expected t::V, got s::V (value: AppliedProperty[receiver=Variable[name=src, type=null, multiplicity=null, pos=SourceInfo[sourceId=, startLine=19, startColumn=45, endLine=19, endColumn=48]], property=vs, pos=SourceInfo[sourceId=, startLine=19, startColumn=50, endLine=19, endColumn=51], ownerClass=null])
+@@q SV vsAndKids t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vs(%2020-10-15){name},kids{name}}}#)->serialize(#{t::O{who,vs(%2020-10-15){name},kids{name}}}#)
+@@a
+!! TypeInferenceException: in function 't::M$class$t::O': property 'vs' of 't::O': expected t::V, got s::V (value: AppliedProperty[receiver=Variable[name=src, type=null, multiplicity=null, pos=SourceInfo[sourceId=, startLine=19, startColumn=45, endLine=19, endColumn=48]], property=vs, pos=SourceInfo[sourceId=, startLine=19, startColumn=50, endLine=19, endColumn=51], ownerClass=null])
+@@q SV kids t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,kids{name}}}#)->serialize(#{t::O{who,kids{name}}}#)
+@@a
+!! TypeInferenceException: in function 't::M$class$t::O': property 'vs' of 't::O': expected t::V, got s::V (value: AppliedProperty[receiver=Variable[name=src, type=null, multiplicity=null, pos=SourceInfo[sourceId=, startLine=19, startColumn=45, endLine=19, endColumn=48]], property=vs, pos=SourceInfo[sourceId=, startLine=19, startColumn=50, endLine=19, endColumn=51], ownerClass=null])
+@@seed UR
+O|1|Ram|3
+O|2|Sita|null
+V|1|1|A|1
+V|2|1|B|2
+V|3|null|C|3
+@@model UR
+###Pure
+Class s::V { name: String[1]; n: Integer[1]; }
+Class s::O { name: String[1]; vs: s::V[*]; one: s::V[0..1]; }
+Class t::K { name: String[1]; }
+Class <<temporal.businesstemporal>> t::V { name: String[1]; n: Integer[1]; }
+Class <<temporal.businesstemporal>> t::O { who: String[1]; vs: t::V[*]; one: t::V[0..1]; kids: t::K[*]; }
+###Relational
+Database t::DB (
+  Table O (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, ONEID INTEGER)
+  Table V (VID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20) NOT NULL, N INTEGER NOT NULL)
+  Join OV (O.ID = V.OID) Join O1 (O.ONEID = V.VID) )
+###Mapping
+Mapping t::M (
+*s::O: Relational { ~mainTable [t::DB]O name: [t::DB]O.NAME, vs: [t::DB]@OV, one: [t::DB]@O1 }
+*s::V: Relational { ~mainTable [t::DB]V name: [t::DB]V.NAME, n: [t::DB]V.N }
+*t::V: Pure { ~src s::V name: $src.name, n: $src.n }
+*t::O: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(o1,o2) }
+t::O[o1]: Pure { ~src s::O ~filter $src.name == 'Ram' who: $src.name, vs: $src.vs }
+t::O[o2]: Pure { ~src s::O ~filter $src.name != 'Ram' who: $src.name, vs: $src.vs }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q UR fetch t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vs(%2020-10-15){name}}}#)->serialize(#{t::O{who,vs(%2020-10-15){name}}}#)
+@@a
+[{"who":"Ram","vs(%2020-10-15)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","vs(%2020-10-15)":[]}]
+@@q UR col t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vs(%2021-01-01).name])
+@@a
+[Ram, A]
+[Ram, B]
+[Sita, null]
+@@seed UTG
+O|1|Ram|3
+O|2|Sita|null
+V|1|1|A|1
+V|2|1|B|2
+V|3|null|C|3
+@@model UTG
+###Pure
+Class s::V { name: String[1]; n: Integer[1]; }
+Class s::O { name: String[1]; vs: s::V[*]; one: s::V[0..1]; }
+Class t::K { name: String[1]; }
+Class <<temporal.businesstemporal>> t::V { name: String[1]; n: Integer[1]; }
+Class <<temporal.businesstemporal>> t::O { who: String[1]; vs: t::V[*]; one: t::V[0..1]; kids: t::K[*]; }
+###Relational
+Database t::DB (
+  Table O (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, ONEID INTEGER)
+  Table V (VID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20) NOT NULL, N INTEGER NOT NULL)
+  Join OV (O.ID = V.OID) Join O1 (O.ONEID = V.VID) )
+###Mapping
+Mapping t::M (
+*s::O: Relational { ~mainTable [t::DB]O name: [t::DB]O.NAME, vs: [t::DB]@OV, one: [t::DB]@O1 }
+*s::V: Relational { ~mainTable [t::DB]V name: [t::DB]V.NAME, n: [t::DB]V.N }
+*t::O: Pure { ~src s::O who: $src.name, vs: $src.vs, one: $src.one }
+*t::V: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(v1,v2) }
+t::V[v1]: Pure { ~src s::V ~filter $src.n == 1 name: $src.name, n: $src.n }
+t::V[v2]: Pure { ~src s::V ~filter $src.n > 1 name: $src.name, n: $src.n }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q UTG fetch t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vs(%2020-10-15){name}}}#)->serialize(#{t::O{who,vs(%2020-10-15){name}}}#)
+@@a
+[{"who":"Ram","vs(%2020-10-15)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","vs(%2020-10-15)":[]}]
+@@q UTG col t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vs(%2021-01-01).name])
+@@a
+[Ram, A]
+[Ram, B]
+[Sita, null]
+@@seed P
+O|1|Ram|3
+O|2|Sita|null
+V|1|1|A|1
+V|2|1|B|2
+V|3|null|C|3
+@@model P
+###Pure
+Class s::V { name: String[1]; n: Integer[1]; }
+Class s::O { name: String[1]; vs: s::V[*]; one: s::V[0..1]; }
+Class t::K { name: String[1]; }
+Class <<temporal.businesstemporal>> t::V { name: String[1]; n: Integer[1]; }
+Class <<temporal.businesstemporal>> t::O { who: String[1]; vs: t::V[*]; one: t::V[0..1]; kids: t::K[*]; }
+###Relational
+Database t::DB (
+  Table O (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, ONEID INTEGER)
+  Table V (VID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20) NOT NULL, N INTEGER NOT NULL)
+  Join OV (O.ID = V.OID) Join O1 (O.ONEID = V.VID) )
+###Mapping
+Mapping t::M (
+*s::O: Relational { ~mainTable [t::DB]O name: [t::DB]O.NAME, vs: [t::DB]@OV, one: [t::DB]@O1 }
+*s::V: Relational { ~mainTable [t::DB]V name: [t::DB]V.NAME, n: [t::DB]V.N }
+*t::V: Pure { ~src s::V ~filter $src.n != 2 name: $src.name, n: $src.n }
+*t::O: Pure { ~src s::O who: $src.name, vs: $src.vs, one: $src.one }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q P dates t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vs(%2021-01-01){name,businessDate}}}#)->serialize(#{t::O{who,vs(%2021-01-01){name,businessDate}}}#)
+@@a
+[{"who":"Ram","vs(%2021-01-01)":[{"name":"A","businessDate":"2021-01-01"}]}]
+[{"who":"Sita","vs(%2021-01-01)":[]}]
+@@q P dateCol t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vs(%2021-01-01).businessDate])
+@@a
+[Ram, 2021-01-01]
+[Sita, null]
+@@q P oneVersions t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,oneAllVersions{name}}}#)->serialize(#{t::O{who,oneAllVersions{name}}}#)
+@@a
+[{"who":"Ram","oneAllVersions":[{"name":"C"}]}]
+[{"who":"Sita","oneAllVersions":[]}]
+@@q P oneVersionsCol t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.oneAllVersions.name, c:o|$o.oneAllVersions->size()])
+@@a
+[Ram, C, 1]
+[Sita, null, 0]
+@@q P latest t::RT
+t::O.all(%latest)->project(~[who: o|$o.who, v: o|$o.vs(%latest).name])
+@@a
+[Ram, A]
+[Sita, null]
+@@q P varDate t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vs($o.businessDate).name])
+@@a
+[Ram, A]
+[Sita, null]
+@@q P two t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vs(%2021-01-01)->filter(x|$x.n==1).name, w:o|$o.vs->size()])
+@@a
+[Ram, A, 1]
+[Sita, null, 0]
+@@seed D
+O|1|Ram|3
+O|2|Sita|null
+V|1|1|A|1
+V|2|1|B|2
+V|3|null|C|3
+@@model D
+###Pure
+Class s::V { name: String[1]; n: Integer[1]; }
+Class s::O { name: String[1]; vs: s::V[*]; one: s::V[0..1]; }
+Class t::K { name: String[1]; }
+Class <<temporal.businesstemporal>> t::V { name: String[1]; n: Integer[1]; }
+Class <<temporal.businesstemporal>> t::O { who: String[1]; vs: t::V[*]; one: t::V[0..1]; kids: t::K[*]; }
+###Relational
+Database t::DB (
+  Table O (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, ONEID INTEGER)
+  Table V (VID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20) NOT NULL, N INTEGER NOT NULL)
+  Join OV (O.ID = V.OID) Join O1 (O.ONEID = V.VID) )
+###Mapping
+Mapping t::M (
+*s::O: Relational { ~mainTable [t::DB]O name: [t::DB]O.NAME, vs: [t::DB]@OV, one: [t::DB]@O1 }
+*s::V: Relational { ~mainTable [t::DB]V name: [t::DB]V.NAME, n: [t::DB]V.N }
+*t::V: Pure { ~src s::V name: $src.name, n: $src.n }
+*t::O: Pure { ~src s::O who: $src.name, vs: $src.vs->filter(v|$v.n==1), one: $src.one }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q D fetch t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vs(%2020-10-15){name}}}#)->serialize(#{t::O{who,vs(%2020-10-15){name}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::O', reads a dated read of a property that is not the source's own, passed on, which is not supported yet
+@@q D fetchOther t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vs(%2021-01-01){name}}}#)->serialize(#{t::O{who,vs(%2021-01-01){name}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::O', reads a dated read of a property that is not the source's own, passed on, which is not supported yet
+@@seed SV_2
+O|1|Ram|3
+O|2|Sita|null
+V|1|1|A|1
+V|2|1|B|2
+V|3|null|C|3
+@@model SV_2
+###Pure
+Class s::V { name: String[1]; n: Integer[1]; }
+Class s::O { name: String[1]; vs: s::V[*]; one: s::V[0..1]; }
+Class t::K { name: String[1]; }
+Class <<temporal.businesstemporal>> t::V { name: String[1]; n: Integer[1]; }
+Class <<temporal.businesstemporal>> t::O { who: String[1]; vs: t::V[*]; one: t::V[0..1]; kids: t::K[*]; }
+###Relational
+Database t::DB (
+  Table O (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, ONEID INTEGER)
+  Table V (VID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20) NOT NULL, N INTEGER NOT NULL)
+  Join OV (O.ID = V.OID) Join O1 (O.ONEID = V.VID) )
+###Mapping
+Mapping t::M (
+*s::O: Relational { ~mainTable [t::DB]O name: [t::DB]O.NAME, vs: [t::DB]@OV, one: [t::DB]@O1 }
+*s::V: Relational { ~mainTable [t::DB]V name: [t::DB]V.NAME, n: [t::DB]V.N }
+*t::V[v]: Pure { ~src s::V name: $src.name, n: $src.n }
+t::K[k1]: Pure { ~src s::V name: $src.name }
+*t::K[k2]: Pure { ~src s::V name: $src.name + '2' }
+*t::O: Pure { ~src s::O who: $src.name, vs[v]: $src.vs, one[v]: $src.one, kids[k1]: $src.vs, kids[k2]: $src.vs }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q SV_2 vsOnly t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vs(%2020-10-15){name}}}#)->serialize(#{t::O{who,vs(%2020-10-15){name}}}#)
+@@a
+[{"who":"Ram","vs(%2020-10-15)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","vs(%2020-10-15)":[]}]
+@@q SV_2 vsAndKids t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vs(%2020-10-15){name},kids{name}}}#)->serialize(#{t::O{who,vs(%2020-10-15){name},kids{name}}}#)
+@@a
+!! NotImplementedException: property 'kids' of 't::O' is not supported: its model-to-model set in 't::M' maps it by more than one line, whose values together are the property's
+@@q SV_2 kids t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,kids{name}}}#)->serialize(#{t::O{who,kids{name}}}#)
+@@a
+!! NotImplementedException: property 'kids' of 't::O' is not supported: its model-to-model set in 't::M' maps it by more than one line, whose values together are the property's
+@@seed P_2
+O|1|Ram|3
+O|2|Sita|null
+V|1|1|A|1
+V|2|1|B|2
+V|3|null|C|3
+@@model P_2
+###Pure
+Class s::V { name: String[1]; n: Integer[1]; }
+Class s::O { name: String[1]; vs: s::V[*]; one: s::V[0..1]; }
+Class t::K { name: String[1]; }
+Class <<temporal.businesstemporal>> t::V { name: String[1]; n: Integer[1]; }
+Class <<temporal.businesstemporal>> t::O { who: String[1]; vs: t::V[*]; one: t::V[0..1]; kids: t::K[*]; }
+###Relational
+Database t::DB (
+  Table O (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, ONEID INTEGER)
+  Table V (VID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20) NOT NULL, N INTEGER NOT NULL)
+  Join OV (O.ID = V.OID) Join O1 (O.ONEID = V.VID) )
+###Mapping
+Mapping t::M (
+*s::O: Relational { ~mainTable [t::DB]O name: [t::DB]O.NAME, vs: [t::DB]@OV, one: [t::DB]@O1 }
+*s::V: Relational { ~mainTable [t::DB]V name: [t::DB]V.NAME, n: [t::DB]V.N }
+*t::V: Pure { ~src s::V name: $src.name, n: $src.n }
+*t::O: Pure { ~src s::O who: $src.name, vs: $src.vs, one: $src.one }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q P_2 dateCol t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vs(%2021-01-01).businessDate])
+@@a
+[Ram, 2021-01-01]
+[Ram, 2021-01-01]
+[Sita, null]
+@@q P_2 dateAndName t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, n: o|$o.vs(%2021-01-01).name, v: o|$o.vs(%2021-01-01).businessDate])
+@@a
+[Ram, A, 2021-01-01]
+[Ram, B, 2021-01-01]
+[Sita, null, null]
+@@q P_2 dateOne t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.one(%2021-01-01).businessDate])
+@@a
+[Ram, 2021-01-01]
+[Sita, null]
+@@q P_2 dateCount t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vs(%2021-01-01).businessDate->size()])
+@@a
+[Ram, 2]
+[Sita, 0]
+@@q P_2 dateFilter t::RT
+t::O.all(%2020-10-15)->filter(o|$o.one(%2021-01-01).businessDate->isNotEmpty())->project(~[who: o|$o.who])
+@@a
+[Ram]
+@@q P_2 oneVersions t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,oneAllVersions{name}}}#)->serialize(#{t::O{who,oneAllVersions{name}}}#)
+@@a
+[{"who":"Ram","oneAllVersions":[{"name":"C"}]}]
+[{"who":"Sita","oneAllVersions":[]}]
+@@q P_2 dateMap t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vs(%2021-01-01)->map(x|$x.businessDate)])
+@@a
+[Ram, 2021-01-01]
+[Ram, 2021-01-01]
+[Sita, null]
+@@seed DS
+O|1|Ram|3
+O|2|Sita|null
+V|1|1|A|1|2000-01-01|9999-12-31
+V|2|1|B|2|2000-01-01|9999-12-31
+V|3|null|C|3|2000-01-01|9999-12-31
+@@model DS
+###Pure
+Class <<temporal.businesstemporal>> s::V { name: String[1]; n: Integer[1]; }
+Class s::O { name: String[1]; vs: s::V[*]; one: s::V[0..1]; }
+Class t::K { name: String[1]; }
+Class <<temporal.businesstemporal>> t::V { name: String[1]; n: Integer[1]; }
+Class <<temporal.businesstemporal>> t::O { who: String[1]; vs: t::V[*]; one: t::V[0..1]; kids: t::K[*]; }
+###Relational
+Database t::DB (
+  Table O (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, ONEID INTEGER)
+  Table V ( milestoning( business(BUS_FROM=F, BUS_THRU=T) ) VID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20) NOT NULL, N INTEGER NOT NULL, F DATE, T DATE)
+  Join OV (O.ID = V.OID) Join O1 (O.ONEID = V.VID) )
+###Mapping
+Mapping t::M (
+*s::O: Relational { ~mainTable [t::DB]O name: [t::DB]O.NAME, vs: [t::DB]@OV, one: [t::DB]@O1 }
+*s::V: Relational { ~mainTable [t::DB]V name: [t::DB]V.NAME, n: [t::DB]V.N }
+*t::V: Pure { ~src s::V name: $src.name, n: $src.n }
+*t::O: Pure { ~src s::O who: $src.name, vs: $src.vsAllVersions, one: $src.oneAllVersions }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q DS oneVersions t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,oneAllVersions{name}}}#)->serialize(#{t::O{who,oneAllVersions{name}}}#)
+@@a
+!! TypeInferenceException: in function 't::M$class$t::O': property 'one' of 't::O' declares multiplicity Bounded[lower=0, upper=1] but the value has Bounded[lower=0, upper=null]
+@@q DS dateCol t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vs(%2021-01-01).businessDate])
+@@a
+!! TypeInferenceException: in function 't::M$class$t::O': property 'one' of 't::O' declares multiplicity Bounded[lower=0, upper=1] but the value has Bounded[lower=0, upper=null]
+@@q DS dateOne t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.one(%2021-01-01).businessDate])
+@@a
+!! TypeInferenceException: in function 't::M$class$t::O': property 'one' of 't::O' declares multiplicity Bounded[lower=0, upper=1] but the value has Bounded[lower=0, upper=null]
+@@model J
+###Pure
+Class s::V { name: String[1]; n: Integer[1]; }
+Class s::O { name: String[1]; vs: s::V[*]; one: s::V[0..1]; }
+Class <<temporal.businesstemporal>> t::V { name: String[1]; n: Integer[1]; }
+Class <<temporal.businesstemporal>> t::O { who: String[1]; vs: t::V[*]; one: t::V[0..1]; }
+###Mapping
+Mapping t::M (
+*t::O: Pure { ~src s::O who: $src.name, vs: $src.vs, one: $src.one }
+*t::V: Pure { ~src s::V name: $src.name, n: $src.n }
+)
+###Connection
+JsonModelConnection t::J { class: s::O; url: 'data:application/json,[{"name":"Ram","vs":[{"name":"A","n":1},{"name":"B","n":2}],"one":{"name":"C","n":3}},{"name":"Sita","vs":[]}]'; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ ModelStore: [ j: t::J ] ]; }
+@@q J oneVersions t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,oneAllVersions{name}}}#)->serialize(#{t::O{who,oneAllVersions{name}}}#)
+@@a
+[{"who":"Ram","oneAllVersions":[{"name":"C"}]}]
+[{"who":"Sita","oneAllVersions":[]}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q J dateCol t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vs(%2021-01-01).businessDate])
+@@a
+[Ram, 2021-01-01]
+[Ram, 2021-01-01]
+[Sita, null]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q J dateOne t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.one(%2021-01-01).businessDate])
+@@a
+[Ram, 2021-01-01]
+[Sita, null]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@seed LT
+O|1|Ram
+O|2|Sita
+V|1|1|A
+V|2|1|B
+V|3|null|C
+@@model LT
+###Pure
+Class s::V { name: String[1]; oid: Integer[0..1]; }
+Class s::O { name: String[1]; id: Integer[1]; }
+Class <<temporal.businesstemporal>> t::V { name: String[1]; oid: Integer[0..1]; }
+Class <<temporal.businesstemporal>> t::O { who: String[1]; id: Integer[1]; }
+Class t::U { who: String[1]; id: Integer[1]; }
+Association t::OV { owner: t::O[0..1]; cars: t::V[*]; }
+Association t::UV { uowner: t::U[0..1]; ucars: t::V[*]; }
+###Relational
+Database t::DB (
+  Table O (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL)
+  Table V (VID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20) NOT NULL) )
+###Mapping
+Mapping t::M (
+*s::O: Relational { ~mainTable [t::DB]O name: [t::DB]O.NAME, id: [t::DB]O.ID }
+*s::V: Relational { ~mainTable [t::DB]V name: [t::DB]V.NAME, oid: [t::DB]V.OID }
+*t::O[o]: Pure { ~src s::O who: $src.name, id: $src.id }
+*t::V[v]: Pure { ~src s::V name: $src.name, oid: $src.oid }
+*t::U[u]: Pure { ~src s::O who: $src.name, id: $src.id }
+t::OV: XStore { cars[o, v]: $this.id == $that.oid, owner[v, o]: $this.oid == $that.id }
+t::UV: XStore { ucars[u, v]: $this.id == $that.oid, uowner[v, u]: $this.oid == $that.id }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q LT ownerVersions t::RT
+t::V.all(%2020-10-15)->graphFetch(#{t::V{name,ownerAllVersions{who}}}#)->serialize(#{t::V{name,ownerAllVersions{who}}}#)
+@@a
+[{"name":"A","ownerAllVersions":[{"who":"Ram"}]}]
+[{"name":"B","ownerAllVersions":[{"who":"Ram"}]}]
+[{"name":"C","ownerAllVersions":[]}]
+@@q LT ownerDate t::RT
+t::V.all(%2020-10-15)->project(~[name: v|$v.name, o: v|$v.owner(%2021-01-01).businessDate])
+@@a
+[A, 2021-01-01]
+[B, 2021-01-01]
+[C, null]
+@@q LT carsDate t::RT
+t::O.all(%2020-10-15)->project(~[name: v|$v.who, o: v|$v.cars(%2021-01-01).businessDate])
+@@a
+[Ram, 2021-01-01]
+[Ram, 2021-01-01]
+[Sita, null]
+@@seed U1
+O|1|Ram|3
+O|2|Sita|null
+V|1|1|A|1
+V|2|1|B|2
+V|3|null|C|3
+@@model U1
+###Pure
+Class s::V { name: String[1]; n: Integer[1]; }
+Class s::O { name: String[1]; vs: s::V[*]; one: s::V[0..1]; }
+Class t::K { name: String[1]; }
+Class <<temporal.businesstemporal>> t::V { name: String[1]; n: Integer[1]; }
+Class <<temporal.businesstemporal>> t::O { who: String[1]; vs: t::V[*]; one: t::V[0..1]; kids: t::K[*]; }
+###Relational
+Database t::DB (
+  Table O (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, ONEID INTEGER)
+  Table V (VID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20) NOT NULL, N INTEGER NOT NULL)
+  Join OV (O.ID = V.OID) Join O1 (O.ONEID = V.VID) )
+###Mapping
+Mapping t::M (
+*s::O: Relational { ~mainTable [t::DB]O name: [t::DB]O.NAME, vs: [t::DB]@OV, one: [t::DB]@O1 }
+*s::V: Relational { ~mainTable [t::DB]V name: [t::DB]V.NAME, n: [t::DB]V.N }
+*t::V: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(v1,v2) }
+t::V[v1]: Pure { ~src s::V name: $src.name, n: $src.n }
+t::V[v2]: Pure { ~src s::V name: $src.name + '2', n: $src.n }
+*t::O: Pure { ~src s::O who: $src.name, vs: $src.vs, one: $src.one }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q U1 fetch t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vs(%2020-10-15){name}}}#)->serialize(#{t::O{who,vs(%2020-10-15){name}}}#)
+@@a
+!! NotImplementedException: navigate-slot graph child 'vs': the child class 't::V' does not compose the slot target 's::V' — cross-source children are not supported yet
+@@q U1 versions t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vsAllVersions{name}}}#)->serialize(#{t::O{who,vsAllVersions{name}}}#)
+@@a
+!! NotImplementedException: navigate-slot graph child 'vs': the child class 't::V' does not compose the slot target 's::V' — cross-source children are not supported yet
+@@q U1 col t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vs(%2021-01-01).name])
+@@a
+!! NotImplementedException: navigation 'vs' of 't::O' reads 's::V' as 't::V', which is not milestoned the same way — not supported yet
+@@q U1 checked t::RT
+t::O.all(%2020-10-15)->graphFetchChecked(#{t::O{who,vs(%2020-10-15){name}}}#)->serialize(#{t::O{who,vs(%2020-10-15){name}}}#)
+@@a
+!! NotImplementedException: navigate-slot graph child 'vs': the child class 't::V' does not compose the slot target 's::V' — cross-source children are not supported yet
+@@q U1 total t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vs(%2020-10-15){name}}}#)->size()
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::O', reads a whole object of t::O in TypedGetAll, which is not supported yet
+@@seed U2
+O|1|Ram|3
+O|2|Sita|null
+V|1|1|A|1
+V|2|1|B|2
+V|3|null|C|3
+@@model U2
+###Pure
+Class s::V { name: String[1]; n: Integer[1]; }
+Class s::O { name: String[1]; vs: s::V[*]; one: s::V[0..1]; }
+Class t::K { name: String[1]; }
+Class <<temporal.businesstemporal>> t::V { name: String[1]; n: Integer[1]; }
+Class <<temporal.businesstemporal>> t::O { who: String[1]; vs: t::V[*]; one: t::V[0..1]; kids: t::K[*]; }
+###Relational
+Database t::DB (
+  Table O (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, ONEID INTEGER)
+  Table V (VID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20) NOT NULL, N INTEGER NOT NULL)
+  Join OV (O.ID = V.OID) Join O1 (O.ONEID = V.VID) )
+###Mapping
+Mapping t::M (
+*s::O: Relational { ~mainTable [t::DB]O name: [t::DB]O.NAME, vs: [t::DB]@OV, one: [t::DB]@O1 }
+*s::V: Relational { ~mainTable [t::DB]V name: [t::DB]V.NAME, n: [t::DB]V.N }
+*t::V: Pure { ~src s::V name: $src.name, n: $src.n }
+*t::O: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(o1,o2) }
+t::O[o1]: Pure { ~src s::O who: $src.name, vs: $src.vs }
+t::O[o2]: Pure { ~src s::O who: $src.name + '2', vs: $src.vs }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q U2 fetch t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vs(%2020-10-15){name}}}#)->serialize(#{t::O{who,vs(%2020-10-15){name}}}#)
+@@a
+[{"who":"Ram","vs(%2020-10-15)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Ram2","vs(%2020-10-15)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","vs(%2020-10-15)":[]}]
+[{"who":"Sita2","vs(%2020-10-15)":[]}]
+@@q U2 versions t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vsAllVersions{name}}}#)->serialize(#{t::O{who,vsAllVersions{name}}}#)
+@@a
+[{"who":"Ram","vsAllVersions":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Ram2","vsAllVersions":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","vsAllVersions":[]}]
+[{"who":"Sita2","vsAllVersions":[]}]
+@@q U2 col t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vs(%2021-01-01).name])
+@@a
+[Ram, A]
+[Ram, B]
+[Ram2, A]
+[Ram2, B]
+[Sita, null]
+[Sita2, null]
+@@q U2 checked t::RT
+t::O.all(%2020-10-15)->graphFetchChecked(#{t::O{who,vs(%2020-10-15){name}}}#)->serialize(#{t::O{who,vs(%2020-10-15){name}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"name":"Ram","vs":[{"name":"A"},{"name":"B"}]}},"value":{"who":"Ram","vs(%2020-10-15)":[{"name":"A"},{"name":"B"}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"name":"Ram","vs":[{"name":"A"},{"name":"B"}]}},"value":{"who":"Ram2","vs(%2020-10-15)":[{"name":"A"},{"name":"B"}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"name":"Sita","vs":[]}},"value":{"who":"Sita","vs(%2020-10-15)":[]}}]
+[{"defects":[],"source":{"defects":[],"value":{"name":"Sita","vs":[]}},"value":{"who":"Sita2","vs(%2020-10-15)":[]}}]
+@@q U2 total t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,vs(%2020-10-15){name}}}#)->size()
+@@a
+!! NotImplementedException: class query under TypedGraphFetch is not resolvable yet (H2 vocabulary)
+@@q U2 one t::RT
+t::O.all(%2020-10-15)->filter(o|$o.who=='Ram')->first()->graphFetch(#{t::O{who,vs(%2020-10-15){name}}}#)->serialize(#{t::O{who,vs(%2020-10-15){name}}}#)
+@@a
+[{"who":"Ram","vs(%2020-10-15)":[{"name":"A"},{"name":"B"}]}]
+@@q U2 take t::RT
+t::O.all(%2020-10-15)->sortBy(o|$o.who)->take(2)->graphFetch(#{t::O{who,vs(%2020-10-15){name}}}#)->serialize(#{t::O{who,vs(%2020-10-15){name}}}#)
+@@a
+[{"who":"Ram","vs(%2020-10-15)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Ram2","vs(%2020-10-15)":[{"name":"A"},{"name":"B"}]}]
+@@seed DS_2
+O|1|Ram|3
+O|2|Sita|null
+V|1|1|A|1|2000-01-01|9999-12-31
+V|2|1|B|2|2000-01-01|9999-12-31
+V|3|null|C|3|2000-01-01|9999-12-31
+@@model DS_2
+###Pure
+Class <<temporal.businesstemporal>> s::V { name: String[1]; n: Integer[1]; }
+Class <<temporal.businesstemporal>> s::O { name: String[1]; vs: s::V[*]; one: s::V[0..1]; }
+Class t::K { name: String[1]; }
+Class <<temporal.businesstemporal>> t::V { name: String[1]; n: Integer[1]; }
+Class <<temporal.businesstemporal>> t::O { who: String[1]; vs: t::V[*]; one: t::V[0..1]; kids: t::K[*]; }
+###Relational
+Database t::DB (
+  Table O (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, ONEID INTEGER)
+  Table V ( milestoning( business(BUS_FROM=F, BUS_THRU=T) ) VID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20) NOT NULL, N INTEGER NOT NULL, F DATE, T DATE)
+  Join OV (O.ID = V.OID) Join O1 (O.ONEID = V.VID) )
+###Mapping
+Mapping t::M (
+*s::O: Relational { ~mainTable [t::DB]O name: [t::DB]O.NAME, vs: [t::DB]@OV, one: [t::DB]@O1 }
+*s::V: Relational { ~mainTable [t::DB]V name: [t::DB]V.NAME, n: [t::DB]V.N }
+*t::V: Pure { ~src s::V name: $src.name, n: $src.n }
+*t::O: Pure { ~src s::O who: $src.name, vs: $src.vs, one: $src.one }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q DS_2 oneVersions t::RT
+t::O.all(%2020-10-15)->graphFetch(#{t::O{who,oneAllVersions{name}}}#)->serialize(#{t::O{who,oneAllVersions{name}}}#)
+@@a
+[{"who":"Ram","oneAllVersions":[{"name":"C"}]}]
+[{"who":"Sita","oneAllVersions":[]}]
+@@q DS_2 dateCol t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vs(%2021-01-01).businessDate])
+@@a
+[Ram, 2021-01-01]
+[Ram, 2021-01-01]
+[Sita, 2021-01-01]
+@@wrong a date for an owner with no object there, over the class of the tables too (FOLLOW-UPS.md)
+@@q DS_2 dateOne t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.one(%2021-01-01).businessDate])
+@@a
+[Ram, 2021-01-01]
+[Sita, 2021-01-01]
+@@wrong a date for an owner with no object there, over the class of the tables too (FOLLOW-UPS.md)
+@@q DS_2 dateCount t::RT
+t::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vs(%2021-01-01).businessDate->size()])
+@@a
+[Ram, 2]
+[Sita, 0]

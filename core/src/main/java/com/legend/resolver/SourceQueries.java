@@ -1578,8 +1578,10 @@ final class SourceQueries {
         String named = from instanceof TypedPropertyAccess pa ? pa.property() : ((TypedMilestonedAccess) from).property();
         // every version of an object is behind the dates its owner is
         List<TypedSpec> in = !sweep ? dates : dates.isEmpty() && m.at() != null ? passed(set, m.at(), property) : null;
+        // every version of an object is a list of them, whatever it is read from
+        ExprType held = sweep ? new ExprType(from.info().type(), Multiplicity.Bounded.ZERO_MANY) : from.info();
         Function<TypedSpec, Val> read = objects -> {
-            ExprType info = of(objects, from.info());
+            ExprType info = of(objects, held);
             return given(handedDown || undated ? new TypedPropertyAccess(objects, named, info)
                     : new TypedMilestonedAccess(objects, named, dates, sweep, info), behind(from, m), cast,
                     set.mappingFqn(), in);
@@ -1700,9 +1702,12 @@ final class SourceQueries {
             return null;
         }
         boolean processing = property.equals("processingDate");
-        return m.at().size() == 2 ? m.at().get(processing ? 0 : 1)
+        TypedSpec date = m.at().size() == 2 ? m.at().get(processing ? 0 : 1)
                 : processing == (own == MilestoningStrategy.PROCESSING) ? m.at().get(0)
                 : null;
+        // the date they are read at is each object's own: none where there is no object, one for each of many
+        return date == null || Pipelines.unwrapToOne(m.base()) instanceof TypedVariable ? date
+                : base(each(m.base(), unused(), object -> new Plain(date)));
     }
 
     // ---- an association between two sets -----------------------------------
@@ -1764,7 +1769,8 @@ final class SourceQueries {
                 set == null ? stated.targetSetId() : java.util.Objects.requireNonNull(root(set.extent())).setId(), in);
         // a class that keeps no dates has every version of a source that does
         boolean every = sweep || keeps == null && kept != null;
-        TypedSpec values = step(objects, link.property(), undated ? List.of() : dates, !undated && every, target, many);
+        TypedSpec values = step(objects, link.property(), undated ? List.of() : dates, !undated && every, target,
+                sweep ? Multiplicity.Bounded.ZERO_MANY : many);
         if (set == null) {
             return new Plain(values, there);
         }

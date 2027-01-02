@@ -257,8 +257,14 @@ it says otherwise. `x` is an order with lists of objects (`firms`, each with a `
 - **A dated class made of one that keeps no dates: built (2027-01-02), as ruled 2026-12-29.** The object is there at
   every date, from JSON and from tables, in a fetch, a column, a count and a filter, through a line and through an
   association (`use-cases/dated-from-undated`; register `dated-class-from-one-that-keeps-no-dates`). The two `NotHere`
-  of `SourceQueries` that sent it to the old composition are gone. Four of legend-engine's eight dated tests pass with
-  it. **What is left of dated classes over JSON, its other four tests, each its own cause:**
+  of `SourceQueries` that sent it to the old composition are gone, and so is the old composition's own answer of
+  nothing (`GraphEmission.datedNonTemporalChild`): where the new road does not read the objects yet, a line to a union
+  of sets that are not read as one, the fetch is refused by name and no longer answers an empty list. Four of
+  legend-engine's eight dated tests pass with it. Found by its review (`use-cases/reviews-826`), and not this build's:
+  the date of the objects reached (`$o.vs(%d).businessDate`) from a source that keeps the same dates answers the date
+  for an owner with no object there, in a column, on `main` too and over the class of the tables too
+  (`$o.one(%d).businessDate`); its count is right.
+  **What is left of dated classes over JSON, its other four tests, each its own cause:**
   - dates held inside a JSON record (2 tests): `$src.vehicle(%2020-10-15).name` where the record holds
     `"vehicleAllVersions": [{"name": "B", "businessDate": "2020-10-15"}]` reads nothing ("Cannot cast a collection of
     size 0 to multiplicity [1]"): a dated source's versions are a list under the property's `AllVersions` name, each
