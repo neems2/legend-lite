@@ -72,7 +72,7 @@ final class ClassSorts {
         // turn, and stays unrecognized
         if (n instanceof TypedNativeCall rv && rv.args().size() == 1
                 && REVERSE_FQN.equals(rv.callee().qualifiedName())) {
-            return ChainNormalizer.reversed(rv.args().get(0)) instanceof TypedSortBy other ? other : null;
+            return ChainNormalizer.turned(rv.args().get(0));
         }
         // class-space sortBy(coll, key)/sortByReversed — the 2-arg native
         // spelling of the relation sort (computed keys substitute like any)

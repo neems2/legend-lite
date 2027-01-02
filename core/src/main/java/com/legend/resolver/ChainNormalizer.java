@@ -68,14 +68,16 @@ public final class ChainNormalizer {
         return stmt.rewriteNodes(n -> true, n -> normalized(n, ctx, trackedElementClass));
     }
 
-    /** {@code n}, each {@code last()} of a sorted list in it read as the first of the list the other way round. */
+    /** {@code n}, each {@code last()} of a sorted list of objects in it read as the first of the list the other way
+     *  round. The last of values stays as it is written: what reads a list of values reads its last. */
     static TypedSpec lastsAsFirsts(TypedSpec n, ModelContext ctx) {
-        return n.rewriteNodes(x -> true, x -> lastAsFirst(x, ctx));
+        return n.rewriteNodes(x -> true, x -> x instanceof TypedNativeCall c && c.args().size() == 1
+                && Type.classFqn(c.args().get(0).info().type()) != null ? lastAsFirst(x, ctx) : x);
     }
 
     private static TypedSpec lastAsFirst(TypedSpec r, ModelContext ctx) {
         if (r instanceof TypedNativeCall c && c.args().size() == 1 && LAST_FQN.equals(c.callee().qualifiedName())) {
-            TypedSpec flipped = reversed(c.args().get(0));
+            TypedSpec flipped = reversed(c.args().get(0), ctx);
             if (flipped != null) {
                 return new TypedNativeCall(oneArgCallee(ctx, "meta::pure::functions::collection::first"),
                         List.of(flipped), c.info());
@@ -97,7 +99,7 @@ public final class ChainNormalizer {
         }
         if (r instanceof TypedNativeCall c && Pure.AT_COLLECTION_INIT.contains(c.callee().id())
                 && isAnExtentsChain(c.args().get(0))) {
-            return withoutLast(aRowAnObject(c.args().get(0)), c.info());
+            return withoutLast(aRowAnObject(c.args().get(0)), c.info(), ctx);
         }
         if (r instanceof TypedNativeCall c && c.args().size() == 2
                 && Comparisons.EQUAL.contains(c.callee().id())) {
@@ -296,8 +298,8 @@ public final class ChainNormalizer {
 
     /** The objects of a sorted chain but the last: the first of the chain the other way round dropped, and the rest put
      *  back in order. */
-    private static TypedSpec withoutLast(TypedSpec chain, ExprType info) {
-        TypedSpec reversed = reversed(chain);
+    private static TypedSpec withoutLast(TypedSpec chain, ExprType info, ModelContext ctx) {
+        TypedSpec reversed = reversed(chain, ctx);
         List<TypedSortBy> order = order(chain);
         if (reversed == null || order.isEmpty()) {
             throw new com.legend.error.NotImplementedException("init() of a class's objects is supported where they are"
@@ -306,29 +308,45 @@ public final class ChainNormalizer {
         return sorted(withoutFirst(reversed, info), order, true);
     }
 
-    /** {@code n} the other way round: sorted by each key of its order turned round. Beneath a cast or a navigation, which
-     *  keep their source's order, it is the source that is. Null where nothing sorts it. */
-    static @com.legend.base.Nullable TypedSpec reversed(TypedSpec n) {
-        List<TypedSortBy> order = order(n);
-        if (!order.isEmpty()) {
-            return sorted(n, order, false);
+    /** {@code n} the other way round: sorted by each key of its order turned round. Beneath a cast, or a property that
+     *  holds at most one value of each object, which keep their source's order, it is the source that is. Null where
+     *  nothing sorts it, and beneath a property that holds many: turning the owners about leaves each one's own list
+     *  as it was. */
+    static @com.legend.base.Nullable TypedSpec reversed(TypedSpec n, ModelContext ctx) {
+        TypedSpec turned = turned(n);
+        if (turned != null) {
+            return turned;
         }
         return switch (n) {
             case TypedFilter f -> {
-                TypedSpec inner = reversed(f.source());
+                TypedSpec inner = reversed(f.source(), ctx);
                 yield inner == null ? null
                         : f.rebuilt(inner, f.predicate(), f.info());
             }
             case TypedCast tc -> {
-                TypedSpec inner = reversed(tc.source());
+                TypedSpec inner = reversed(tc.source(), ctx);
                 yield inner == null ? null : tc.withChildren(List.of(inner));
             }
             case TypedPropertyAccess pa -> {
-                TypedSpec inner = reversed(pa.source());
+                TypedSpec inner = holdsMany(pa, ctx) ? null : reversed(pa.source(), ctx);
                 yield inner == null ? null : pa.withChildren(List.of(inner));
             }
             default -> null;
         };
+    }
+
+    /** {@code n}, a sorted list of objects, sorted by each key of its order turned round; null where nothing sorts it. */
+    static @com.legend.base.Nullable TypedSortBy turned(TypedSpec n) {
+        List<TypedSortBy> order = order(n);
+        return order.isEmpty() ? null : (TypedSortBy) sorted(n, order, false);
+    }
+
+    /** Whether the property {@code read} reads holds more than one value of an object, or lite cannot say. */
+    private static boolean holdsMany(TypedPropertyAccess read, ModelContext ctx) {
+        String owner = Type.classFqn(read.source().info().type());
+        return owner == null || ctx.findProperty(owner, read.property())
+                .map(p -> !(p.multiplicity() instanceof Multiplicity.Bounded b
+                        && Integer.valueOf(1).equals(b.upper()))).orElse(true);
     }
 
     /** The sorts that order {@code n}'s objects, the deciding one first: Pure's sort is stable, so each beneath decides

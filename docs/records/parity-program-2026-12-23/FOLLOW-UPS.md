@@ -1023,15 +1023,37 @@ The page: `docs/designs/2026-12-31-a-list-of-nothing.md`. Its first part is buil
 
 - **Items a sort ties come in the database's order, not the document's** (found 2027-01-02, on `main`). Pure's sort
   keeps two items with the same key in the order they had, and a JSON document's list has one. Lite writes a sorted
-  list of a document's items as `ORDER BY` the key alone, so which of two ties is first is the database's choice,
-  and the databases choose differently: with orders `pen` (2), `ink` (2), `cap` (1),
-  `$src.orders->sortBy(o|-$o.qty)->first().item` is `pen` by Pure and DuckDB answers `ink`;
-  `$src.orders->sortBy(o|$o.qty)->last().item` is `ink` by Pure, DuckDB answers `ink` and SQLite `pen`. The suite
-  holds no question with a tie, since its answer is no one database's to keep. A table's rows have no order of
-  their own, so nothing is wrong there. The fix is one rule, for every sort of a document's items and not for
-  `first` and `last` alone: the items' places are the sort's last key, turned about where the list is (a `last()`
-  is the first of the list turned about). It is made where a document's rows are put in order
-  (`resolver/FlattenOps.inOrder`, which leaves a sorted list as it is).
+  list of a document's items as `ORDER BY` the key alone, so the order of two ties is the database's choice, and the
+  databases choose differently. With orders `pen` (2), `ink` (2), `cap` (1):
+
+  | The line | Pure | `main` |
+  |---|---|---|
+  | `$src.orders->sortBy(o\|$o.qty).item` | cap, pen, ink | DuckDB: cap, ink, pen |
+  | `$src.orders->sortByReversed(o\|$o.qty).item` | pen, ink, cap | DuckDB: ink, pen, cap |
+  | `$src.orders->sortBy(o\|-$o.qty)->first().item` | pen | DuckDB: ink |
+  | `$src.orders->sortBy(o\|$o.qty)->reverse().item` | ink, pen, cap | SQLite: pen, ink, cap |
+  | `$src.orders->sortBy(o\|$o.qty).item->last()` | ink | DuckDB: pen; SQLite: ink |
+  | `$src.orders->sortBy(o\|$o.qty)->last().item` | ink | refused |
+
+  The last line answers since the order's row 3, with the same fault: DuckDB answers `ink` and SQLite `pen`, each
+  by its own choice. The suite holds no question with a tie, since its answer is no one database's to keep. A
+  table's rows have no order of their own, so nothing is wrong there. The fix has two parts, and is its own pull
+  request:
+  - **The items' places are the sort's last key**, for every sort of a document's items and not for `first` and
+    `last` alone. The `ORDER BY` is written in two shapes at least (inside `list(... ORDER BY ...)` where the list
+    is fetched, and on the rows a `first` is picked from), and `resolver/FlattenOps.inOrder` leaves a sorted list
+    as it is.
+  - **A list turned about turns its places about** (`reverse()`, `init()`, and a `last()`, which is read as the
+    first of the list turned about: `resolver/ChainNormalizer.turned`). Today a list turned about is the same
+    sorts with their directions turned, which cannot say that ties are turned too: `sortByReversed(k)` keeps ties
+    in the document's order and `sortBy(k)->reverse()` does not, and both are one sort by `k`, descending. It needs
+    a design page: the sort says it, or the database turns the whole stated order about where the rows are read.
+- **The same fault without a tie among the items sorted: the values of a second list** (found 2027-01-02, on
+  `main`). In `$src.orders->sortBy(o|$o.qty).parts.name->last()` the parts of one order all have that order's key,
+  so their order is the database's choice too: with orders `ink` (no parts) and `pen` (parts `nib`, `cap`) it is
+  `cap` by Pure and on DuckDB, and `nib` on SQLite (`use-cases/sorted-first-in-a-line`, `LastPartNamesJ`, marked
+  wrong on SQLite; over tables, `LastPartNamesT`, the rows have no order of their own and the databases differ).
+  The last of the objects read so (`.parts->last().name`) stays refused (`LastPartJ`, `LastPartKeptJ`).
 - **The last of a list in no order stays refused** (`$src.orders->last().item`, and `->last()` handed to a set:
   `use-cases/sorted-first-in-a-line`, `LastPlainJ`, `LastPlainT`): a document's list has an order and a table's
   rows have none, so it is the document's alone to answer, with the items' places.
