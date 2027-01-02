@@ -208,3 +208,12 @@ Tier 2. One pull request a step, none started before the one before it has lande
 3. **Nested JSON on the same two rules.**
 4. **The rest, one at a time:** checked fetches, merges and explosions, JSON in a table's column, computed properties
    of table mappings.
+
+## Amended 2027-01-01: a total and a joined text of no values
+
+Under "Kept as legend-engine has it" this page says "a sum, a maximum or a joined text of no values is null". For a sum
+and a joined text that is legend-engine's edition's alone now, inside a store query
+(`docs/designs/2026-12-31-a-list-of-nothing.md`, on the user's word of 2026-12-31, "Yes make all the engine quirks on
+engine door/edition"): in lite's and Pure's editions they are `0` and `''`, as Pure has them, over tables as over
+JSON. A maximum of no values stays no value: it is Pure's own answer. The row a query's own root keeps for an object
+that leads to none is unchanged until that page's second part.

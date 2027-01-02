@@ -155,14 +155,14 @@ t::Own.all()->project(~[i: o|$o.id, t: o|$o.ts.label])->sort([~i->ascending(), ~
 t::Own.all()->project(~[i: o|$o.id, j: o|$o.ts.label->sort()->joinStrings(',')])->sort(~i->ascending())
 @@a
 [1, x,z]
-[2, null]
-[5, null]
+[2, ]
+[5, ]
 @@q L one_join t::R1
 t::Own.all()->project(~[i: o|$o.id, j: o|$o.ts.label->joinStrings(',')])->sort(~i->ascending())
 @@a
 [1, x,z]
-[2, null]
-[5, null]
+[2, ]
+[5, ]
 @@seed P1
 S|1|x|5
 S|2|y|null
@@ -1028,8 +1028,8 @@ t::A.all()->project(~[k: a|$a.k, n: a|$a.b.ds.name->joinStrings(',')])->sort(~k-
 @@a
 [1, d1,d2]
 [2, d3]
-[3, null]
-[4, null]
+[3, ]
+[4, ]
 @@q Y ds_rows t::RT
 t::A.all()->project(~[k: a|$a.k, n: a|$a.b.ds.name])->sort([~k->ascending(), ~n->ascending()])
 @@a

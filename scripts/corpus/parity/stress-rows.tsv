@@ -4670,8 +4670,8 @@ stress::MXC_Sliced_Groups_Plain_Link1 / MXC_Sliced_Groups_Plain_Link1_suite / ex
 stress::MXC_Sliced_Project_Kept_Root2 / MXC_Sliced_Project_Kept_Root2_suite / expected_rows	F82	wrong	a value differs	
 stress::MXC_Sliced_Top_Routed_Root2 / MXC_Sliced_Top_Routed_Root2_suite / expected_rows	F82	wrong	a value differs	
 stress::MXC_Sliced_Total_Routed_Root2 / MXC_Sliced_Total_Routed_Root2_suite / expected_rows	F82	wrong	a value differs	
-stress::MXC_Sliced_TreeKept_Union_Link1 / MXC_Sliced_TreeKept_Union_Link1_suite / expected_rows	F86	wrong	a different number of rows	
-stress::MXC_Sliced_Tree_Included_Many2 / MXC_Sliced_Tree_Included_Many2_suite / expected_rows	same	wrong	a value differs	
+stress::MXC_Sliced_TreeKept_Union_Link1 / MXC_Sliced_TreeKept_Union_Link1_suite / expected_rows	F86	same		
+stress::MXC_Sliced_Tree_Included_Many2 / MXC_Sliced_Tree_Included_Many2_suite / expected_rows	same	same		
 stress::MXC_Slices_Above_KeptByDesk_Link1 / MXC_Slices_Above_KeptByDesk_Link1_suite / expected_rows	F162	same		
 stress::MXC_Slices_Absent_Plain_Link1 / MXC_Slices_Absent_Plain_Link1_suite / expected_rows	F162	same		
 stress::MXC_Slices_Compute_Included_Same2 / MXC_Slices_Compute_Included_Same2_suite / expected_rows	F162	same		

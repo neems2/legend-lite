@@ -38,7 +38,8 @@ public final class HeldValues {
     public static final java.util.Set<String> ARITHMETIC = java.util.Set.of(
             "meta::pure::functions::math::plus", "meta::pure::functions::math::minus",
             "meta::pure::functions::math::times", "meta::pure::functions::math::rem",
-            "meta::pure::functions::math::abs", "meta::pure::functions::math::sum");
+            "meta::pure::functions::math::abs", "meta::pure::functions::math::sum",
+            Pure.Lite.SUM_AS_THE_DATABASE, Pure.Lite.PLUS_AS_THE_DATABASE);
 
     /** The operands of {@code spec} where it is such arithmetic -- a written list argument's elements one by one
      *  ({@code plus([1, 2.5])}) -- or null. */

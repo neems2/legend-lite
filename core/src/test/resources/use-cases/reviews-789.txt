@@ -230,7 +230,7 @@ s::Block.all()->filter(x|!$x.one->exists(o|$o.q>=30))->project([x|$x.id],['a'])
 s::Block.all()->project([x|$x.id, x|$x.one.q->sum()],['a','b'])
 @@a
 [1, 120]
-[2, null]
+[2, 0]
 [3, 30]
 @@on h2
 !! DialectCapability: UNNEST reached a dialect without an unnest placement
@@ -517,7 +517,7 @@ s::Block.all()->project([x|$x.id, x|$x.one->filter(o|$o.q>=100)->size(), x|$x.on
 s::Block.all()->project([x|$x.id, x|$x.one->filter(o|$o.q<100).q->sum()],['a','b'])
 @@a
 [1, 20]
-[2, null]
+[2, 0]
 [3, 30]
 @@on h2
 !! DialectCapability: UNNEST reached a dialect without an unnest placement
@@ -595,13 +595,13 @@ s::Block.all()->sortBy(x|$x.id)->take(1)->project([x|$x.id, x|$x.one->filter(o|$
 s::Block.all()->project([x|$x.id, x|$x.one.id->joinStrings('+')],['a','b'])
 @@a
 [1, o2+o1+o2]
-[2, null]
+[2, ]
 [3, o3]
 @@on h2
 !! DialectCapability: UNNEST reached a dialect without an unnest placement
 @@on sqlite
 [1, o1+o2+o2]
-[2, null]
+[2, ]
 [3, o3]
 @@q E_3 bothProps t::RT
 s::Block.all()->project([x|$x.id, x|$x.one.id, x|$x.tags->filter(o|$o.q<100).id],['a','b','c'])
@@ -1415,12 +1415,12 @@ s::Block.all()->project([x|$x.id, x|$x.one.q->sum()],['a','b'])
 [1, 100]
 [1, 10]
 [1, 10]
-[2, null]
+[2, 0]
 [3, 30]
 [z1, 100]
 [z1, 10]
 [z1, 10]
-[z2, null]
+[z2, 0]
 [z3, 30]
 @@q CHAIN empty t::RT
 s::Block.all()->project([x|$x.id, x|$x.one->isEmpty()],['a','b'])
@@ -2424,10 +2424,10 @@ s::V.all()->size()
 s::V.all()->project([x|$x.id,x|$x.n],['c0','c1'])
 @@a
 [1, 120]
-[2, null]
+[2, 0]
 [3, 30]
 [z1, 120]
-[z2, null]
+[z2, 0]
 [z3, 30]
 @@on h2
 !! DialectCapability: UNNEST reached a dialect without an unnest placement
@@ -5398,7 +5398,7 @@ s::Y.all()->project([x|$x.id,x|$x.xs.blocks.ids->size()],['c0','c1'])
 s::Y.all()->project([x|$x.id,x|$x.xs.blocks.one.q->sum()],['c0','c1'])
 @@a
 [1, 120]
-[2, null]
+[2, 0]
 [3, 30]
 @@on h2
 !! DialectCapability: UNNEST reached a dialect without an unnest placement

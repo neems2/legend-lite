@@ -162,10 +162,10 @@ t::T.all()->project(~[n: t|$t.n, v: t|$t.d8])->sort([~n->ascending(), ~v->ascend
 t::T.all()->project(~[n: t|$t.n, v: t|$t.e3])->sort([~n->ascending(), ~v->ascending()])
 @@a in order
 [1, r~]
-[2, null]
+[2, ]
 [3, r~]
-[4, null]
-[5, null]
+[4, ]
+[5, ]
 @@q T p_d4 t::RT
 t::T.all()->project(~[n: t|$t.n, v: t|$t.d4])->sort([~n->ascending(), ~v->ascending()])
 @@a in order

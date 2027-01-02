@@ -68,6 +68,8 @@ EDGE_TEST_SRCS = [
     "src/test/java/com/legend/edge/EditionMixingTest.java",
     # legend-engine's toOne() of nothing inside a store query is NULL, in the query and in model code (B1a, 2026-12-06)
     "src/test/java/com/legend/edge/EngineToOneOfNothingTest.java",
+    # legend-engine's total and joined text of a list of nothing: no value inside a store query, Pure's outside
+    "src/test/java/com/legend/edge/EngineListOfNothingTest.java",
     # a function body's rows named by its code as written, the same in every edition (2026-12-07, the door-parity
     # lanes' move on #159): it types in legend-engine's edition, whose rows the edge installs
     "src/test/java/com/legend/resolver/FunctionBodyScopeIdTest.java",

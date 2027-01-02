@@ -80,7 +80,7 @@ s::F.all()->project(~[i: f|$f.id, n: f|$f.people->size(), m: f|$f.people.age->ma
 @@a
 [1, 2, 6, p1,p2]
 [2, 1, 7, p3]
-[3, 0, null, null]
+[3, 0, null, ]
 @@q Q people.any t::RX
 s::F.all()->filter(f|$f.people->exists(p|$p.age > 6))->project(~[i: f|$f.id])
 @@a

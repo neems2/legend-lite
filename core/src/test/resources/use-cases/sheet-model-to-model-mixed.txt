@@ -783,32 +783,28 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
 [{"k":1,"p":3}]
-[{"k":2,"p":null}]
+[{"k":2,"p":0}]
 [{"k":3,"p":30}]
 [{"k":4,"p":5}]
-@@wrong not what legend-pure answers
 @@q SumX checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"id":1,"orders":[{"qty":2},{"qty":1}]}},"value":{"id":1,"orders":[{"qty":2},{"qty":1}]}},"value":{"k":1,"p":3}}]
-[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"id":2,"orders":[]}},"value":{"id":2,"orders":[]}},"value":{"k":2,"p":null}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"id":2,"orders":[]}},"value":{"id":2,"orders":[]}},"value":{"k":2,"p":0}}]
 [{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"id":3,"orders":[{"qty":30}]}},"value":{"id":3,"orders":[{"qty":30}]}},"value":{"k":3,"p":30}}]
 [{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"id":4,"orders":[{"qty":5}]}},"value":{"id":4,"orders":[{"qty":5}]}},"value":{"k":4,"p":5}}]
-@@wrong not what legend-pure answers
 @@q SumX first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
 [{"k":1,"p":3}]
-[{"k":2,"p":null}]
-@@wrong not what legend-pure answers
+[{"k":2,"p":0}]
 @@q SumX cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
 @@a
 [1, 3]
-[2, null]
+[2, 0]
 [3, 30]
 [4, 5]
-@@wrong not what legend-pure answers
 @@q SumX filter ask::RT
 ask::T.all()->filter(t|$t.p == 30)->project([t|$t.k], ['k'])
 @@a
@@ -816,11 +812,10 @@ ask::T.all()->filter(t|$t.p == 30)->project([t|$t.k], ['k'])
 @@q SumX grouped ask::RT
 ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
 @@a
+[0, 1]
 [3, 1]
 [30, 1]
 [5, 1]
-[null, 1]
-@@wrong not what legend-pure answers
 @@seed JoinedX
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null
@@ -888,10 +883,9 @@ ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#
 ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
 @@a
 [1, pen,ink]
-[2, null]
+[2, ]
 [3, cup]
 [4, box]
-@@wrong not what legend-pure answers
 @@q JoinedX filter ask::RT
 ask::T.all()->filter(t|$t.p == 'cup')->project([t|$t.k], ['k'])
 @@a
@@ -899,11 +893,10 @@ ask::T.all()->filter(t|$t.p == 'cup')->project([t|$t.k], ['k'])
 @@q JoinedX grouped ask::RT
 ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
 @@a
+[, 1]
 [box, 1]
 [cup, 1]
-[null, 1]
 [pen,ink, 1]
-@@wrong not what legend-pure answers
 @@seed ObjectX
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null

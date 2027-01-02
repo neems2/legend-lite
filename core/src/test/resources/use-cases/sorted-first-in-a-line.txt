@@ -604,7 +604,7 @@ ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
 @@a
 [1, ink]
-[2, null]
+[2, ]
 [3, cup]
 [4, box]
 @@on h2
@@ -660,7 +660,7 @@ ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
 @@a
 [1, ink,pen]
-[2, null]
+[2, ]
 [3, cup]
 [4, box]
 @@seed FirstNoteT
@@ -858,6 +858,6 @@ ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
 @@a
 [1, pen]
-[2, null]
+[2, ]
 [3, cup]
 [4, box]

@@ -166,7 +166,7 @@ t::T.all()->project(~[k: t|$t.k, b: t|$t.extras.txt->joinStrings(',')])->sort(~k
 @@a in order
 [1, x,y]
 [2, z]
-[3, null]
+[3, ]
 @@q XK project_assoc_filter t::RT
 t::T.all()->project(~[k: t|$t.k, b: t|$t.extras->filter(e|$e.txt != 'x').txt])->sort([~k->ascending(), ~b->ascending()])
 @@a in order

@@ -126,6 +126,8 @@ public final class EditionRules {
                     && b.lower() == 0 && b.upper() != null && b.upper() == 1;
             case FIRST_OPERAND_A_ROWS_CELLS -> first instanceof com.legend.compiler.spec.typed.TypedCollection cells
                     && cells.rowCells();
+            case FIRST_OPERAND_A_LIST_OF_DATA -> first != null
+                    && !(first instanceof com.legend.compiler.spec.typed.TypedCollection);
             case A_TIE_CAN_STAND -> canHoldATie(result);
         };
     }

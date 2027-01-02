@@ -108,6 +108,9 @@ public interface EditionRows {
         FIRST_OPERAND_ZERO_OR_ONE,
         /** The first operand is a row's cells ({@code $r.values}). */
         FIRST_OPERAND_A_ROWS_CELLS,
+        /** The first operand is a list read from data, not one the code writes out ({@code [a, b]}, {@code a + b}):
+         *  it can be of nothing at run time. */
+        FIRST_OPERAND_A_LIST_OF_DATA,
         /** The call's value can hold two equal values of different types (a Number, an abstract Date, Any, a type
          *  variable). */
         A_TIE_CAN_STAND

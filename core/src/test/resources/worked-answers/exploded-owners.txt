@@ -105,7 +105,7 @@ s::Block.all()->project([x|$x.id, x|$x.one->filter(o|$o.q>=100).id],['a','b'])
 s::Block.all()->project([x|$x.id, x|$x.one.q->sum()],['a','b'])
 @@a
 [1, 120]
-[2, null]
+[2, 0]
 [3, 30]
 @@q P exists t::RT
 s::Block.all()->filter(x|$x.one->exists(o|$o.q>=10))->project([x|$x.id],['a'])

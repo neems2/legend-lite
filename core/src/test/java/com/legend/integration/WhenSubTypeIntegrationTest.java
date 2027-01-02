@@ -88,7 +88,7 @@ class WhenSubTypeIntegrationTest {
             "w::Vehicle.all()->filter(x~$x->F(@w::Car).doors->isEmpty())->project([x~$x.k], ['k']) | [3];[7];[8]",
             "w::Vehicle.all()->groupBy([x~$x->F(@w::Car).doors->isNotEmpty()], [agg(x~$x.k, y~$y->count())], ['c', 'n']) | [false, 3];[true, 2]",
             "w::Garage.all()->project([g~$g.id, g~$g.vehicles->F(@w::Car).doors], ['id', 'd']) | [10, 2];[10, 4];[20, null];[30, null];[40, null]",
-            "w::Garage.all()->project([g~$g.id, g~$g.vehicles->F(@w::Truck).payload->sum()], ['id', 'p']) | [10, 900];[20, null];[30, null];[40, null]",
+            "w::Garage.all()->project([g~$g.id, g~$g.vehicles->F(@w::Truck).payload->sum()], ['id', 'p']) | [10, 900];[20, 0];[30, 0];[40, 0]",
             "w::Garage.all()->filter(g~$g.vehicles->F(@w::Car)->exists(c~$c.doors > 2))->project([g~$g.id], ['id']) | [10]",
             "w::Garage.all()->filter(g~$g.vehicles->F(@w::Truck)->isNotEmpty())->project([g~$g.id], ['id']) | [10];[30]",
             "w::Garage.all()->project([g~$g.id, g~$g.vehicles->F(@w::Car).engine.power], ['id', 'p']) | [10, 90];[10, null];[20, null];[30, null];[40, null]"})

@@ -242,6 +242,8 @@ own_corpus.matched:src/test/java/com/legend/edge/EngineDateTimeTextRowTest.java	
 
 own_corpus.matched:src/test/java/com/legend/edge/EngineFloatTextRowTest.java	3
 
+own_corpus.matched:src/test/java/com/legend/edge/EngineListOfNothingTest.java	19
+
 own_corpus.matched:src/test/java/com/legend/edge/EngineSpansTest.java	1
 
 own_corpus.matched:src/test/java/com/legend/edge/EngineSubstitutesTest.java	2
@@ -429,6 +431,8 @@ own_corpus.matched:src/test/java/com/legend/integration/LegendLiteGapTest.java	2
 own_corpus.matched:src/test/java/com/legend/integration/LetSharingTest.java	5
 
 own_corpus.matched:src/test/java/com/legend/integration/LineSetRowsTest.java	18
+
+own_corpus.matched:src/test/java/com/legend/integration/ListOfNothingOfAQueryTest.java	6
 
 own_corpus.matched:src/test/java/com/legend/integration/ListOfOneValueTest.java	13
 
