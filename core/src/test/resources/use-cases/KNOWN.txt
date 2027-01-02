@@ -3348,3 +3348,13 @@ dated-from-undated: LJ/undatedOwnerCol on h2	refused	NotImplementedException: th
 dated-from-undated: LJ/undatedOwnerCol on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
 dated-from-undated: LJ/toUndated on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 dated-from-undated: LJ/toUndated on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: BJ/biFetch on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: BJ/biFetch on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: BJ/biCol on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: BJ/biCol on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: BJ/biOwn on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: BJ/biOwn on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: BJ/chainFetch on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: BJ/chainFetch on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+dated-from-undated: BJ/chainCol on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+dated-from-undated: BJ/chainCol on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch

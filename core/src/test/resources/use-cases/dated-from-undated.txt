@@ -1,4 +1,4 @@
-A dated class filled from one that keeps no dates: the object is there at every date. From JSON and from tables; through a line of the mapping and through an association between two classes mapped in Pure; fetched, as a column, counted, in a filter.
+A dated class filled from one that keeps no dates: the object is there at every date. From JSON and from tables; through a line of the mapping and through an association between two classes mapped in Pure; a class dated two ways, and a chain of mappings; fetched, as a column, counted, in a filter.
 @@model UJ
 ###Pure
 Class s::V { name: String[1]; n: Integer[1]; }
@@ -544,6 +544,82 @@ t::V.all(%2020-10-15)->project(~[name: v|$v.name, o: v|$v.uowner.who])
 [A, Ram]
 [B, Ram]
 [C, null]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@model BJ
+###Pure
+Class s::V { name: String[1]; }
+Class s::O { name: String[1]; vs: s::V[*]; }
+Class <<temporal.bitemporal>> t::BV { name: String[1]; }
+Class <<temporal.bitemporal>> t::BO { who: String[1]; vs: t::BV[*]; }
+Class <<temporal.businesstemporal>> t::V { name: String[1]; }
+Class t::Mid { who: String[1]; vs: t::V[*]; }
+Class <<temporal.businesstemporal>> u::V { name: String[1]; }
+Class <<temporal.businesstemporal>> u::O { who: String[1]; vs: u::V[*]; }
+###Mapping
+Mapping t::M (
+*t::BO: Pure { ~src s::O who: $src.name, vs: $src.vs }
+*t::BV: Pure { ~src s::V name: $src.name }
+*t::Mid: Pure { ~src s::O who: $src.name, vs: $src.vs }
+*t::V: Pure { ~src s::V name: $src.name }
+)
+Mapping u::M (
+*u::O: Pure { ~src t::Mid who: $src.who, vs: $src.vsAllVersions }
+*u::V: Pure { ~src t::V name: $src.name }
+)
+###Connection
+JsonModelConnection t::J { class: s::O; url: 'data:application/json,[{"name":"Ram","vs":[{"name":"A"},{"name":"B"}]},{"name":"Sita","vs":[]}]'; }
+###Connection
+ModelChainConnection u::Chain { mappings: [t::M]; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ ModelStore: [ j: t::J ] ]; }
+###Runtime
+Runtime u::RT { mappings: [u::M]; connections: [ ModelStore: [ c: u::Chain, j: t::J ] ]; }
+@@q BJ biFetch t::RT
+t::BO.all(%2020-10-15, %2020-10-16)->graphFetch(#{t::BO{who,vs(%2021-01-01, %2021-01-02){name}}}#)->serialize(#{t::BO{who,vs(%2021-01-01, %2021-01-02){name}}}#)
+@@a
+[{"who":"Ram","vs(%2021-01-01, %2021-01-02)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","vs(%2021-01-01, %2021-01-02)":[]}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q BJ biCol t::RT
+t::BO.all(%2020-10-15, %2020-10-16)->project(~[who: o|$o.who, v: o|$o.vs(%2021-01-01, %2021-01-02).name])
+@@a
+[Ram, A]
+[Ram, B]
+[Sita, null]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q BJ biOwn t::RT
+t::BO.all(%2020-10-15, %2020-10-16)->project(~[who: o|$o.who, c: o|$o.vs->size()])
+@@a
+[Ram, 2]
+[Sita, 0]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q BJ chainFetch u::RT
+u::O.all(%2020-10-15)->graphFetch(#{u::O{who,vs(%2021-01-01){name}}}#)->serialize(#{u::O{who,vs(%2021-01-01){name}}}#)
+@@a
+[{"who":"Ram","vs(%2021-01-01)":[{"name":"A"},{"name":"B"}]}]
+[{"who":"Sita","vs(%2021-01-01)":[]}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q BJ chainCol u::RT
+u::O.all(%2020-10-15)->project(~[who: o|$o.who, v: o|$o.vs.name])
+@@a
+[Ram, A]
+[Ram, B]
+[Sita, null]
 @@on h2
 !! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 @@on sqlite
