@@ -529,6 +529,14 @@ public final class BodyBuilder {
                 given.isEmpty() ? null : new M2mChecks.Handoff(mapping, property, given, union));
     }
 
+    /** {@code value}, which the line {@code property} of {@code mapping} hands to a set that is written where the
+     *  line is: checked as {@link #handed} checks it, and answered as it is. */
+    public TypedSpec handedInPlace(TypedSpec value, String mapping, String property, List<String> given,
+            boolean union) {
+        return t.checkedAsHanded(value,
+                given.isEmpty() ? null : new M2mChecks.Handoff(mapping, property, given, union));
+    }
+
     /** A call of the language form {@code form}, by the form's rule where values alone are what it takes. */
     private TypedSpec form(CoreFn form, String name, List<String> candidates, List<TypedSpec> args) {
         int n = args.size();

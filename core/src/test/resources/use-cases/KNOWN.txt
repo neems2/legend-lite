@@ -2409,25 +2409,28 @@ reviews-791: TwoPJ/c on h2	refused	DialectCapability: a list's places over a lis
 reviews-791: TwoPJ/c2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: ManyTJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: ManyTJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-791: DupJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-791: Dup2J/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-791: Dup2J/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-791: SubStarJ/f	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: property 'sub' of 'ask::E' holds at most
-reviews-791: SubStarJ/c	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: property 'sub' of 'ask::E' holds at most
-reviews-791: SubStarT/f	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: property 'sub' of 'ask::E' holds at most
-reviews-791: SubStarT/c	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: property 'sub' of 'ask::E' holds at most
+reviews-791: DupJ/f	refused	NotImplementedException: property 'owner' of 'ask::E' is not supported: its model-to-model set in 'ask::M' map
+reviews-791: DupT/f	refused	NotImplementedException: property 'owner' of 'ask::E' is not supported: its model-to-model set in 'ask::M' map
+reviews-791: Dup2J/f	refused	NotImplementedException: property 'item' of 'ask::E' is not supported: its model-to-model set in 'ask::M' maps
+reviews-791: Dup2J/c	refused	NotImplementedException: property 'item' of 'ask::E' is not supported: its model-to-model set in 'ask::M' maps
+reviews-791: Dup2T/f	refused	NotImplementedException: property 'item' of 'ask::E' is not supported: its model-to-model set in 'ask::M' maps
+reviews-791: Dup2T/c	refused	NotImplementedException: property 'item' of 'ask::E' is not supported: its model-to-model set in 'ask::M' maps
+reviews-791: SubStarJ/f	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: it holds at most one object, and its lin
+reviews-791: SubStarJ/c	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: it holds at most one object, and its lin
+reviews-791: SubStarT/f	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: it holds at most one object, and its lin
+reviews-791: SubStarT/c	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: it holds at most one object, and its lin
 reviews-791: ValsJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: ValsJ/fs on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: ValsJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: TagsJ/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-791: TagsJ/c	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-791: TagsJ/chk on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-791: StarStarJ/f	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: its transform in 'ask::M' reads a cast ou
-reviews-791: StarStarJ/c	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: its transform in 'ask::M' reads a cast ou
-reviews-791: StarStarManyJ/f	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: its transform in 'ask::M' reads a cast ou
-reviews-791: StarStarManyJ/c	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: its transform in 'ask::M' reads a cast ou
-reviews-791: StarStarOneJ/f	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: its transform in 'ask::M' reads a cast ou
-reviews-791: StarStarOneJ/c	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: its transform in 'ask::M' reads a cast ou
+reviews-791: StarStarJ/f	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: the starred line 'sub*' of 'ask::E' give
+reviews-791: StarStarJ/c	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: the starred line 'sub*' of 'ask::E' give
+reviews-791: StarStarManyJ/f	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: the starred line 'sub*' of 'ask::E' give
+reviews-791: StarStarManyJ/c	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: the starred line 'sub*' of 'ask::E' give
+reviews-791: StarStarOneJ/f	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: the starred line 'sub*' of 'ask::E' give
+reviews-791: StarStarOneJ/c	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: the starred line 'sub*' of 'ask::E' give
 reviews-791: OwnerObjsJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: OwnerObjsJ/chk on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: ObjTakeJ/a on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
@@ -3266,8 +3269,8 @@ starred-sets: Values/lFetch	refused	NotImplementedException: the objects of 'ask
 starred-sets: Single/pFetch	refused	NotImplementedException: property 'lines' of 'ask::P' is not supported: the starred line 'tag*' of 'ask::L' in
 starred-sets: Single/pCols	refused	NotImplementedException: property 'lines' of 'ask::P' is not supported: the starred line 'tag*' of 'ask::L' in
 starred-sets: Single/lFetch	refused	MappingResolutionException: class 'ask::L' is not mapped in mapping 'ask::M' (the starred line 'tag*' of 'ask:
-starred-sets: AtMostOne/pFetch	refused	NotImplementedException: property 'one' of 'ask::P' is not supported: property 'one' of 'ask::P' holds at most
-starred-sets: AtMostOne/pCols	refused	NotImplementedException: property 'one' of 'ask::P' is not supported: property 'one' of 'ask::P' holds at most
+starred-sets: AtMostOne/pFetch	refused	NotImplementedException: property 'one' of 'ask::P' is not supported: it holds at most one object, and its lin
+starred-sets: AtMostOne/pCols	refused	NotImplementedException: property 'one' of 'ask::P' is not supported: it holds at most one object, and its lin
 starred-sets: AtMostOne/lFetch	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
 starred-sets: Two/pFetch	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::P', reads the object that the line of 'leg
 starred-sets: Two/pCols on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
@@ -3292,3 +3295,11 @@ starred-sets: Own/fetch on h2	refused	NotImplementedException: the query execute
 starred-sets: Own/fetch on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
 starred-sets: Own/cols on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 starred-sets: Own/cols on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+starred-sets: Self/q1	refused	NotImplementedException: property 'sub' of 'ask::L' is not supported: its line gives it the objects of the set
+starred-sets: StarStar/q1	refused	NotImplementedException: property 'n' of 'ask::L' is not supported: the starred line 'n*' of 'ask::L' gives ea
+starred-sets: Wrong/q0	refused	ModelException: Error in class mapping 'ask::M' for property 'lines' - Type error: 'ask::S' is not in the clas
+starred-sets: Missing/q1	refused	NotImplementedException: property 'owner' of 'ask::L' is not supported: its class requires it, and its set in 
+starred-sets: Twice/q0	refused	NotImplementedException: property 'item' of 'ask::L' is not supported: its model-to-model set in 'ask::M' maps
+starred-sets: SubSrc/q0	refused	ModelException: Error in class mapping 'ask::M' for property 'lines' - Type error: 'ask::S' is not 'ask::S2' o
+starred-sets: TwiceOwner/q0	refused	NotImplementedException: property 'owner' of 'ask::L' is not supported: its model-to-model set in 'ask::M' map
+starred-sets: MissCols/q0	refused	NotImplementedException: property 'owner' of 'ask::L' is not supported: its class requires it, and its set in 

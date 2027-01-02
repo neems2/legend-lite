@@ -473,7 +473,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q ToOneJ fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, e{owner, item}}}#)->serialize(#{ask::T{k, e{owner, item}}}#)
 @@a
-!! NotImplementedException: property 'e' of 'ask::T' is not supported: property 'e' of 'ask::T' holds at most one object, and its line gives it the objects of the set of 'ask::E', which makes one for each item of a list (its starred lines)
+!! NotImplementedException: property 'e' of 'ask::T' is not supported: it holds at most one object, and its line gives it the objects of the set of 'ask::E', which makes one for each item of a list (its starred lines)
 @@seed ToOneT
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null
@@ -512,7 +512,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q ToOneT fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, e{owner, item}}}#)->serialize(#{ask::T{k, e{owner, item}}}#)
 @@a
-!! NotImplementedException: property 'e' of 'ask::T' is not supported: property 'e' of 'ask::T' holds at most one object, and its line gives it the objects of the set of 'ask::E', which makes one for each item of a list (its starred lines)
+!! NotImplementedException: property 'e' of 'ask::T' is not supported: it holds at most one object, and its line gives it the objects of the set of 'ask::E', which makes one for each item of a list (its starred lines)
 @@model OtherJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }

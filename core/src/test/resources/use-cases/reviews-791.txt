@@ -2779,12 +2779,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q DupJ f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, es{owner, item}}}#)->serialize(#{ask::T{k, es{owner, item}}}#)
 @@a
-[{"k":1,"es":[{"owner":"Lee","item":"pen"},{"owner":"Lee","item":"ink"}]}]
-[{"k":2,"es":[]}]
-[{"k":3,"es":[{"owner":"Fox","item":"cup"}]}]
-[{"k":4,"es":[{"owner":"Orr","item":"box"}]}]
-@@on h2
-!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+!! NotImplementedException: property 'owner' of 'ask::E' is not supported: its model-to-model set in 'ask::M' maps it by more than one line, whose values together are the property's
 @@seed DupT
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null
@@ -2823,10 +2818,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q DupT f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, es{owner, item}}}#)->serialize(#{ask::T{k, es{owner, item}}}#)
 @@a
-[{"k":1,"es":[{"owner":"Lee","item":"pen"},{"owner":"Lee","item":"ink"}]}]
-[{"k":2,"es":[]}]
-[{"k":3,"es":[{"owner":"Fox","item":"cup"}]}]
-[{"k":4,"es":[{"owner":"Orr","item":"box"}]}]
+!! NotImplementedException: property 'owner' of 'ask::E' is not supported: its model-to-model set in 'ask::M' maps it by more than one line, whose values together are the property's
 @@model Dup2J
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
@@ -2848,22 +2840,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q Dup2J f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, es{owner, item}}}#)->serialize(#{ask::T{k, es{owner, item}}}#)
 @@a
-[{"k":1,"es":[{"owner":"Ann","item":"Bic"},{"owner":"Ann","item":null}]}]
-[{"k":2,"es":[]}]
-[{"k":3,"es":[{"owner":"Cy","item":"Ikea"}]}]
-[{"k":4,"es":[{"owner":"Di","item":null}]}]
-@@on h2
-!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+!! NotImplementedException: property 'item' of 'ask::E' is not supported: its model-to-model set in 'ask::M' maps it by more than one line, whose values together are the property's
 @@q Dup2J c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.es.owner,t|$t.es.item],['0','1','2'])
 @@a
-[1, Ann, Bic]
-[1, Ann, null]
-[2, null, null]
-[3, Cy, Ikea]
-[4, Di, null]
-@@on h2
-!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+!! NotImplementedException: property 'item' of 'ask::E' is not supported: its model-to-model set in 'ask::M' maps it by more than one line, whose values together are the property's
 @@seed Dup2T
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null
@@ -2902,18 +2883,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q Dup2T f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, es{owner, item}}}#)->serialize(#{ask::T{k, es{owner, item}}}#)
 @@a
-[{"k":1,"es":[{"owner":"Ann","item":"Bic"},{"owner":"Ann","item":null}]}]
-[{"k":2,"es":[]}]
-[{"k":3,"es":[{"owner":"Cy","item":"Ikea"}]}]
-[{"k":4,"es":[{"owner":"Di","item":null}]}]
+!! NotImplementedException: property 'item' of 'ask::E' is not supported: its model-to-model set in 'ask::M' maps it by more than one line, whose values together are the property's
 @@q Dup2T c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.es.owner,t|$t.es.item],['0','1','2'])
 @@a
-[1, Ann, Bic]
-[1, Ann, null]
-[2, null, null]
-[3, Cy, Ikea]
-[4, Di, null]
+!! NotImplementedException: property 'item' of 'ask::E' is not supported: its model-to-model set in 'ask::M' maps it by more than one line, whose values together are the property's
 @@model SubStarJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
@@ -2935,11 +2909,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q SubStarJ f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, es{item, sub{p}}}}#)->serialize(#{ask::T{k, es{item, sub{p}}}}#)
 @@a
-!! NotImplementedException: property 'sub' of 'ask::E' is not supported: property 'sub' of 'ask::E' holds at most one object, and its line gives it the objects of the set of 'ask::U', which makes one for each item of a list (its starred lines)
+!! NotImplementedException: property 'sub' of 'ask::E' is not supported: it holds at most one object, and its line gives it the objects of the set of 'ask::U', which makes one for each item of a list (its starred lines)
 @@q SubStarJ c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.sub.p],['0','1','2'])
 @@a
-!! NotImplementedException: property 'sub' of 'ask::E' is not supported: property 'sub' of 'ask::E' holds at most one object, and its line gives it the objects of the set of 'ask::U', which makes one for each item of a list (its starred lines)
+!! NotImplementedException: property 'sub' of 'ask::E' is not supported: it holds at most one object, and its line gives it the objects of the set of 'ask::U', which makes one for each item of a list (its starred lines)
 @@seed SubStarT
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null
@@ -2978,11 +2952,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q SubStarT f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, es{item, sub{p}}}}#)->serialize(#{ask::T{k, es{item, sub{p}}}}#)
 @@a
-!! NotImplementedException: property 'sub' of 'ask::E' is not supported: property 'sub' of 'ask::E' holds at most one object, and its line gives it the objects of the set of 'ask::U', which makes one for each item of a list (its starred lines)
+!! NotImplementedException: property 'sub' of 'ask::E' is not supported: it holds at most one object, and its line gives it the objects of the set of 'ask::U', which makes one for each item of a list (its starred lines)
 @@q SubStarT c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.sub.p],['0','1','2'])
 @@a
-!! NotImplementedException: property 'sub' of 'ask::E' is not supported: property 'sub' of 'ask::E' holds at most one object, and its line gives it the objects of the set of 'ask::U', which makes one for each item of a list (its starred lines)
+!! NotImplementedException: property 'sub' of 'ask::E' is not supported: it holds at most one object, and its line gives it the objects of the set of 'ask::U', which makes one for each item of a list (its starred lines)
 @@model ValsJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
@@ -3147,11 +3121,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q StarStarJ f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, es{item, sub{p}}}}#)->serialize(#{ask::T{k, es{item, sub{p}}}}#)
 @@a
-!! NotImplementedException: property 'es' of 'ask::T' is not supported: its transform in 'ask::M' reads a cast outside a transform
+!! NotImplementedException: property 'sub' of 'ask::E' is not supported: the starred line 'sub*' of 'ask::E' gives each item to the set of 'ask::U', which makes one object for each item of a list itself (its starred lines): lite reads such a set's objects where a line with no star gives them, and not of a starred line yet
 @@q StarStarJ c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.sub.p],['0','1','2'])
 @@a
-!! NotImplementedException: property 'es' of 'ask::T' is not supported: its transform in 'ask::M' reads a cast outside a transform
+!! NotImplementedException: property 'sub' of 'ask::E' is not supported: the starred line 'sub*' of 'ask::E' gives each item to the set of 'ask::U', which makes one object for each item of a list itself (its starred lines): lite reads such a set's objects where a line with no star gives them, and not of a starred line yet
 @@model StarStarManyJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; }
@@ -3173,11 +3147,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q StarStarManyJ f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, es{item, sub{p}}}}#)->serialize(#{ask::T{k, es{item, sub{p}}}}#)
 @@a
-!! NotImplementedException: property 'es' of 'ask::T' is not supported: its transform in 'ask::M' reads a cast outside a transform
+!! NotImplementedException: property 'sub' of 'ask::E' is not supported: the starred line 'sub*' of 'ask::E' gives each item to the set of 'ask::U', which makes one object for each item of a list itself (its starred lines): lite reads such a set's objects where a line with no star gives them, and not of a starred line yet
 @@q StarStarManyJ c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.sub.p],['0','1','2'])
 @@a
-!! NotImplementedException: property 'es' of 'ask::T' is not supported: its transform in 'ask::M' reads a cast outside a transform
+!! NotImplementedException: property 'sub' of 'ask::E' is not supported: the starred line 'sub*' of 'ask::E' gives each item to the set of 'ask::U', which makes one object for each item of a list itself (its starred lines): lite reads such a set's objects where a line with no star gives them, and not of a starred line yet
 @@model StarStarOneJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; }
@@ -3199,11 +3173,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q StarStarOneJ f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, es{item, sub{p}}}}#)->serialize(#{ask::T{k, es{item, sub{p}}}}#)
 @@a
-!! NotImplementedException: property 'es' of 'ask::T' is not supported: its transform in 'ask::M' reads a cast outside a transform
+!! NotImplementedException: property 'sub' of 'ask::E' is not supported: the starred line 'sub*' of 'ask::E' gives each item to the set of 'ask::U', which makes one object for each item of a list itself (its starred lines): lite reads such a set's objects where a line with no star gives them, and not of a starred line yet
 @@q StarStarOneJ c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.sub.p],['0','1','2'])
 @@a
-!! NotImplementedException: property 'es' of 'ask::T' is not supported: its transform in 'ask::M' reads a cast outside a transform
+!! NotImplementedException: property 'sub' of 'ask::E' is not supported: the starred line 'sub*' of 'ask::E' gives each item to the set of 'ask::U', which makes one object for each item of a list itself (its starred lines): lite reads such a set's objects where a line with no star gives them, and not of a starred line yet
 @@model OwnerObjsJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; }

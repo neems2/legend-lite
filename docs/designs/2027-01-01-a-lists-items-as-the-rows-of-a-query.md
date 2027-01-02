@@ -117,10 +117,11 @@ second part (the rows after a step) to have landed, since both decide what a ste
 - **Built:** the set's function (part 1) and a line that hands the set a source object (part 2), both in the
   normalizer. A starred set whose starred lines each read a path through one list of the source's is fetched, checked
   and read as columns where a line gives its objects to a property, with a `~filter` or without, from tables and from
-  JSON. Its objects may hold the objects of another set with starred lines. A source the set's `~filter` does not
-  keep has no objects, as legend-engine answers (asked of it: the owner is there with an empty list). The line may
-  hand the set its own source or another object of the source's (`lines: $src.boss`): the set's lines read what
-  they are handed.
+  JSON. Its objects may hold, by a line with no star, the objects of another set with starred lines. A source the
+  set's `~filter` does not keep has no objects, as legend-engine answers (asked of it: the owner is there with an
+  empty list). The line may hand the set its own source or another object of the source's (`lines: $src.boss`): the
+  set's lines read what they are handed, and the object handed is checked against the set's `~src` as one handed to
+  a set with no starred line is (a class that is not the source's is a model error).
 - **Measured:** 25 answers of `worked-answers/starred-lines.txt` are legend-engine's own, from JSON and from tables;
   the model-to-model sheet's ten starred questions that answer are right by its oracle.
 - **Refused by name,** each where a query needs it, the model compiling:
@@ -130,7 +131,17 @@ second part (the rows after a step) to have landed, since both decide what a ste
   - a starred line that reads no list (`letter*: $src.initial`, one value), or is no path of properties from `$src`;
   - such a set whose objects hold the objects of a set with no starred line (each line its product, each its own
     order): the objects are read through that set, which an object made for each item is not yet. Refused whether
-    the query reads that property or not.
+    the query reads that property or not;
+  - a starred line that gives each item to another set with starred lines (`notes*: $src.orders`, the set of the
+    notes starred too);
+  - a property whose line gives it the objects of a set its own object is written inside (`sub: $src.boss`, the
+    set of `sub` the line's own, or two such sets that hold each other): the other properties answer;
+  - as of a set with no starred line: a property two of its lines give, and one its class requires that it gives
+    no line.
+
+  A property refused of such a set's objects is refused where a query reads it, and the objects' other properties
+  answer (`resolver/SourceQueries`: an object made in place keeps a refusal in its property's place, as a set's
+  function does).
 - **Two rows of the rule's table wait for the resolver, which the trial had not asked:** a fetch of the objects made
   of a list of plain values (`tag*: $src.tags`; as columns they answer), and a list written in the line
   (`side*: [$src.buy, $src.sell]`). `main` refuses both written Pure's way too, in every spelling tried (a written

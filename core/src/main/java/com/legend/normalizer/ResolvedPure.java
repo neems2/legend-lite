@@ -26,10 +26,11 @@ import java.util.Set;
  * kept under (a milestoned property and its all-versions sweep are one): a union of the lines' values, which the
  * constructor of its function has one place for, so a query that reads one is refused
  * ({@code resolver.ClassSources}). {@code taken}: the properties no line gives, whose value is the source's of the
- * same name. A set of no {@code ~src} expands nothing, and has no lines here.
+ * same name. {@code unfilled}: the properties its class requires that no line gives and it does not take. A set of
+ * no {@code ~src} expands nothing, and has no lines here.
  */
-record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<String> mappedAgain, List<String> taken)
-        implements Resolved {
+record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<String> mappedAgain, List<String> taken,
+        List<String> unfilled) implements Resolved {
 
     /** One line, and what the set's class declares of it. */
     sealed interface Line {
@@ -70,7 +71,7 @@ record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<Str
     static ResolvedPure of(ClassMapping.Pure pcm, ResolvedMapping md, ModelBuilder model) {
         MappingReferences.enumerationMappingsFound(pcm, md);
         if (pcm.sourceClass() == null) {
-            return new ResolvedPure(null, List.of(), List.of(), List.of());
+            return new ResolvedPure(null, List.of(), List.of(), List.of(), List.of());
         }
         ClassDefinition tgt = MissProbe.knownMiss(model.knowledge().hierarchyClass(pcm.className()));
         ClassDefinition from = MissProbe.knownMiss(model.knowledge().hierarchyClass(pcm.sourceClass()));
@@ -119,7 +120,25 @@ record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<Str
             lines.add(new Value(pb, key, em, em != null ? null : MappingNormalizer.m2mTargetClass(pb, tgt, model),
                     several(tgt, key, model)));
         }
-        return new ResolvedPure(tgt, lines, again, taken(from, tgt, mapped, model));
+        Set<String> given = new HashSet<>(mapped);
+        List<String> taken = taken(from, tgt, mapped, model);
+        given.addAll(taken);
+        return new ResolvedPure(tgt, lines, again, taken, unfilled(tgt, given, model));
+    }
+
+    /** The properties {@code target} requires that are not among {@code given}. */
+    private static List<String> unfilled(@Nullable ClassDefinition target, Set<String> given, ModelBuilder model) {
+        if (target == null) {
+            return List.of();
+        }
+        List<String> unfilled = new ArrayList<>(0);
+        for (ClassDefinition.PropertyDefinition p : model.knowledge().storedProperties(target.qualifiedName())) {
+            if (!given.contains(p.name()) && com.legend.compiler.element.type.Multiplicity.from(p.multiplicity())
+                    instanceof com.legend.compiler.element.type.Multiplicity.Bounded held && held.lower() > 0) {
+                unfilled.add(p.name());
+            }
+        }
+        return unfilled;
     }
 
     /** Whether the property {@code name} of {@code target} is known to hold more than one. */
