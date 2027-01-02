@@ -2320,7 +2320,9 @@ final class Scalars {
                 return new SqlExpr.Call(SqlFn.CONCAT, lit.elements());
             }
             if (isToOne(n.args().get(0))) {
-                return args.get(0);
+                // Pure's joined text of one value that is absent is ''; the database's is no value
+                return Pure.AT_STRING_PLUS.contains(n.callee().id()) && !Stamps.exactlyOne(n.args().get(0))
+                        ? SqlExpr.Call.of(SqlFn.COALESCE, args.get(0), new SqlExpr.StringLit("")) : args.get(0);
             }
             return joinStrings.apply(n, args);
         };

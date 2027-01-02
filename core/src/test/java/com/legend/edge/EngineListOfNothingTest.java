@@ -156,6 +156,23 @@ class EngineListOfNothingTest {
     }
 
     @Test
+    void ofAllTheValuesAQueryReads_ofNothingIsNoValue() {
+        String none = execute("|t::Person.all()->filter(p|$p.name == 'b').orders.qty->sum()->from(t::M, t::RT)");
+        assertTrue(none.contains("\"values\":[null]"), none);
+        String some = execute("|t::Person.all()->filter(p|$p.name == 'a').orders.qty->sum()->from(t::M, t::RT)");
+        assertTrue(some.contains("\"values\":[3]"), some);
+    }
+
+    @Test
+    void ofAllTheValuesAQueryReads_textsJoinWithNoSeparator() {
+        for (String join : List.of("plus()", "joinStrings()")) {
+            String json = execute("|t::Person.all()->filter(p|$p.name == 'a').orders.item->" + join
+                    + "->from(t::M, t::RT)");
+            assertTrue(json.contains("penink") || json.contains("inkpen"), json);
+        }
+    }
+
+    @Test
     void inAMappingsLine_asColumnsThroughAChain_ofNothingIsNoValue() {
         String json = execute("|t::Row.all()->sortBy(r|$r.name)->project([r|$r.name, r|$r.total, r|$r.items],"
                 + " ['n', 't', 'i'])->from(t::Top, t::Chain)");

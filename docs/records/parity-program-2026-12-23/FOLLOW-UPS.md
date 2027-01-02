@@ -997,6 +997,14 @@ The page: `docs/designs/2026-12-31-a-list-of-nothing.md`. Its first part is buil
   edition, and for one value legend-engine's SQL is right wherever the value is there, so Pure's `1` there would be a
   new difference from legend-engine in its edition: it needs a function of the edition's own (`timesAsTheDatabase`)
   and the user's word.
+- **A product of all the values a query reads, on H2** (`|Person.all().orders.qty->times()`, a query's root) fails
+  with "LIST_FILTER reached a dialect without a list encoding", on `main` as now: lite's H2 dialect does not write
+  it yet. DuckDB and SQLite answer.
+- **A cut inside a mapper is taken of all the rows** (found 2027-01-01, on `main`):
+  `Person.all()->map(p | $p.orders->sortBy(o | $o.qty)->take(1))->map(o | $o.item)` is each person's smallest order
+  by Pure's `map` (`ink`, `cup`), and lite answers `ink` alone: the mapper's steps are read as steps of the whole
+  query. Legend-engine's answer is to be read before it is fixed. The same with the cut outside the mapper is one
+  row, rightly.
 
 ## 5. Typed objects in place of JSON text
 

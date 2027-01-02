@@ -101,9 +101,11 @@ into Pure's own wherever legend-engine's own Java runs the code (`OutsideAStoreQ
 sees an edition.
 
 1. **The core's functions mean Pure's.** What Pure's function answers of no values no longer depends on where the
-   data lives. Where the list is other rows, the planner's two places that ask it (`QuestionPlanner.answered`,
-   `StoreResolver`'s aggregate reads) read one table of it (`Questions.ofNoValues`). Where it is one value that may be
-   absent (`$p.firm.size->sum()`), the lowering of Pure's `sum` and `plus` answers `0`. A fetched line of a mapping in
+   data lives. Where the list is other rows, the planner's three places that ask it (`QuestionPlanner.answered`,
+   `StoreResolver`'s aggregate reads, and a function of all the values a query reads, `StoreResolver.ofNoRows`) read
+   one table of it (`Questions.ofNoValues`). Where it is one value that may be absent (`$p.firm.size->sum()`,
+   `$p.firm.city->plus()`), the lowering of Pure's `sum` and of its `plus`, a number's and a text's, answers `0` and
+   `''`. A fetched line of a mapping in
    Pure is where legend-engine's own Java runs, so its code is Pure's own functions in every edition and it needs no
    place of its own: the planner's third place (`SourceTrees.ofNone`) is deleted.
 2. **Legend-engine's edition gets a row for each function whose SQL answer it means:** `sumAsTheDatabase`,
@@ -136,8 +138,8 @@ No new mechanism: more rows of the kind the edition has, and one by-source rule 
   becoming wrong. **The first part moves 124 of `main`'s recorded answers** (as built, on DuckDB and on SQLite; 109 on
   H2): 64 a joined text of nothing that was no value and is `''`, 52 a total that was no value and is `0`, 8 both; 38
   of them are answers the suite records as wrong that become right, and none becomes wrong. The products, the `and`s
-  and `or`s, the filter by a total and a total of one value that may be absent are among
-  `use-cases/list-of-nothing`'s 93 questions, new with it. One test of lite's own moves with them
+  and `or`s, the filter by a total, a total and a joined text of one value that may be absent, and the same functions
+  of all the values a query reads are among `use-cases/list-of-nothing`'s 115 questions, new with it. One test of lite's own moves with them
   (`WhenSubTypeIntegrationTest`: a garage with no truck, the total of its trucks' payloads, no value to `0`). The other
   46, a row of nothing gone after a step, move with the second part. And a text's `plus()` of a list over tables,
   which failed inside the database, answers.
@@ -181,11 +183,21 @@ request** (a node, not a call). Asked in legend-engine's edition, what it answer
 | a mapping's line, its objects fetched | **no value** for a number, `''` for a text | `0`, `''` (legend-engine's own Java) |
 | `times`, `and`, `or` of nothing, as columns | no value | Pure's: `1`, `true`, `false` |
 
-**One value that may be absent** (`$p.firm.size->sum()`, `->plus()`, the firm optional) follows the same rule, found
-when the pull request's checks first ran: Pure's `0` in lite's and Pure's editions, fetched, as a column and in a
-filter alike; no value in legend-engine's edition inside a store query, as on `main`. Its product (`->times()`) is
+**One value that may be absent** (`$p.firm.size->sum()`, `->plus()`, `$p.firm.city->plus()`, the firm optional)
+follows the same rule, found when the pull request's checks first ran, and for a text's `plus()` by its review:
+Pure's `0` and `''` in lite's and Pure's editions, fetched, as a column and in a filter alike; no value in
+legend-engine's edition inside a store query, as on `main`. Its product (`->times()`) is
 left as on `main`, no value in every edition: `times` has no function of legend-engine's edition, and for one value
 legend-engine's SQL is right wherever the value is there (`FOLLOW-UPS.md`).
+
+**A function of all the values a query reads** (`|Person.all()->filter(...).orders.qty->sum()`, a query's root)
+follows the rule too, found by the review: of nothing it was no value, and is Pure's `0`, `''`, `1`, `true` and
+`false` in lite's and Pure's editions. Legend-engine's edition keeps no value there for a total and a joined text, as
+on `main`, and gets Pure's for `times`, `and` and `or`, as in a column. Legend-engine's own answer there could not be
+read: its test runner fails on one value read from tables, for each of 26 questions, as a service's test and as a
+function's (`list-of-nothing/root-questions.py`, `answers.txt`). And two answers there were wrong for every
+list: a text's `plus()`, which this page made join at all, and a `joinStrings()` with no separator joined with the
+database's own comma (`pen,ink`; on H2 the statement failed), where both join with none (`penink`).
 
 One shape answers otherwise than on `main` and has no answer of legend-engine's to compare with: a class mapped in
 Pure over classes of the same mapping, with no chain of mappings named in the runtime, read as columns. Legend-engine
@@ -218,7 +230,7 @@ Sign-off of the rule and the way above, with three choices in it, each with the 
 
 1. **The four that legend-engine's SQL gets wrong** (`times`, `and`, `or`, a `joinStrings` with a prefix and a
    suffix), of nothing, in legend-engine's edition: Pure's answer (recommended, and as built), or no value as on
-   `main`.
+   `main`. As built it holds at a query's root too, where legend-engine's answer could not be read.
 2. **A group's total whose every value is absent:** left as it is, no value, until the SQL door writes its own
    function (recommended now: the recommendation changed when it was built), or Pure's `0` in lite's and Pure's
    editions together with that change of the SQL door.

@@ -1560,11 +1560,11 @@ Class ask::SF { name: String[1]; city: String[1]; size: Integer[1]; }
 Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
 Class ask::SM { name: String[1]; }
 Class ask::SP { name: String[1]; }
-Class ask::T { k: Integer[1]; p: Integer[1]; fs: Integer[1]; fj: String[1]; fp: Integer[1]; nj: String[1]; }
+Class ask::T { k: Integer[1]; p: Integer[1]; fs: Integer[1]; fj: String[1]; fp: Integer[1]; nj: String[1]; tp: String[1]; tl: Integer[1]; }
 ###Mapping
 Mapping ask::M
 (
-  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders.qty->sum(), fs: $src.firm.size->sum(), fj: $src.firm.city->joinStrings(','), fp: $src.firm.size->plus(), nj: $src.orders.note->joinStrings('+') }
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders.qty->sum(), fs: $src.firm.size->sum(), fj: $src.firm.city->joinStrings(','), fp: $src.firm.size->plus(), nj: $src.orders.note->joinStrings('+'), tp: $src.firm.city->plus(), tl: $src.firm.city->plus()->length() }
   *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
   *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY, size: [ask::DB]FI.SIZE }
   *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
@@ -1608,3 +1608,105 @@ ask::T.all()->filter(t|$t.fs == 0)->project([t|$t.k],['k'])
 @@a
 [2]
 [4]
+@@q OneT fetchText ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,tp,tl}}#)->serialize(#{ask::T{k,tp,tl}}#)
+@@a
+[{"k":1,"tp":"Rome","tl":4}]
+[{"k":2,"tp":"","tl":0}]
+[{"k":3,"tp":"Oslo","tl":4}]
+[{"k":4,"tp":"","tl":0}]
+@@q OneT colsText ask::RT
+ask::T.all()->project([t|$t.k, t|$t.tp, t|$t.tl],['k','tp','tl'])
+@@a
+[1, Rome, 4]
+[2, , 0]
+[3, Oslo, 4]
+[4, , 0]
+@@q OneT ownText ask::RT
+ask::S.all()->project([s|$s.id, s|$s.firm.city->plus(), s|$s.firm.city->plus()->length()],['k','tp','tl'])
+@@a
+[1, Rome, 4]
+[2, , 0]
+[3, Oslo, 4]
+[4, , 0]
+@@q OneT ownTextFilter ask::RT
+ask::S.all()->filter(s|$s.firm.city->plus() == '')->project([s|$s.id],['k'])
+@@a
+[2]
+[4]
+@@q OneT rootSum ask::RT
+ask::S.all()->filter(s|$s.id == 2).orders.qty->sum()
+@@a
+[0]
+@@q OneT rootSumSome ask::RT
+ask::S.all()->filter(s|$s.id == 1).orders.qty->sum()
+@@a
+[3]
+@@q OneT rootPlus ask::RT
+ask::S.all()->filter(s|$s.id == 2).orders.qty->plus()
+@@a
+[0]
+@@q OneT rootTextPlus ask::RT
+ask::S.all()->filter(s|$s.id == 2).orders.item->plus()
+@@a
+[]
+@@q OneT rootTextPlusSome ask::RT
+ask::SO.all()->filter(o|$o.id < 20).item->plus()
+@@a
+[penink]
+@@q OneT rootTextPlusLength ask::RT
+ask::SO.all()->filter(o|$o.id < 20).item->plus()->length()
+@@a
+[6]
+@@q OneT rootJoinBare ask::RT
+ask::S.all()->filter(s|$s.id == 2).orders.item->joinStrings()
+@@a
+[]
+@@q OneT rootJoinBareSome ask::RT
+ask::SO.all()->filter(o|$o.id < 20).item->joinStrings()
+@@a
+[penink]
+@@q OneT rootJoin ask::RT
+ask::S.all()->filter(s|$s.id == 2).orders.item->joinStrings('+')
+@@a
+[]
+@@q OneT rootJoinPre ask::RT
+ask::S.all()->filter(s|$s.id == 2).orders.item->joinStrings('[', ',', ']')
+@@a
+[[]]
+@@q OneT rootAnd ask::RT
+ask::S.all()->filter(s|$s.id == 2).orders->map(o|$o.qty > 1)->and()
+@@a
+[true]
+@@q OneT rootOr ask::RT
+ask::S.all()->filter(s|$s.id == 2).orders->map(o|$o.qty > 1)->or()
+@@a
+[false]
+@@q OneT rootMax ask::RT
+ask::S.all()->filter(s|$s.id == 2).orders.qty->max()
+@@a
+[null]
+@@q OneT rootSize ask::RT
+ask::S.all()->filter(s|$s.id == 2).orders.qty->size()
+@@a
+[0]
+@@q OneT rootOne ask::RT
+ask::S.all()->filter(s|$s.id == 2).firm.size->sum()
+@@a
+[0]
+@@q OneT rootOneText ask::RT
+ask::S.all()->filter(s|$s.id == 2).firm.city->plus()
+@@a
+[]
+@@q OneT rootTimes ask::RT
+ask::S.all()->filter(s|$s.id == 2).orders.qty->times()
+@@a
+[1]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@q OneT rootTimesSome ask::RT
+ask::S.all()->filter(s|$s.id == 1).orders.qty->times()
+@@a
+[2]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding

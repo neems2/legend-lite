@@ -6,7 +6,7 @@ functions-in-a-line	DialectCapability: a list's places over a list that is no li
 functions-in-a-line	DialectCapability: collection membership reached a dialect without a list encoding [collection: Call	DefTables/filter DefSecond/inn
 functions-in-a-line	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding	DefJoined/fetch DefJoined/cols DefTables/joined DefSecond/conc
 list-of-nothing	DialectCapability: LIST_AVG reached a dialect without a list encoding	AvgJ/fetch AvgJ/cols
-list-of-nothing	DialectCapability: LIST_FILTER reached a dialect without a list encoding	TimesT/fetch TimesT/cols Own/times
+list-of-nothing	DialectCapability: LIST_FILTER reached a dialect without a list encoding	TimesT/fetch TimesT/cols Own/times OneT/rootTimes OneT/rootTimesSome
 list-of-nothing	DialectCapability: LIST_MAX reached a dialect without a list encoding	MaxJ/fetch MaxJ/cols
 list-of-nothing	DialectCapability: LIST_SUM reached a dialect without a list encoding	SumJ/fetch SumJ/cols SumPlusJ/fetch SumPlusJ/cols PlusJ/fetch PlusJ/cols
 list-of-nothing	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding	TimesJ/fetch TimesJ/cols

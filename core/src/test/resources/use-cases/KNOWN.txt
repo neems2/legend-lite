@@ -3284,3 +3284,5 @@ list-of-nothing: JoinBareJ/fetch on h2	refused	DialectCapability: collection red
 list-of-nothing: JoinBareJ/cols on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 list-of-nothing: TextPlusJ/fetch on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 list-of-nothing: TextPlusJ/cols on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+list-of-nothing: OneT/rootTimes on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+list-of-nothing: OneT/rootTimesSome on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
