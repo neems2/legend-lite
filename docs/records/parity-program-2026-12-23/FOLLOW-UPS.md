@@ -1054,6 +1054,12 @@ The page: `docs/designs/2026-12-31-a-list-of-nothing.md`. Its first part is buil
   `cap` by Pure and on DuckDB, and `nib` on SQLite (`use-cases/sorted-first-in-a-line`, `LastPartNamesJ`, marked
   wrong on SQLite; over tables, `LastPartNamesT`, the rows have no order of their own and the databases differ).
   The last of the objects read so (`.parts->last().name`) stays refused (`LastPartJ`, `LastPartKeptJ`).
+- **The last of a step's objects after a sort of their owners is refused** (`S.all()->sortBy(s|$s.id).orders->last()`
+  in a query, over tables: "class query under TypedMap is not resolvable yet"). On `main` it answered, wrongly: the
+  list was turned about beneath the step (`pen` on DuckDB, `ink` on SQLite, where Pure says the last order of the
+  last person). Two more of the kind answer wrongly on `main` still:
+  `S.all()->sortBy(s|$s.id).firm->last().name` (null on DuckDB, Pure says the last person's firm that exists) and
+  `S.all()->sortBy(s|$s.id).orders->sortBy(o|$o.id)->last().item` (null on both).
 - **The last of a list in no order stays refused** (`$src.orders->last().item`, and `->last()` handed to a set:
   `use-cases/sorted-first-in-a-line`, `LastPlainJ`, `LastPlainT`): a document's list has an order and a table's
   rows have none, so it is the document's alone to answer, with the items' places.
