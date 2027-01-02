@@ -695,11 +695,11 @@ test_suite(
         # DuckDB's loads into the tables of an embedded Polaris, a catalog of Iceberg tables (2026-12-28,
         # docs/designs/2026-12-27-iceberg-tables.md, step 2)
         "//core:history_loads_iceberg_test",
+        # the MongoDB v0 end to end on the embedded MongoDB 8.0 (docs/MONGODB_PLAN_2026_10_16.md §11, 2026-10-17)
+        "//core:mongodb_plan_test",
         # lite's server with one DuckDB inside it for several people, each by their Kerberos ticket, over the tables of
         # an embedded Polaris (2027-01-01, docs/designs/2027-01-01-one-duckdb-for-several-people.md, step 1)
         "//core:one_duckdb_server_test",
-        # the MongoDB v0 end to end on the embedded MongoDB 8.0 (docs/MONGODB_PLAN_2026_10_16.md §11, 2026-10-17)
-        "//core:mongodb_plan_test",
         # #TS's documents and replay on the embedded ClickHouse against DuckDB (docs/TS_DECISIONS_2026_11_07.md item 9)
         "//core:ts_documents_clickhouse_test",
         "//core:ts_ewma_forms_clickhouse_test",

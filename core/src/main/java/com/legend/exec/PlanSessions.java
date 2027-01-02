@@ -316,7 +316,8 @@ public final class PlanSessions {
         d.connection().catalogs().forEach(c -> {
             throw new com.legend.error.NotImplementedException("connection '" + d.connection().qualifiedName() + "' has its"
                     + " tables in the catalog " + c.connection() + ", which is signed in to by whoever runs a command"
-                    + " by hand, or by a server started with its one DuckDB and that catalog (--duckdb, --iceberg)");
+                    + " by hand: lite's server does not yet, for one who asks it, but on the one DuckDB it was started"
+                    + " with (--duckdb, --iceberg)");
         });
         return java.util.List.of();
     }

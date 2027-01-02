@@ -2291,7 +2291,13 @@ final class ArchitectureTest {
             // compiler in any way"): who a run is for, a person's Kerberos ticket, whose sessions exec opens -- a library
             // on base alone, taken out of base because the plan side sees base; it plans nothing, and nothing that plans
             // may name it (CALLER_AT_THE_RUN)
-            "com.legend.caller");
+            "com.legend.caller",
+            // 2027-01-01 (docs/designs/2027-01-01-one-duckdb-for-several-people.md, point 5, its first pull request): what a
+            // person may run on a DuckDB that a server keeps for several people -- DuckDB's own parse of the statement
+            // about to be sent, walked against what they were given, and the closed list of statement forms. The
+            // warehouse's check, now a library on base and json that both use (//duckdb:duckdb_check; core-layers.txt's
+            // exec line names it): it plans nothing, and asks the database through the session that sends
+            "com.legend.duckdb.check");
 
     /* EXEC_PLANNING_REFERENCES, the ratchet of exec's reaches into planning (2026-10-09 to 2026-10-30): sixteen rows at
      * its widest, five after D71 (the judges and the probes out), none after D72 (the seam-and-wall program's B2: the

@@ -300,3 +300,27 @@ without the kept text, counts every statement that a deploy and a load send, and
 Two corrections come with it. The accounts' table says again that a loading account makes nothing lasting, as signed on
 28 December: a load makes temporary tables. And the page on Iceberg tables names this page where it named the unsigned
 one that this page replaced.
+
+## Amendment asked 2027-01-01, not signed: the grants stand in a text file
+
+**Not signed.** Asked of the user, 2027-01-01: "May I keep the grants in a small plain text file instead of a DuckDB
+file, add the one row to the static-state register, and keep the one line in the layers file?" The first pull request
+(#818) is built this way and lands only on their word; point 4 above stands as signed until then.
+
+Point 4 says that the grants stand in a small DuckDB file of their own. Building it showed why they cannot. Only the
+code that runs a plan opens a DuckDB file, and the server, which takes a `GRANT`, reaches that code only through the
+doors that plan and run a query (`PlannerSurfaceTest.theRootDoorsAreClosed`, `SystemArchitectureTest.theDoorsOnlyCompose`).
+A door for grants would be a second way in. So the grants stand in a text file beside the server's DuckDB
+(`<file>.entitlements`): each right given or taken adds one line, which is on the disk before the `GRANT` answers, and
+the lines in their order say what everybody has. Two changes at once never mix, and the file is also the record of what
+was given and taken, in order. No model, load or deploy can name it, as before.
+
+The server's setting (its file, its catalogs, its realm, its entitlements account) and the grants are one object of the
+process, `com.legend.caller.Shared`, in the library that already carries who is asking, which the server and the run
+both reach. It is said once as the server starts and read by every run, whatever way its request came in: a run that a
+request could start without it would open the file unchecked. So it is one row of the register of static state
+(`SystemArchitectureTest.STATIC_STATE`). The run's check of each statement is the warehouse's, now a library that both
+use, so `tools/deps/core-layers.txt` lets `exec` reach `//duckdb:duckdb_check`.
+
+Two more records move with the pull request, as for every new test file of lite's own grammar: the parser-equivalence
+ratchet takes a row for each of its two test files (`own_corpus.rejected`, 0 to 1 each).
