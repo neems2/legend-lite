@@ -735,7 +735,7 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::filterGraphFetch:
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::filterGraphFetch::filterOnAssociationNonChecked	same	refused	a query called through a function value
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::filterGraphFetch::simpleFilter	same	refused	a query called through a function value
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::filterGraphFetch::simpleFilterWithParameter	same	refused	a query called through a function value
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::match::checkMatchReturnMultiplicity	same	refused	unnamed: NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (HN
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::match::checkMatchReturnMultiplicity	same	refused	unnamed: NotImplementedException: a match of an object with an arm that gives nothing beside an arm that give
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::merge::mergeObjectsModelChainMapping	same	refused	all() over a class mapped by several sets
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::merge::testMergeNonRoot	same	refused	all() over a class mapped by several sets
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::merge::testPartialMerge	same	refused	all() over a class mapped by several sets
@@ -816,7 +816,7 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testM2MQu
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testMappingWithTypeNameAndTypePath	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testMappingWithTypeNameAndTypePathAtPropertyLevel	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testMappingWithTypeNameAndTypePathOnEnum	same	same	
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testMatchInMapping	same	refused	unnamed: NotImplementedException: match arm 'meta::pure::mapping::modelToModel::test::alloy::simple::function
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testMatchInMapping	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testMultiLevelUnion	same	refused	a graph fetch child mapped by an embedded or model-to-model property
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testNewOperatorInMapping	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testPrimitiveTypeMapping	same	refused	unnamed: TypeInferenceException: in function 'meta::pure::mapping::modelToModel::test::shared::dest::Primitiv

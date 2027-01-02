@@ -2322,7 +2322,8 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
         }
         TypedSpec object = n instanceof TypedNativeCall asked ? asked.args().get(0)
                 : n instanceof com.legend.compiler.spec.typed.TypedMatchRuntime match ? match.input()
-                : n instanceof TypedPropertyAccess read && read.source() instanceof TypedCast cast ? cast.source() : null;
+                : n instanceof TypedPropertyAccess read && castBelow(read) instanceof TypedCast cast ? cast.source()
+                : null;
         if (object == null) {
             throw new IllegalStateException("a class asked of no object: " + n);
         }
@@ -2348,7 +2349,8 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
             return nameOfItsClass(name, rows, isNotEmpty);
         }
         Type.ClassType held = n instanceof TypedNativeCall test && !test.args().isEmpty() ? navigated(test.args().get(0))
-                : n instanceof TypedPropertyAccess read && read.source() instanceof TypedCast cast ? navigated(cast.source())
+                : n instanceof TypedPropertyAccess read && castBelow(read) instanceof TypedCast cast
+                        ? navigated(cast.source())
                 : n instanceof com.legend.compiler.spec.typed.TypedMatchRuntime match ? navigated(match.input()) : null;
         if (held == null || castTarget(context, mappingOf, held) != null) {
             return null;
@@ -2362,12 +2364,16 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
                     : sources.ctx().subtree(rows.fqn()).contains(asked) ? isOf(test.args().get(0), asked, isNotEmpty)
                     : null;
         }
-        if (n instanceof TypedPropertyAccess read && read.source() instanceof TypedCast cast
+        if (n instanceof TypedPropertyAccess read && castBelow(read) instanceof TypedCast cast
                 && navigated(cast.source()) instanceof Type.ClassType rows
                 && Type.asClassType(cast.target()) instanceof Type.ClassType asked
                 && sources.ctx().subtree(rows.fqn()).contains(asked.fqn())) {
+            if (read.source() != cast && read.info().multiplicity().isMany()) {
+                throw new NotImplementedException("a list read through a cast of an object by more than one read ('"
+                        + read.property() + "', through a cast to " + asked.fqn() + ") is not supported yet");
+            }
             return new TypedIf(isOf(cast.source(), asked.fqn(), isNotEmpty),
-                    asOne(read, cast.source(), rows, asked.fqn()),
+                    throughTheCast(read, cast, rows, asked.fqn()),
                     Optional.of(ChainDispatch.typeRaise(com.legend.sql.RaiseKind.CAST_IMPOSSIBLE,
                             com.legend.error.ErrorKind.COMPUTED, ChainDispatch.nameOf(asked.fqn()),
                             new ExprType(read.info().type(), Multiplicity.Bounded.ONE))), read.info());
@@ -2379,8 +2385,12 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
         List<TypedSpec> tests = new ArrayList<>();
         List<TypedSpec> values = new ArrayList<>();
         TypedSpec otherwise = null;
+        if (match.givesAListOrNothing()) {
+            throw new NotImplementedException("a match of an object with an arm that gives nothing beside an arm that"
+                    + " gives a list is not supported yet");
+        }
         for (var arm : match.arms()) {
-            if (Type.asClassType(arm.body().info().type()) != null || Type.isRelation(arm.body().info().type())) {
+            if (arm.givesObjects() || Type.isRelation(arm.body().info().type())) {
                 return null;
             }
             if (isEvery(rows, arm.typeFqn())) {
@@ -2604,6 +2614,21 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
     private TypedSpec asOne(TypedPropertyAccess read, TypedSpec navigation, Type.ClassType rows, String asked) {
         return new TypedPropertyAccess(navigation, sources.ctx().findProperty(rows.fqn(), read.property()).isPresent()
                 ? read.property() : com.legend.model.ClassMapping.subTypeColumn(asked, read.property()), read.info());
+    }
+
+    /** The cast that {@code read}'s way of reads begins at ({@code $x->cast(@Sub).lead.name}), or null where it
+     *  begins at anything else. */
+    private static @com.legend.base.Nullable TypedCast castBelow(TypedPropertyAccess read) {
+        return read.source() instanceof TypedCast cast ? cast
+                : read.source() instanceof TypedPropertyAccess before ? castBelow(before) : null;
+    }
+
+    /** {@code read}'s way of reads from {@code cast}, its first read of the object as one of {@code asked}
+     *  ({@code asOne}) and each one after it as it is. */
+    private TypedSpec throughTheCast(TypedPropertyAccess read, TypedCast cast, Type.ClassType rows, String asked) {
+        return read.source() == cast ? asOne(read, cast.source(), rows, asked)
+                : new TypedPropertyAccess(throughTheCast((TypedPropertyAccess) read.source(), cast, rows, asked),
+                        read.property(), read.info());
     }
 
     /** {@code body}, an arm's, whose {@code param} is the object {@code navigation} leads to, known to be of

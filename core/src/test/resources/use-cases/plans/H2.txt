@@ -12,6 +12,8 @@ list-of-nothing	DialectCapability: LIST_SUM reached a dialect without a list enc
 list-of-nothing	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding	TimesJ/fetch TimesJ/cols
 list-of-nothing	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal	SizeJ/fetch SizeJ/cols AndJ/fetch AndJ/cols OrJ/fetch OrJ/cols
 list-of-nothing	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding	JoinJ/fetch JoinJ/cols JoinPreJ/fetch JoinPreJ/cols JoinLenJ/fetch JoinLenJ/cols JoinBareJ/fetch JoinBareJ/cols TextPlusJ/fetch TextPlusJ/cols
+match-arms	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal	WL/plainSize WL/plainJoin WL/plainObjSize WL/subSize WL/subJoin WL/castTagsSize WL/armSize WL/armInsideSize WL/castTags
+match-arms	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding	WL/castTagsJoin WL/armJoin
 reviews-777	DialectCapability: LIST_FILTER reached a dialect without a list encoding	XJ_3/a4
 reviews-777	DialectCapability: LIST_MAX reached a dialect without a list encoding	XJ/l6m1
 reviews-777	DialectCapability: LIST_SUM reached a dialect without a list encoding	XJ/l6m0 XJ/l4m0 XJ/l4m1 YJ/a6b

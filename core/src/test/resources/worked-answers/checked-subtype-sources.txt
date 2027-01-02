@@ -578,7 +578,8 @@ Runtime t::RO { mappings: [ t::O ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q Dates UChecked t::RU
 t::A.all()->graphFetchChecked(#{t::A{zip,o,s,a}}#)->serialize(#{t::A{zip,o,s,a}}#)
 @@a
-!! NotImplementedException: match arm 's::Loc' over a mapped row returns rows — only VALUE arms lower today (a union of per-kind extents is a later step)
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","o":"2020-01-02","s":"2020-01-02T03:04:05.000000000","a":"2020-01-02T03:04:05.000000000"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"4"}},"value":{"zip":"4","o":null,"s":null,"a":null}}]
 @@q Dates OChecked t::RO
 t::A.all()->graphFetchChecked(#{t::A{zip,o,s,a}}#)->serialize(#{t::A{zip,o,s,a}}#)
 @@a
