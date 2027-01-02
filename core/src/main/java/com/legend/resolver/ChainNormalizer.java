@@ -68,17 +68,28 @@ public final class ChainNormalizer {
         return stmt.rewriteNodes(n -> true, n -> normalized(n, ctx, trackedElementClass));
     }
 
+    /** {@code n}, each {@code last()} of a sorted list in it read as the first of the list the other way round. */
+    static TypedSpec lastsAsFirsts(TypedSpec n, ModelContext ctx) {
+        return n.rewriteNodes(x -> true, x -> lastAsFirst(x, ctx));
+    }
+
+    private static TypedSpec lastAsFirst(TypedSpec r, ModelContext ctx) {
+        if (r instanceof TypedNativeCall c && c.args().size() == 1 && LAST_FQN.equals(c.callee().qualifiedName())) {
+            TypedSpec flipped = reversed(c.args().get(0));
+            if (flipped != null) {
+                return new TypedNativeCall(oneArgCallee(ctx, "meta::pure::functions::collection::first"),
+                        List.of(flipped), c.info());
+            }
+        }
+        return r;
+    }
+
     /** {@code r}, its children normalized. */
     private static TypedSpec normalized(TypedSpec r, ModelContext ctx,
             Function<TypedPackageableRef, java.util.Optional<String>> trackedElementClass) {
-        if (r instanceof TypedNativeCall c && c.args().size() == 1
-                && LAST_FQN.equals(c.callee().qualifiedName())) {
-            TypedSpec flipped = reversed(c.args().get(0));
-            if (flipped != null) {
-                return new TypedNativeCall(oneArgCallee(ctx,
-                        "meta::pure::functions::collection::first"),
-                        List.of(flipped), c.info());
-            }
+        TypedSpec first = lastAsFirst(r, ctx);
+        if (first != r) {
+            return first;
         }
         if (r instanceof TypedNativeCall c && Pure.AT_COLLECTION_TAIL.contains(c.callee().id())
                 && isAnExtentsChain(c.args().get(0))) {

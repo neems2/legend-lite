@@ -1019,6 +1019,30 @@ The page: `docs/designs/2026-12-31-a-list-of-nothing.md`. Its first part is buil
   query. Legend-engine's answer is to be read before it is fixed. The same with the cut outside the mapper is one
   row, rightly.
 
+### What is left of the first and the last of a sorted list (the order's second table, row 3)
+
+- **Items a sort ties come in the database's order, not the document's** (found 2027-01-02, on `main`). Pure's sort
+  keeps two items with the same key in the order they had, and a JSON document's list has one. Lite writes a sorted
+  list of a document's items as `ORDER BY` the key alone, so which of two ties is first is the database's choice,
+  and the databases choose differently: with orders `pen` (2), `ink` (2), `cap` (1),
+  `$src.orders->sortBy(o|-$o.qty)->first().item` is `pen` by Pure and DuckDB answers `ink`;
+  `$src.orders->sortBy(o|$o.qty)->last().item` is `ink` by Pure, DuckDB answers `ink` and SQLite `pen`. The suite
+  holds no question with a tie, since its answer is no one database's to keep. A table's rows have no order of
+  their own, so nothing is wrong there. The fix is one rule, for every sort of a document's items and not for
+  `first` and `last` alone: the items' places are the sort's last key, turned about where the list is (a `last()`
+  is the first of the list turned about). It is made where a document's rows are put in order
+  (`resolver/FlattenOps.inOrder`, which leaves a sorted list as it is).
+- **The last of a list in no order stays refused** (`$src.orders->last().item`, and `->last()` handed to a set:
+  `use-cases/sorted-first-in-a-line`, `LastPlainJ`, `LastPlainT`): a document's list has an order and a table's
+  rows have none, so it is the document's alone to answer, with the items' places.
+- **A `groupBy` by a property that is the first or the last of a document's sorted list fails in the database**
+  (found 2027-01-02, on `main` for the first: `use-cases/sorted-first-in-a-line`, `FirstAskedJ/q2`,
+  `LastAskedJ/q2`; DuckDB: "column u_frame_ord__ must appear in the GROUP BY clause"). Over tables it answers.
+- **Read of the first or the last of a list, still refused by name:** a value it may lack
+  (`->first().note`), an object it holds (`->first().maker.name`) and a list it holds (`->first().parts.name`):
+  the value must be read of the one item chosen, where lite reads the first of the values instead, which is the
+  same only where every item has one. They wait for the set's objects as rows (row 2's second pull request).
+
 ## 5. Typed objects in place of JSON text
 
 The user, 2026-12-24: "we want to see if makes sense to return typed objects from the database like structs instead of
