@@ -1,12 +1,12 @@
-The name of the class of an object that a JSON record holds, by "typeName": the lowest class under the property's
-own that the record says it is of by "@type" (by its path or its name, as a class is read anywhere), else the
-property's own class (none said, its own, or one the model has not: address of order 3 and 4, pay of order 4). In a
-column, in a filter, of each object of a list inside "->map(p|...)", and of a class with none under it (noSubclass).
-Pure names the object's class; legend-engine's SQL writes the record's "@type" as it stands, and nothing where there
-is none. Refused, by name: of one item of a list taken by its place (ofAnItem), of a row of a table (ofARow) and of a
-plain value (ofAValue). Of a record that a mapping written in Pure reads (M: "$src->typeName()", and of an object the
-record holds), the same names, which are legend-engine's there: its reader names the class too (run 2026-12-31, step
-5's answers).
+The name of the class of an object that a JSON record holds, by "typeName": the lowest class under the property's own
+that the record says it is of by "@type" (by its path or its name, as a class is read anywhere), else the property's
+own class (none said, its own, or one the model has not: address of order 3 and 4, pay of order 4). In a column, in a
+filter, of each object of a list inside "->map(p|...)", and of a class with none under it (noSubclass). Pure names the
+object's class; legend-engine's SQL writes the record's "@type" as it stands, and nothing where there is none.
+Refused, by name: of one item of a list taken by its place (ofAnItem) and of a row of a table (ofARow). Of a plain
+value whose type says its class (ofAValue, an Integer), the type's name. Of a record that a mapping written in Pure
+reads (M: "$src->typeName()", and of an object the record holds), the same names, which are legend-engine's there: its
+reader names the class too (run 2026-12-31, step 5's answers).
 
 @@seed T
 O|1|{"id":"c1","address":{"@type":"BillingAddress","name":"A1","bill":"B1"},"details":{"pay":{"@type":"CashOnDeliveryPayment","pid":"P1","due":200}},"products":[{"@type":"ElectronicsProduct","pid":1,"brand":"B1"},{"@type":"SportsProduct","pid":2,"sport":"S1"}]}
@@ -78,7 +78,10 @@ s::Order.all()->project([x|$x.id, x|$x->typeName()],['k','a'])
 @@q T ofAValue t::RT
 s::Order.all()->project([x|$x.id, x|$x.id->typeName()],['k','a'])
 @@a
-!! NotImplementedException: typeName is answered of an object that a JSON record holds: of INTEGER it is not supported yet
+[1, Integer]
+[2, Integer]
+[3, Integer]
+[4, Integer]
 @@model M
 ###Pure
 Class s::Loc { zip: String[1]; coord: String[1]; inner: s::Loc[0..1]; }

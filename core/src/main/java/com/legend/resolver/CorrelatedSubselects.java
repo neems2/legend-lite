@@ -2342,8 +2342,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
     private @com.legend.base.Nullable TypedSpec classAsked(TypedSpec n, StoreResolver.Context context,
             Function<String, String> mappingOf, TypedFunction isNotEmpty) {
         if (n instanceof TypedNativeCall name && name.args().size() == 1
-                && com.legend.builtin.NativeFn.SubtypeForm.of(name.callee().id()).orElse(null)
-                        == com.legend.builtin.NativeFn.SubtypeForm.TYPE_NAME
+                && com.legend.builtin.NativeFn.SubtypeForm.asksTheClass(name.callee().id())
                 && object(name.args().get(0)) instanceof Type.ClassType rows
                 && castTarget(context, mappingOf, rows) == null) {
             return nameOfItsClass(name, rows, isNotEmpty);
@@ -2523,17 +2522,21 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
         }
     }
 
-    /** The name of the class of the object that {@code asked} asks it of, one of {@code rows}: of the lowest class
-     *  under theirs that its rows say it is of, else of their own, as Pure's {@code typeName} names an object's
-     *  class. A class is asked before any above it: its rows say it of every class it is under. */
+    /** The class of the object that {@code asked} asks it of, one of {@code rows}, by its name or by its path as
+     *  {@code asked} writes it: the lowest class under theirs that its rows say it is of, else their own, as Pure's
+     *  {@code typeName} and {@code typePath} name an object's class. A class is asked before any above it: its rows
+     *  say it of every class it is under. */
     private TypedSpec nameOfItsClass(TypedNativeCall asked, Type.ClassType rows, TypedFunction isNotEmpty) {
+        java.util.function.UnaryOperator<String> written = com.legend.builtin.NativeFn.SubtypeForm.of(
+                asked.callee().id()).orElseThrow() == com.legend.builtin.NativeFn.SubtypeForm.TYPE_PATH
+                        ? java.util.function.UnaryOperator.identity() : ChainDispatch::nameOf;
         List<String> below = new ArrayList<>(sources.ctx().subtree(rows.fqn()));
         below.sort(java.util.Comparator.<String>comparingInt(c -> -sources.ctx().subtree(c).size())
                 .thenComparing(java.util.Comparator.reverseOrder()));
-        TypedSpec name = new TypedCString(ChainDispatch.nameOf(rows.fqn()), asked.info());
+        TypedSpec name = new TypedCString(written.apply(rows.fqn()), asked.info());
         for (String c : below) {
             name = new TypedIf(isOf(asked.args().get(0), c, isNotEmpty),
-                    new TypedCString(ChainDispatch.nameOf(c), asked.info()), Optional.of(name), asked.info());
+                    new TypedCString(written.apply(c), asked.info()), Optional.of(name), asked.info());
         }
         return name;
     }

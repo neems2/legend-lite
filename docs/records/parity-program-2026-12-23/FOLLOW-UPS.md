@@ -254,11 +254,24 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
 **Over a JSON document.** Found with step 2's JSON part, each asked on 2026-12-27; `main` refuses them or answers the same, unless
 it says otherwise. `x` is an order with lists of objects (`firms`, each with a `name`, `tags` and `staff`) and of values (`nums`, `tags`).
 
-- **A dated class made of one that keeps no dates.** Pure gives the object at any date, and so does legend-engine from JSON; from
-  tables legend-engine gives nothing, held by its test `nonMilestonedSourceToMilestonedTargetProperty::testWithHardcodedDate`,
-  which lite passes. Which of the two lite answers from tables is the user's to say, and JSON goes with it. Over JSON a plain
-  fetch answers today; a column, a question of the object and a fetch at a second date are refused, the last in words that mislead
-  ("0 mappings binding class"). With it go the last lines of the old composition that step 2 left (two `NotHere` of `SourceQueries`).
+- **A dated class made of one that keeps no dates: built (2027-01-02), as ruled 2026-12-29.** The object is there at
+  every date, from JSON and from tables, in a fetch, a column, a count and a filter, through a line and through an
+  association (`use-cases/dated-from-undated`; register `dated-class-from-one-that-keeps-no-dates`). The two `NotHere`
+  of `SourceQueries` that sent it to the old composition are gone, and so is the old composition's own answer of
+  nothing (`GraphEmission.datedNonTemporalChild`): where the new road does not read the objects yet, a line to a union
+  of sets that are not read as one, the fetch is refused by name and no longer answers an empty list. Four of
+  legend-engine's eight dated tests pass with it. Found by its review (`use-cases/reviews-826`), and not this build's:
+  the date of the objects reached (`$o.vs(%d).businessDate`) from a source that keeps the same dates answers the date
+  for an owner with no object there, in a column, on `main` too and over the class of the tables too
+  (`$o.one(%d).businessDate`); its count is right.
+  **What is left of dated classes over JSON, its other four tests, each its own cause:**
+  - dates held inside a JSON record (2 tests): `$src.vehicle(%2020-10-15).name` where the record holds
+    `"vehicleAllVersions": [{"name": "B", "businessDate": "2020-10-15"}]` reads nothing ("Cannot cast a collection of
+    size 0 to multiplicity [1]"): a dated source's versions are a list under the property's `AllVersions` name, each
+    with its own dates;
+  - `T.allVersionsInRange(%d1, %d2)` at a query's root is not read at all (1 test);
+  - a line that gives every version to a dated property of one object, `vehicle: $src.vehicleAllVersions` for
+    `vehicle: T_Vehicle[1]`, fails the check of how many it holds (1 test): the property at a date picks one.
 - Wrong as over tables, with no error, and one fix for both: `tail()` and `init()` of a path the query writes give nothing
   (`$x.firms.name->tail()`), `concatenate('z')` a `z` for each row, `distinct()` a list of one for each;
   `$x.firms.tags->map(t|$t + '!')->joinStrings(',')` counts what isn't there (`p!,!`); a filter by a list,
@@ -888,9 +901,31 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
   `$src.lead->instanceOf(Sub)`, `f($src.lead)` whose body matches. Refused by name. A list kept by its class
   (`$src.staff->filter(x|$x->instanceOf(Sub))`) and one such object handed to the subclass's set answer.
 - **A `match` over a list:** refused by name.
-- **`typeName()`** names the class an object is read as, of an object that a JSON record holds (a JSON column's, or a
-  record that a mapping written in Pure reads). Refused by name: of one item of a list taken by its place, of a row
-  of a table, and of a source object that tables with an inheritance map
+- **A record that lacks a value its class requires.** A JSON record with no `name` where the class says
+  `name: String[1]` is read with nothing there (`"name": null`), checked and not. Legend-engine raises of a plain
+  fetch (`Invalid multiplicity for name: expected [1] found [0]`) and shows that as the source's defect of a checked
+  one, its value nothing. On `main` before `typePath()` (`X/missingValue` and its checked form); found by its trial
+  (2027-01-02) and marked wrong in the suite (`use-cases/type-names`). `X/missing` and its checked form, which ask
+  the class of such a value, were refused on `main` and answer nothing now: more questions reach the fault. It
+  belongs with the rules of a checked fetch (the order's row 5).
+- **A checked fetch's source, of an object read only for its class.** A line that asks an object's class and no
+  value of it (`$src.product->typeName()`, `$src.product->instanceOf(Fx)`) leaves the object out of the source's
+  value; legend-engine shows it, empty (`"product": {}`). On `main` before `typePath()` (`K/namesChecked`,
+  `K/isOfChecked`); found by its trial (2027-01-02) and marked wrong in the suite (`use-cases/type-names`).
+  `E/namesChecked`, of a class with no properties of its own, was refused on `main` and shows the source so now:
+  more questions reach the fault. The fix is the checked source's, which should count a test of an object's class
+  as a read of the object.
+- **A cast of a number to `Integer` rounds, each database its own way.** `$x.qty->cast(@Integer)` of 2.5 answers 2
+  on DuckDB and 3 on H2 and SQLite, where Pure's cast changes no value and raises of a value that is no Integer;
+  `$x.on->cast(@DateTime)` of a date answers a DateTime likewise. Found by the review of `typePath()`
+  (2027-01-02), on `main` before it; not yet in the suite.
+- **`typeName()` and `typePath()`** name the class an object is read as, of an object that a JSON record holds (a
+  JSON column's, or a record that a mapping written in Pure reads), and the type of a plain value whose type says its
+  class (an enumeration's value, a String, an Integer: `use-cases/type-names`, 2027-01-02), where the value is there;
+  of one that is not there it is nothing. Left, each refused by name: a value whose type does not say its class (a
+  `Number` property, and a `Date` one of a JSON record: Pure names the value's own class, legend-engine the
+  property's declared type), an object that a mapping written in Pure makes (legend-engine names its class). Also refused by name: of one item of a
+  list taken by its place, of a row of a table, and of a source object that tables with an inheritance map
   (`object-space use of the instance variable … other than property access`). On a JSON column legend-engine's SQL
   writes the record's `"@type"` as it stands: the pending row `json-column-type-name`, on which four of its tests ride.
 - **Where mappings follow each other,** a checked source shows what was read of a record's object as a class under

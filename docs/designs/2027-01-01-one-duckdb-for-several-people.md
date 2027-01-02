@@ -354,10 +354,12 @@ stands in their place, as a database keeps its rights.
    of whoever asked, like any plan's statement. It names six columns and gives six values; the database fills in the
    other three. So who gave a right is who the connection says is asking, and no statement can say otherwise. The
    statement is the first of point 5's writes: a short head that names the one table, and one read.
-   - *How it is carried.* A `GRANT` is no query and means nothing in Pure, so the query's door does not take it. It
-     has a door of its own, beside the one that carries a deploy and a load: the planner makes the plan and the run
-     code runs it. The handler in the server and its test of the request's words are removed. Each guard list that
-     names the doors takes a dated row for it; the rows are listed in the pull request for the user, with its landing.
+   - *How it is carried* (amended below, 2027-01-02). A `GRANT` or a `REVOKE` that is a query's whole body is a
+     statement of lite's SQL, as an `INSERT` there is: the compiler types it as itself, the planner plans it where it
+     plans a query, and the run code runs it where it runs a query, on a connection that may change the record. The
+     handler in the server and its test of the request's words are removed, and nothing stands in their place. One
+     guard list takes a dated row, the register of the planner's classes; it is listed in the pull request for the
+     user, with its landing.
    - The request says which database as a query's does, by its runtime, whose one connection is the server's DuckDB.
      Any other is refused by name: on Postgres and Snowflake the database's own tools give rights (as "What it will
      not do" has it).
@@ -411,7 +413,9 @@ grant, is kept beside them once it has been asked.
   may read what.
 - **The record only grows.** A right given and taken a thousand times is two thousand rows. At 500,000 rows it is
   4 MB and a check is still 2.4 ms; nothing trims it.
-- **A door more into the run code,** and its rows in the guard lists.
+- **A kind of typed statement more in the compiler,** which one branch of the planner reads and nothing lowers, and
+  its row in one guard list. A `GRANT` that names a runtime the model does not have is refused in a query's words
+  ("runtime ... is not defined").
 
 **What it will not do,** beside the page's list: roles (above); a right on a whole schema, a right to add to or
 change a table or to make things in a schema (the second pull request, where `rights` first prints them); `GRANT` with
@@ -421,8 +425,9 @@ several rights, several things or several accounts in one statement; `WITH GRANT
 **The proof,** beside the page's: a right given holds at once and after the server starts again; a right taken is
 refused at once; the record says who gave and took each and in which order; anybody but the entitlements account is
 refused a `GRANT`, by the database's own refusal; `SELECT` on a function's name does not call it, and `EXECUTE` on a
-view's does not read it; a model whose connection or catalog names the record is refused by name; a person's
-statement that names the record is refused.
+view's does not read it; a model whose connection names the record is refused by name (a catalog's name always
+holds its warehouse and its address, so it cannot be the record's, and DuckDB itself takes no second catalog of a
+name); a person's statement that names the record is refused.
 
 ### What else the first pull request built
 
@@ -452,14 +457,18 @@ parser-equivalence ratchet takes a row for each of its two test files (`own_corp
 address or database but a load's folder, the server's catalogs and the record). The first pull request reads, and
 gives and takes rights; its check is the connection's guard. The review of #818 found no way past the check.
 
-### Asked 2027-01-02, not signed: a `GRANT` on the query's road, with no door of its own
+### Amended 2027-01-02: a `GRANT` on the query's road, with no door of its own
 
-Point 2 above says, as signed, that a `GRANT` "has a door of its own, beside the one that carries a deploy and a
+**Signed off:** the user, 2027-01-02: "I'm fine with everything on 818 except explain what --entitlements does and why
+we need that", asked "May I land pull request #818 on `main` as built, with a `GRANT` riding the ordinary query road
+instead of a door of its own?". What `--entitlements` does was explained to them after.
+
+Point 2 above said, as first signed, that a `GRANT` "has a door of its own, beside the one that carries a deploy and a
 load", and that each guard list naming the doors takes a row. Built so, it worked, and the one-seam scoreboard
 counted two more calls into hooks from outside their place: one into the server's runner and one into the result
 sink. Those pins rise only on the user's own word, and the goal is that they fall to none.
 
-What is built instead, and asked of the user with the landing:
+What is built instead, and what point 2, the downsides and the proof above now say:
 
 - **A `GRANT` or a `REVOKE` that is a query's whole body is a statement of lite's SQL, as an `INSERT` there is.** The
   compiler types it as itself (it means nothing in Pure, so it is translated to none), the planner plans it where it
@@ -473,14 +482,6 @@ What is built instead, and asked of the user with the landing:
   flag and no door is added, and no one-seam pin moves.
 - The database is the one a query of that runtime or deployment runs on, found as a query's is.
 
-The downsides: a kind of typed statement more in the compiler, which one branch of the planner reads and nothing
-lowers; and a `GRANT` that names a runtime the model does not have is refused in a query's words ("runtime ... is
-not defined").
-
-In the proof, "a model whose connection or catalog names the record" is the connection alone: a catalog's name
-always holds its warehouse and its address, so it cannot be the record's, and DuckDB itself takes no second catalog
-of a name.
-
 ### The order of work to version 1
 
 Version 1 is the five pull requests of "Tier and landing" above: at its end the desk's week is played through lite's
@@ -490,7 +491,7 @@ work would leave this page, it stops: what stops no step of the 55 is one line i
 later, and what changes this page is put to the user first.
 
 1. **People, reading and entitlements** (#818), in this order: the record and its check; `SELECT` and `EXECUTE` as
-   two rights; `GRANT` and `REVOKE` planned and carried by their door; the handler, the text file and the memory's
+   two rights; `GRANT` and `REVOKE` planned and run on the query's road; the handler, the text file and the memory's
    copy removed; the proof above; then continuous integration, one review, and the user's yes.
 2. **Deploy, load and refresh as the person.** It starts from the count of every statement that a deploy and a load
    send (made on 2 January: 253 and 783 statements), tries to do without the kept text, and brings the user the list

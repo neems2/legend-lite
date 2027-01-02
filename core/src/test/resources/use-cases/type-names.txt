@@ -1,0 +1,959 @@
+The class of a value by typeName() and typePath(): of an object a JSON record holds (at a record's root, inside it, in a JSON column), of one whose class has no properties of its own, and of a plain value whose type says its class. Asked of legend-engine and of legend-pure's own run (2027-01-02); refused by name where the type does not say it (a Number, a Date of a JSON record).
+@@model Mroot
+###Pure
+Enum troot::Side { Buy, Sell }
+Class troot::P { fullName: String[1]; }
+Class troot::PA extends troot::P { aName: String[1]; }
+Class troot::PB extends troot::P { bName: String[1]; }
+Class troot::PBB extends troot::PB { bbName: String[1]; }
+Class troot::Prod { n: String[1]; }
+Class troot::Fx extends troot::Prod { pair: String[1]; }
+Class troot::Trade { id: Integer[1]; product: troot::Prod[1]; side: troot::Side[1]; qty: Number[1]; on: Date[1]; legs: troot::Prod[*]; }
+Class troot::T { name: String[1]; type: String[1]; path: String[1]; }
+Class troot::C { tax: String[1]; }
+Class troot::E { side: troot::Side[1]; viaLine: String[1]; said() { $this.side->typeName() + '[' + $this.side->typePath() + ']' }: String[1]; }
+Class troot::S { s: String[1]; }
+Class troot::L { legs: String[*]; }
+Class troot::F { name: String[1]; }
+###Mapping
+Mapping troot::M (
+*troot::T: Pure { ~src troot::P name: $src.fullName, type: $src->typeName(), path: $src->typePath() }
+)
+###Connection
+JsonModelConnection troot::J { class: troot::P; url: 'data:application/json,[{"fullName":"Pierre Doe"},{"fullName":"John A","aName":"a","@type":"troot::PA"},{"fullName":"John B","bName":"b","@type":"PB"},{"fullName":"John BB","bName":"b","bbName":"bb","@type":"troot::PBB"}]'; }
+###Runtime
+Runtime troot::RT { mappings: [troot::M]; connections: [ ModelStore: [ j: troot::J ] ]; }
+@@q Mroot root troot::RT
+troot::T.all()->graphFetch(#{troot::T{name,type,path}}#)->serialize(#{troot::T{name,type,path}}#)
+@@a
+[{"name":"John A","type":"PA","path":"troot::PA"}]
+[{"name":"John B","type":"PB","path":"troot::PB"}]
+[{"name":"John BB","type":"PBB","path":"troot::PBB"}]
+[{"name":"Pierre Doe","type":"P","path":"troot::P"}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@model Mrootchecked
+###Pure
+Enum trootchecked::Side { Buy, Sell }
+Class trootchecked::P { fullName: String[1]; }
+Class trootchecked::PA extends trootchecked::P { aName: String[1]; }
+Class trootchecked::PB extends trootchecked::P { bName: String[1]; }
+Class trootchecked::PBB extends trootchecked::PB { bbName: String[1]; }
+Class trootchecked::Prod { n: String[1]; }
+Class trootchecked::Fx extends trootchecked::Prod { pair: String[1]; }
+Class trootchecked::Trade { id: Integer[1]; product: trootchecked::Prod[1]; side: trootchecked::Side[1]; qty: Number[1]; on: Date[1]; legs: trootchecked::Prod[*]; }
+Class trootchecked::T { name: String[1]; type: String[1]; path: String[1]; }
+Class trootchecked::C { tax: String[1]; }
+Class trootchecked::E { side: trootchecked::Side[1]; viaLine: String[1]; said() { $this.side->typeName() + '[' + $this.side->typePath() + ']' }: String[1]; }
+Class trootchecked::S { s: String[1]; }
+Class trootchecked::L { legs: String[*]; }
+Class trootchecked::F { name: String[1]; }
+###Mapping
+Mapping trootchecked::M (
+*trootchecked::T: Pure { ~src trootchecked::P name: $src.fullName, type: $src->typeName(), path: $src->typePath() }
+)
+###Connection
+JsonModelConnection trootchecked::J { class: trootchecked::P; url: 'data:application/json,[{"fullName":"Pierre Doe"},{"fullName":"John A","aName":"a","@type":"trootchecked::PA"},{"fullName":"John B","bName":"b","@type":"PB"},{"fullName":"John BB","bName":"b","bbName":"bb","@type":"trootchecked::PBB"}]'; }
+###Runtime
+Runtime trootchecked::RT { mappings: [trootchecked::M]; connections: [ ModelStore: [ j: trootchecked::J ] ]; }
+@@q Mrootchecked rootchecked trootchecked::RT
+trootchecked::T.all()->graphFetchChecked(#{trootchecked::T{name,type,path}}#)->serialize(#{trootchecked::T{name,type,path}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"fullName\":\"Pierre Doe\"}"},"value":{"fullName":"Pierre Doe"}},"value":{"name":"Pierre Doe","type":"P","path":"trootchecked::P"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"fullName\":\"John A\",\"aName\":\"a\",\"@type\":\"trootchecked::PA\"}"},"value":{"fullName":"John A"}},"value":{"name":"John A","type":"PA","path":"trootchecked::PA"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"fullName\":\"John B\",\"bName\":\"b\",\"@type\":\"PB\"}"},"value":{"fullName":"John B"}},"value":{"name":"John B","type":"PB","path":"trootchecked::PB"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"fullName\":\"John BB\",\"bName\":\"b\",\"bbName\":\"bb\",\"@type\":\"trootchecked::PBB\"}"},"value":{"fullName":"John BB"}},"value":{"name":"John BB","type":"PBB","path":"trootchecked::PBB"}}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@model Mrootunknown
+###Pure
+Enum trootunknown::Side { Buy, Sell }
+Class trootunknown::P { fullName: String[1]; }
+Class trootunknown::PA extends trootunknown::P { aName: String[1]; }
+Class trootunknown::PB extends trootunknown::P { bName: String[1]; }
+Class trootunknown::PBB extends trootunknown::PB { bbName: String[1]; }
+Class trootunknown::Prod { n: String[1]; }
+Class trootunknown::Fx extends trootunknown::Prod { pair: String[1]; }
+Class trootunknown::Trade { id: Integer[1]; product: trootunknown::Prod[1]; side: trootunknown::Side[1]; qty: Number[1]; on: Date[1]; legs: trootunknown::Prod[*]; }
+Class trootunknown::T { name: String[1]; type: String[1]; path: String[1]; }
+Class trootunknown::C { tax: String[1]; }
+Class trootunknown::E { side: trootunknown::Side[1]; viaLine: String[1]; said() { $this.side->typeName() + '[' + $this.side->typePath() + ']' }: String[1]; }
+Class trootunknown::S { s: String[1]; }
+Class trootunknown::L { legs: String[*]; }
+Class trootunknown::F { name: String[1]; }
+###Mapping
+Mapping trootunknown::M (
+*trootunknown::T: Pure { ~src trootunknown::P name: $src.fullName, type: $src->typeName(), path: $src->typePath() }
+)
+###Connection
+JsonModelConnection trootunknown::J { class: trootunknown::P; url: 'data:application/json,[{"fullName":"X","@type":"trootunknown::Nope"}]'; }
+###Runtime
+Runtime trootunknown::RT { mappings: [trootunknown::M]; connections: [ ModelStore: [ j: trootunknown::J ] ]; }
+@@q Mrootunknown rootunknown trootunknown::RT
+trootunknown::T.all()->graphFetch(#{trootunknown::T{name,type,path}}#)->serialize(#{trootunknown::T{name,type,path}}#)
+@@a
+[{"name":"X","type":"P","path":"trootunknown::P"}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@model Mrootnull
+###Pure
+Enum trootnull::Side { Buy, Sell }
+Class trootnull::P { fullName: String[1]; }
+Class trootnull::PA extends trootnull::P { aName: String[1]; }
+Class trootnull::PB extends trootnull::P { bName: String[1]; }
+Class trootnull::PBB extends trootnull::PB { bbName: String[1]; }
+Class trootnull::Prod { n: String[1]; }
+Class trootnull::Fx extends trootnull::Prod { pair: String[1]; }
+Class trootnull::Trade { id: Integer[1]; product: trootnull::Prod[1]; side: trootnull::Side[1]; qty: Number[1]; on: Date[1]; legs: trootnull::Prod[*]; }
+Class trootnull::T { name: String[1]; type: String[1]; path: String[1]; }
+Class trootnull::C { tax: String[1]; }
+Class trootnull::E { side: trootnull::Side[1]; viaLine: String[1]; said() { $this.side->typeName() + '[' + $this.side->typePath() + ']' }: String[1]; }
+Class trootnull::S { s: String[1]; }
+Class trootnull::L { legs: String[*]; }
+Class trootnull::F { name: String[1]; }
+###Mapping
+Mapping trootnull::M (
+*trootnull::T: Pure { ~src trootnull::P name: $src.fullName, type: $src->typeName(), path: $src->typePath() }
+)
+###Connection
+JsonModelConnection trootnull::J { class: trootnull::P; url: 'data:application/json,[{"fullName":"N","@type":null}]'; }
+###Runtime
+Runtime trootnull::RT { mappings: [trootnull::M]; connections: [ ModelStore: [ j: trootnull::J ] ]; }
+@@q Mrootnull rootnull trootnull::RT
+trootnull::T.all()->graphFetch(#{trootnull::T{name,type,path}}#)->serialize(#{trootnull::T{name,type,path}}#)
+@@a
+[{"name":"N","type":"P","path":"trootnull::P"}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@model Mrootoutside
+###Pure
+Enum trootoutside::Side { Buy, Sell }
+Class trootoutside::P { fullName: String[1]; }
+Class trootoutside::PA extends trootoutside::P { aName: String[1]; }
+Class trootoutside::PB extends trootoutside::P { bName: String[1]; }
+Class trootoutside::PBB extends trootoutside::PB { bbName: String[1]; }
+Class trootoutside::Prod { n: String[1]; }
+Class trootoutside::Fx extends trootoutside::Prod { pair: String[1]; }
+Class trootoutside::Trade { id: Integer[1]; product: trootoutside::Prod[1]; side: trootoutside::Side[1]; qty: Number[1]; on: Date[1]; legs: trootoutside::Prod[*]; }
+Class trootoutside::T { name: String[1]; type: String[1]; path: String[1]; }
+Class trootoutside::C { tax: String[1]; }
+Class trootoutside::E { side: trootoutside::Side[1]; viaLine: String[1]; said() { $this.side->typeName() + '[' + $this.side->typePath() + ']' }: String[1]; }
+Class trootoutside::S { s: String[1]; }
+Class trootoutside::L { legs: String[*]; }
+Class trootoutside::F { name: String[1]; }
+###Mapping
+Mapping trootoutside::M (
+*trootoutside::T: Pure { ~src trootoutside::P name: $src.fullName, type: $src->typeName(), path: $src->typePath() }
+)
+###Connection
+JsonModelConnection trootoutside::J { class: trootoutside::P; url: 'data:application/json,[{"fullName":"O","@type":"trootoutside::Prod"}]'; }
+###Runtime
+Runtime trootoutside::RT { mappings: [trootoutside::M]; connections: [ ModelStore: [ j: trootoutside::J ] ]; }
+@@q Mrootoutside rootoutside trootoutside::RT
+trootoutside::T.all()->graphFetch(#{trootoutside::T{name,type,path}}#)->serialize(#{trootoutside::T{name,type,path}}#)
+@@a
+[{"name":"O","type":"P","path":"trootoutside::P"}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@model Mnested
+###Pure
+Enum tnested::Side { Buy, Sell }
+Class tnested::P { fullName: String[1]; }
+Class tnested::PA extends tnested::P { aName: String[1]; }
+Class tnested::PB extends tnested::P { bName: String[1]; }
+Class tnested::PBB extends tnested::PB { bbName: String[1]; }
+Class tnested::Prod { n: String[1]; }
+Class tnested::Fx extends tnested::Prod { pair: String[1]; }
+Class tnested::Trade { id: Integer[1]; product: tnested::Prod[1]; side: tnested::Side[1]; qty: Number[1]; on: Date[1]; legs: tnested::Prod[*]; }
+Class tnested::T { name: String[1]; type: String[1]; path: String[1]; }
+Class tnested::C { tax: String[1]; }
+Class tnested::E { side: tnested::Side[1]; viaLine: String[1]; said() { $this.side->typeName() + '[' + $this.side->typePath() + ']' }: String[1]; }
+Class tnested::S { s: String[1]; }
+Class tnested::L { legs: String[*]; }
+Class tnested::F { name: String[1]; }
+###Mapping
+Mapping tnested::M (
+*tnested::C: Pure { ~src tnested::Trade tax: $src.product->typeName() + '[' + $src.product->typePath() + ']' }
+)
+###Connection
+JsonModelConnection tnested::J { class: tnested::Trade; url: 'data:application/json,[{"id":1,"product":{"@type":"Fx","n":"p","pair":"EUR/USD"},"side":"Buy","qty":2,"on":"2020-01-01","legs":[{"n":"l1"},{"@type":"tnested::Fx","n":"l2","pair":"x"}]},{"id":2,"product":{"n":"plain"},"side":"Sell","qty":2.5,"on":"2020-01-01T10:00:00","legs":[]}]'; }
+###Runtime
+Runtime tnested::RT { mappings: [tnested::M]; connections: [ ModelStore: [ j: tnested::J ] ]; }
+@@q Mnested nested tnested::RT
+tnested::C.all()->graphFetch(#{tnested::C{tax}}#)->serialize(#{tnested::C{tax}}#)
+@@a
+[{"tax":"Fx[tnested::Fx]"}]
+[{"tax":"Prod[tnested::Prod]"}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@model Menum
+###Pure
+Enum tenum::Side { Buy, Sell }
+Class tenum::P { fullName: String[1]; }
+Class tenum::PA extends tenum::P { aName: String[1]; }
+Class tenum::PB extends tenum::P { bName: String[1]; }
+Class tenum::PBB extends tenum::PB { bbName: String[1]; }
+Class tenum::Prod { n: String[1]; }
+Class tenum::Fx extends tenum::Prod { pair: String[1]; }
+Class tenum::Trade { id: Integer[1]; product: tenum::Prod[1]; side: tenum::Side[1]; qty: Number[1]; on: Date[1]; legs: tenum::Prod[*]; }
+Class tenum::T { name: String[1]; type: String[1]; path: String[1]; }
+Class tenum::C { tax: String[1]; }
+Class tenum::E { side: tenum::Side[1]; viaLine: String[1]; said() { $this.side->typeName() + '[' + $this.side->typePath() + ']' }: String[1]; }
+Class tenum::S { s: String[1]; }
+Class tenum::L { legs: String[*]; }
+Class tenum::F { name: String[1]; }
+###Mapping
+Mapping tenum::M (
+*tenum::E: Pure { ~src tenum::Trade side: $src.side, viaLine: $src.side->typeName() + '[' + $src.side->typePath() + ']' }
+)
+###Connection
+JsonModelConnection tenum::J { class: tenum::Trade; url: 'data:application/json,[{"id":1,"product":{"@type":"Fx","n":"p","pair":"EUR/USD"},"side":"Buy","qty":2,"on":"2020-01-01","legs":[{"n":"l1"},{"@type":"tenum::Fx","n":"l2","pair":"x"}]},{"id":2,"product":{"n":"plain"},"side":"Sell","qty":2.5,"on":"2020-01-01T10:00:00","legs":[]}]'; }
+###Runtime
+Runtime tenum::RT { mappings: [tenum::M]; connections: [ ModelStore: [ j: tenum::J ] ]; }
+@@q Menum enum tenum::RT
+tenum::E.all()->graphFetch(#{tenum::E{side,viaLine}}#)->serialize(#{tenum::E{side,viaLine}}#)
+@@a
+[{"side":"Buy","viaLine":"Side[tenum::Side]"}]
+[{"side":"Sell","viaLine":"Side[tenum::Side]"}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@model Menumderived
+###Pure
+Enum tenumderived::Side { Buy, Sell }
+Class tenumderived::P { fullName: String[1]; }
+Class tenumderived::PA extends tenumderived::P { aName: String[1]; }
+Class tenumderived::PB extends tenumderived::P { bName: String[1]; }
+Class tenumderived::PBB extends tenumderived::PB { bbName: String[1]; }
+Class tenumderived::Prod { n: String[1]; }
+Class tenumderived::Fx extends tenumderived::Prod { pair: String[1]; }
+Class tenumderived::Trade { id: Integer[1]; product: tenumderived::Prod[1]; side: tenumderived::Side[1]; qty: Number[1]; on: Date[1]; legs: tenumderived::Prod[*]; }
+Class tenumderived::T { name: String[1]; type: String[1]; path: String[1]; }
+Class tenumderived::C { tax: String[1]; }
+Class tenumderived::E { side: tenumderived::Side[1]; viaLine: String[1]; said() { $this.side->typeName() + '[' + $this.side->typePath() + ']' }: String[1]; }
+Class tenumderived::S { s: String[1]; }
+Class tenumderived::L { legs: String[*]; }
+Class tenumderived::F { name: String[1]; }
+###Mapping
+Mapping tenumderived::M (
+*tenumderived::E: Pure { ~src tenumderived::Trade side: $src.side, viaLine: $src.side->typeName() + '[' + $src.side->typePath() + ']' }
+)
+###Connection
+JsonModelConnection tenumderived::J { class: tenumderived::Trade; url: 'data:application/json,[{"id":1,"product":{"@type":"Fx","n":"p","pair":"EUR/USD"},"side":"Buy","qty":2,"on":"2020-01-01","legs":[{"n":"l1"},{"@type":"tenumderived::Fx","n":"l2","pair":"x"}]},{"id":2,"product":{"n":"plain"},"side":"Sell","qty":2.5,"on":"2020-01-01T10:00:00","legs":[]}]'; }
+###Runtime
+Runtime tenumderived::RT { mappings: [tenumderived::M]; connections: [ ModelStore: [ j: tenumderived::J ] ]; }
+@@q Menumderived enumderived tenumderived::RT
+tenumderived::E.all()->graphFetch(#{tenumderived::E{side,said}}#)->serialize(#{tenumderived::E{side,said}}#)
+@@a
+[{"side":"Buy","said()":"Side[tenumderived::Side]"}]
+[{"side":"Sell","said()":"Side[tenumderived::Side]"}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@model Mstring
+###Pure
+Enum tstring::Side { Buy, Sell }
+Class tstring::P { fullName: String[1]; }
+Class tstring::PA extends tstring::P { aName: String[1]; }
+Class tstring::PB extends tstring::P { bName: String[1]; }
+Class tstring::PBB extends tstring::PB { bbName: String[1]; }
+Class tstring::Prod { n: String[1]; }
+Class tstring::Fx extends tstring::Prod { pair: String[1]; }
+Class tstring::Trade { id: Integer[1]; product: tstring::Prod[1]; side: tstring::Side[1]; qty: Number[1]; on: Date[1]; legs: tstring::Prod[*]; }
+Class tstring::T { name: String[1]; type: String[1]; path: String[1]; }
+Class tstring::C { tax: String[1]; }
+Class tstring::E { side: tstring::Side[1]; viaLine: String[1]; said() { $this.side->typeName() + '[' + $this.side->typePath() + ']' }: String[1]; }
+Class tstring::S { s: String[1]; }
+Class tstring::L { legs: String[*]; }
+Class tstring::F { name: String[1]; }
+###Mapping
+Mapping tstring::M (
+*tstring::S: Pure { ~src tstring::Trade s: $src.product.n->typeName() + '[' + $src.product.n->typePath() + ']' }
+)
+###Connection
+JsonModelConnection tstring::J { class: tstring::Trade; url: 'data:application/json,[{"id":1,"product":{"@type":"Fx","n":"p","pair":"EUR/USD"},"side":"Buy","qty":2,"on":"2020-01-01","legs":[{"n":"l1"},{"@type":"tstring::Fx","n":"l2","pair":"x"}]},{"id":2,"product":{"n":"plain"},"side":"Sell","qty":2.5,"on":"2020-01-01T10:00:00","legs":[]}]'; }
+###Runtime
+Runtime tstring::RT { mappings: [tstring::M]; connections: [ ModelStore: [ j: tstring::J ] ]; }
+@@q Mstring string tstring::RT
+tstring::S.all()->graphFetch(#{tstring::S{s}}#)->serialize(#{tstring::S{s}}#)
+@@a
+[{"s":"String[String]"}]
+[{"s":"String[String]"}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@model Minteger
+###Pure
+Enum tinteger::Side { Buy, Sell }
+Class tinteger::P { fullName: String[1]; }
+Class tinteger::PA extends tinteger::P { aName: String[1]; }
+Class tinteger::PB extends tinteger::P { bName: String[1]; }
+Class tinteger::PBB extends tinteger::PB { bbName: String[1]; }
+Class tinteger::Prod { n: String[1]; }
+Class tinteger::Fx extends tinteger::Prod { pair: String[1]; }
+Class tinteger::Trade { id: Integer[1]; product: tinteger::Prod[1]; side: tinteger::Side[1]; qty: Number[1]; on: Date[1]; legs: tinteger::Prod[*]; }
+Class tinteger::T { name: String[1]; type: String[1]; path: String[1]; }
+Class tinteger::C { tax: String[1]; }
+Class tinteger::E { side: tinteger::Side[1]; viaLine: String[1]; said() { $this.side->typeName() + '[' + $this.side->typePath() + ']' }: String[1]; }
+Class tinteger::S { s: String[1]; }
+Class tinteger::L { legs: String[*]; }
+Class tinteger::F { name: String[1]; }
+###Mapping
+Mapping tinteger::M (
+*tinteger::S: Pure { ~src tinteger::Trade s: $src.id->typeName() }
+)
+###Connection
+JsonModelConnection tinteger::J { class: tinteger::Trade; url: 'data:application/json,[{"id":1,"product":{"@type":"Fx","n":"p","pair":"EUR/USD"},"side":"Buy","qty":2,"on":"2020-01-01","legs":[{"n":"l1"},{"@type":"tinteger::Fx","n":"l2","pair":"x"}]},{"id":2,"product":{"n":"plain"},"side":"Sell","qty":2.5,"on":"2020-01-01T10:00:00","legs":[]}]'; }
+###Runtime
+Runtime tinteger::RT { mappings: [tinteger::M]; connections: [ ModelStore: [ j: tinteger::J ] ]; }
+@@q Minteger integer tinteger::RT
+tinteger::S.all()->graphFetch(#{tinteger::S{s}}#)->serialize(#{tinteger::S{s}}#)
+@@a
+[{"s":"Integer"}]
+[{"s":"Integer"}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@model Mnumber
+###Pure
+Enum tnumber::Side { Buy, Sell }
+Class tnumber::P { fullName: String[1]; }
+Class tnumber::PA extends tnumber::P { aName: String[1]; }
+Class tnumber::PB extends tnumber::P { bName: String[1]; }
+Class tnumber::PBB extends tnumber::PB { bbName: String[1]; }
+Class tnumber::Prod { n: String[1]; }
+Class tnumber::Fx extends tnumber::Prod { pair: String[1]; }
+Class tnumber::Trade { id: Integer[1]; product: tnumber::Prod[1]; side: tnumber::Side[1]; qty: Number[1]; on: Date[1]; legs: tnumber::Prod[*]; }
+Class tnumber::T { name: String[1]; type: String[1]; path: String[1]; }
+Class tnumber::C { tax: String[1]; }
+Class tnumber::E { side: tnumber::Side[1]; viaLine: String[1]; said() { $this.side->typeName() + '[' + $this.side->typePath() + ']' }: String[1]; }
+Class tnumber::S { s: String[1]; }
+Class tnumber::L { legs: String[*]; }
+Class tnumber::F { name: String[1]; }
+###Mapping
+Mapping tnumber::M (
+*tnumber::S: Pure { ~src tnumber::Trade s: $src.qty->typeName() }
+)
+###Connection
+JsonModelConnection tnumber::J { class: tnumber::Trade; url: 'data:application/json,[{"id":1,"product":{"@type":"Fx","n":"p","pair":"EUR/USD"},"side":"Buy","qty":2,"on":"2020-01-01","legs":[{"n":"l1"},{"@type":"tnumber::Fx","n":"l2","pair":"x"}]},{"id":2,"product":{"n":"plain"},"side":"Sell","qty":2.5,"on":"2020-01-01T10:00:00","legs":[]}]'; }
+###Runtime
+Runtime tnumber::RT { mappings: [tnumber::M]; connections: [ ModelStore: [ j: tnumber::J ] ]; }
+@@q Mnumber number tnumber::RT
+tnumber::S.all()->graphFetch(#{tnumber::S{s}}#)->serialize(#{tnumber::S{s}}#)
+@@a
+!! NotImplementedException: typeName is answered of an object that a JSON record holds: of NUMBER it is not supported yet
+@@model Mdate
+###Pure
+Enum tdate::Side { Buy, Sell }
+Class tdate::P { fullName: String[1]; }
+Class tdate::PA extends tdate::P { aName: String[1]; }
+Class tdate::PB extends tdate::P { bName: String[1]; }
+Class tdate::PBB extends tdate::PB { bbName: String[1]; }
+Class tdate::Prod { n: String[1]; }
+Class tdate::Fx extends tdate::Prod { pair: String[1]; }
+Class tdate::Trade { id: Integer[1]; product: tdate::Prod[1]; side: tdate::Side[1]; qty: Number[1]; on: Date[1]; legs: tdate::Prod[*]; }
+Class tdate::T { name: String[1]; type: String[1]; path: String[1]; }
+Class tdate::C { tax: String[1]; }
+Class tdate::E { side: tdate::Side[1]; viaLine: String[1]; said() { $this.side->typeName() + '[' + $this.side->typePath() + ']' }: String[1]; }
+Class tdate::S { s: String[1]; }
+Class tdate::L { legs: String[*]; }
+Class tdate::F { name: String[1]; }
+###Mapping
+Mapping tdate::M (
+*tdate::S: Pure { ~src tdate::Trade s: $src.on->typeName() }
+)
+###Connection
+JsonModelConnection tdate::J { class: tdate::Trade; url: 'data:application/json,[{"id":1,"product":{"@type":"Fx","n":"p","pair":"EUR/USD"},"side":"Buy","qty":2,"on":"2020-01-01","legs":[{"n":"l1"},{"@type":"tdate::Fx","n":"l2","pair":"x"}]},{"id":2,"product":{"n":"plain"},"side":"Sell","qty":2.5,"on":"2020-01-01T10:00:00","legs":[]}]'; }
+###Runtime
+Runtime tdate::RT { mappings: [tdate::M]; connections: [ ModelStore: [ j: tdate::J ] ]; }
+@@q Mdate date tdate::RT
+tdate::S.all()->graphFetch(#{tdate::S{s}}#)->serialize(#{tdate::S{s}}#)
+@@a
+!! NotImplementedException: typeName is answered of an object that a JSON record holds: of DATE it is not supported yet
+@@model Mlist
+###Pure
+Enum tlist::Side { Buy, Sell }
+Class tlist::P { fullName: String[1]; }
+Class tlist::PA extends tlist::P { aName: String[1]; }
+Class tlist::PB extends tlist::P { bName: String[1]; }
+Class tlist::PBB extends tlist::PB { bbName: String[1]; }
+Class tlist::Prod { n: String[1]; }
+Class tlist::Fx extends tlist::Prod { pair: String[1]; }
+Class tlist::Trade { id: Integer[1]; product: tlist::Prod[1]; side: tlist::Side[1]; qty: Number[1]; on: Date[1]; legs: tlist::Prod[*]; }
+Class tlist::T { name: String[1]; type: String[1]; path: String[1]; }
+Class tlist::C { tax: String[1]; }
+Class tlist::E { side: tlist::Side[1]; viaLine: String[1]; said() { $this.side->typeName() + '[' + $this.side->typePath() + ']' }: String[1]; }
+Class tlist::S { s: String[1]; }
+Class tlist::L { legs: String[*]; }
+Class tlist::F { name: String[1]; }
+###Mapping
+Mapping tlist::M (
+*tlist::L: Pure { ~src tlist::Trade legs: $src.legs->map(l|$l->typeName()) }
+)
+###Connection
+JsonModelConnection tlist::J { class: tlist::Trade; url: 'data:application/json,[{"id":1,"product":{"@type":"Fx","n":"p","pair":"EUR/USD"},"side":"Buy","qty":2,"on":"2020-01-01","legs":[{"n":"l1"},{"@type":"tlist::Fx","n":"l2","pair":"x"}]},{"id":2,"product":{"n":"plain"},"side":"Sell","qty":2.5,"on":"2020-01-01T10:00:00","legs":[]}]'; }
+###Runtime
+Runtime tlist::RT { mappings: [tlist::M]; connections: [ ModelStore: [ j: tlist::J ] ]; }
+@@q Mlist list tlist::RT
+tlist::L.all()->graphFetch(#{tlist::L{legs}}#)->serialize(#{tlist::L{legs}}#)
+@@a
+[{"legs":["Prod","Fx"]}]
+[{"legs":[]}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@model Mfilter
+###Pure
+Enum tfilter::Side { Buy, Sell }
+Class tfilter::P { fullName: String[1]; }
+Class tfilter::PA extends tfilter::P { aName: String[1]; }
+Class tfilter::PB extends tfilter::P { bName: String[1]; }
+Class tfilter::PBB extends tfilter::PB { bbName: String[1]; }
+Class tfilter::Prod { n: String[1]; }
+Class tfilter::Fx extends tfilter::Prod { pair: String[1]; }
+Class tfilter::Trade { id: Integer[1]; product: tfilter::Prod[1]; side: tfilter::Side[1]; qty: Number[1]; on: Date[1]; legs: tfilter::Prod[*]; }
+Class tfilter::T { name: String[1]; type: String[1]; path: String[1]; }
+Class tfilter::C { tax: String[1]; }
+Class tfilter::E { side: tfilter::Side[1]; viaLine: String[1]; said() { $this.side->typeName() + '[' + $this.side->typePath() + ']' }: String[1]; }
+Class tfilter::S { s: String[1]; }
+Class tfilter::L { legs: String[*]; }
+Class tfilter::F { name: String[1]; }
+###Mapping
+Mapping tfilter::M (
+*tfilter::F: Pure { ~src tfilter::P ~filter $src->typeName() == 'PA' name: $src.fullName }
+)
+###Connection
+JsonModelConnection tfilter::J { class: tfilter::P; url: 'data:application/json,[{"fullName":"Pierre Doe"},{"fullName":"John A","aName":"a","@type":"tfilter::PA"},{"fullName":"John B","bName":"b","@type":"PB"},{"fullName":"John BB","bName":"b","bbName":"bb","@type":"tfilter::PBB"}]'; }
+###Runtime
+Runtime tfilter::RT { mappings: [tfilter::M]; connections: [ ModelStore: [ j: tfilter::J ] ]; }
+@@q Mfilter filter tfilter::RT
+tfilter::F.all()->graphFetch(#{tfilter::F{name}}#)->serialize(#{tfilter::F{name}}#)
+@@a
+[{"name":"John A"}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@model Mtargetfilter
+###Pure
+Enum ttargetfilter::Side { Buy, Sell }
+Class ttargetfilter::P { fullName: String[1]; }
+Class ttargetfilter::PA extends ttargetfilter::P { aName: String[1]; }
+Class ttargetfilter::PB extends ttargetfilter::P { bName: String[1]; }
+Class ttargetfilter::PBB extends ttargetfilter::PB { bbName: String[1]; }
+Class ttargetfilter::Prod { n: String[1]; }
+Class ttargetfilter::Fx extends ttargetfilter::Prod { pair: String[1]; }
+Class ttargetfilter::Trade { id: Integer[1]; product: ttargetfilter::Prod[1]; side: ttargetfilter::Side[1]; qty: Number[1]; on: Date[1]; legs: ttargetfilter::Prod[*]; }
+Class ttargetfilter::T { name: String[1]; type: String[1]; path: String[1]; }
+Class ttargetfilter::C { tax: String[1]; }
+Class ttargetfilter::E { side: ttargetfilter::Side[1]; viaLine: String[1]; said() { $this.side->typeName() + '[' + $this.side->typePath() + ']' }: String[1]; }
+Class ttargetfilter::S { s: String[1]; }
+Class ttargetfilter::L { legs: String[*]; }
+Class ttargetfilter::F { name: String[1]; }
+###Mapping
+Mapping ttargetfilter::M (
+*ttargetfilter::F: Pure { ~src ttargetfilter::P name: $src.fullName }
+)
+###Connection
+JsonModelConnection ttargetfilter::J { class: ttargetfilter::P; url: 'data:application/json,[{"fullName":"Pierre Doe"},{"fullName":"John A","aName":"a","@type":"ttargetfilter::PA"},{"fullName":"John B","bName":"b","@type":"PB"},{"fullName":"John BB","bName":"b","bbName":"bb","@type":"ttargetfilter::PBB"}]'; }
+###Runtime
+Runtime ttargetfilter::RT { mappings: [ttargetfilter::M]; connections: [ ModelStore: [ j: ttargetfilter::J ] ]; }
+@@q Mtargetfilter targetfilter ttargetfilter::RT
+ttargetfilter::F.all()->filter(x|$x->typeName() == 'F')->graphFetch(#{ttargetfilter::F{name}}#)->serialize(#{ttargetfilter::F{name}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ttargetfilter::F', reads an object of ttargetfilter::F given to meta::pure::functions::meta::typeName, which is not supported yet
+@@model Mtargetfilternone
+###Pure
+Enum ttargetfilternone::Side { Buy, Sell }
+Class ttargetfilternone::P { fullName: String[1]; }
+Class ttargetfilternone::PA extends ttargetfilternone::P { aName: String[1]; }
+Class ttargetfilternone::PB extends ttargetfilternone::P { bName: String[1]; }
+Class ttargetfilternone::PBB extends ttargetfilternone::PB { bbName: String[1]; }
+Class ttargetfilternone::Prod { n: String[1]; }
+Class ttargetfilternone::Fx extends ttargetfilternone::Prod { pair: String[1]; }
+Class ttargetfilternone::Trade { id: Integer[1]; product: ttargetfilternone::Prod[1]; side: ttargetfilternone::Side[1]; qty: Number[1]; on: Date[1]; legs: ttargetfilternone::Prod[*]; }
+Class ttargetfilternone::T { name: String[1]; type: String[1]; path: String[1]; }
+Class ttargetfilternone::C { tax: String[1]; }
+Class ttargetfilternone::E { side: ttargetfilternone::Side[1]; viaLine: String[1]; said() { $this.side->typeName() + '[' + $this.side->typePath() + ']' }: String[1]; }
+Class ttargetfilternone::S { s: String[1]; }
+Class ttargetfilternone::L { legs: String[*]; }
+Class ttargetfilternone::F { name: String[1]; }
+###Mapping
+Mapping ttargetfilternone::M (
+*ttargetfilternone::F: Pure { ~src ttargetfilternone::P name: $src.fullName }
+)
+###Connection
+JsonModelConnection ttargetfilternone::J { class: ttargetfilternone::P; url: 'data:application/json,[{"fullName":"Pierre Doe"},{"fullName":"John A","aName":"a","@type":"ttargetfilternone::PA"},{"fullName":"John B","bName":"b","@type":"PB"},{"fullName":"John BB","bName":"b","bbName":"bb","@type":"ttargetfilternone::PBB"}]'; }
+###Runtime
+Runtime ttargetfilternone::RT { mappings: [ttargetfilternone::M]; connections: [ ModelStore: [ j: ttargetfilternone::J ] ]; }
+@@q Mtargetfilternone targetfilternone ttargetfilternone::RT
+ttargetfilternone::F.all()->filter(x|$x->typePath() == 'F')->graphFetch(#{ttargetfilternone::F{name}}#)->serialize(#{ttargetfilternone::F{name}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ttargetfilternone::F', reads an object of ttargetfilternone::F given to meta::pure::functions::meta::typePath, which is not supported yet
+@@seed T
+O|1|{"id":"c1","address":{"@type":"BillingAddress","name":"A1","bill":"B1"},"details":{"pay":{"@type":"CashOnDeliveryPayment","pid":"P1","due":200}},"products":[{"@type":"ElectronicsProduct","pid":1,"brand":"B1"},{"@type":"SportsProduct","pid":2,"sport":"S1"}]}|Buy|2|n1|2020-01-01
+O|2|{"id":"c2","address":{"@type":"s::ShippingAddress","name":"A2","ship":"S2"},"details":{"pay":{"@type":"s::PrepaidPayment","pid":"P2","paid":150}},"products":[{"@type":"SportsProduct","pid":2,"sport":"S1"}]}|Sell|2.5|null|2020-01-02
+O|3|{"id":"c3","address":{"name":"A3"},"details":{"pay":{"@type":"WalletPrepaidPayment","pid":"P3","paid":180,"wallet":20}}}|Buy|3|n3|2020-01-03
+O|4|{"id":"c4","address":{"@type":"Address","name":"A4"},"details":{"pay":{"@type":"Unknown","pid":"P4"}},"products":[{"pid":9}]}|Sell|4|null|2020-01-04
+@@model T
+###Pure
+Enum s::Side { Buy, Sell }
+Class s::Order { id: Integer[1]; customer: s::Customer[1]; side: s::Side[1]; qty: Number[1]; nick: String[0..1]; on: Date[1]; day: StrictDate[1]; amount: Float[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; details: s::Details[1]; products: s::Product[*]; }
+Class s::Details { pay: s::Payment[1]; }
+Class s::Address { name: String[1]; }
+Class s::BillingAddress extends s::Address { bill: String[1]; }
+Class s::ShippingAddress extends s::Address { ship: String[1]; }
+Class s::Payment { pid: String[1]; }
+Class s::CashOnDeliveryPayment extends s::Payment { due: Integer[1]; }
+Class s::PrepaidPayment extends s::Payment { paid: Integer[1]; }
+Class s::WalletPrepaidPayment extends s::PrepaidPayment { wallet: Integer[1]; }
+Class s::Product { pid: Integer[1]; }
+Class s::ElectronicsProduct extends s::Product { brand: String[1]; }
+Class s::SportsProduct extends s::Product { sport: String[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, CUSTOMER SEMISTRUCTURED, SIDE VARCHAR(10), QTY DOUBLE, NICK VARCHAR(10), ON_DAY DATE) )
+###Mapping
+Mapping t::M
+(
+  *s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, customer: Binding s::Json : [t::DB]O.CUSTOMER, side: EnumerationMapping SideMap: [t::DB]O.SIDE, qty: [t::DB]O.QTY, nick: [t::DB]O.NICK, on: [t::DB]O.ON_DAY, day: [t::DB]O.ON_DAY, amount: [t::DB]O.QTY }
+  s::Side: EnumerationMapping SideMap { Buy: 'Buy', Sell: 'Sell' }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q T path t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->typePath(), x|$x.customer.details.pay->typePath()],['k','a','p'])
+@@a
+[1, s::BillingAddress, s::CashOnDeliveryPayment]
+[2, s::ShippingAddress, s::PrepaidPayment]
+[3, s::Address, s::WalletPrepaidPayment]
+[4, s::Address, s::Payment]
+@@q T pathInFilter t::RT
+s::Order.all()->filter(x|$x.customer.details.pay->typePath() == 's::CashOnDeliveryPayment')->project([x|$x.id, x|$x.customer.address->typePath()],['k','a'])
+@@a
+[1, s::BillingAddress]
+@@q T pathInMap t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.products->map(p|$p->typePath())],['k','a'])->sort(['k','a'])
+@@a
+[1, s::ElectronicsProduct]
+[1, s::SportsProduct]
+[2, s::SportsProduct]
+[3, null]
+[4, s::Product]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q T pathNoSubclass t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.details->typePath()],['k','a'])
+@@a
+[1, s::Details]
+[2, s::Details]
+[3, s::Details]
+[4, s::Details]
+@@q T both t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->typeName() + '[' + $x.customer.address->typePath() + ']'],['k','a'])
+@@a
+[1, BillingAddress[s::BillingAddress]]
+[2, ShippingAddress[s::ShippingAddress]]
+[3, Address[s::Address]]
+[4, Address[s::Address]]
+@@q T pathOfAnItem t::RT
+s::Order.all()->filter(x|$x.id == 1)->project([x|$x.id, x|$x.customer.products->at(0)->typePath()],['k','a'])
+@@a
+!! NotImplementedException: the item at place 0 of a list of 's::Product' that a record holds is read for a plain value, its own or one of what it holds: any other use of it is not supported yet
+@@q T pathOfARow t::RT
+s::Order.all()->project([x|$x.id, x|$x->typePath()],['k','a'])
+@@a
+!! NotImplementedException: object-space use of the instance variable '$x' other than property access is not supported yet
+@@q T ofAnInteger t::RT
+s::Order.all()->project([x|$x.id, x|$x.id->typeName(), x|$x.id->typePath()],['k','n','p'])
+@@a
+[1, Integer, Integer]
+[2, Integer, Integer]
+[3, Integer, Integer]
+[4, Integer, Integer]
+@@q T ofAStringInside t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.id->typeName(), x|$x.customer.address.name->typePath()],['k','n','p'])
+@@a
+[1, String, String]
+[2, String, String]
+[3, String, String]
+[4, String, String]
+@@q T ofAnEnumValue t::RT
+s::Order.all()->project([x|$x.id, x|$x.side->typeName(), x|$x.side->typePath()],['k','n','p'])
+@@a
+[1, Side, s::Side]
+[2, Side, s::Side]
+[3, Side, s::Side]
+[4, Side, s::Side]
+@@q T ofAStrictDate t::RT
+s::Order.all()->project([x|$x.id, x|$x.day->typeName(), x|$x.amount->typeName()],['k','d','f'])
+@@a
+[1, StrictDate, Float]
+[2, StrictDate, Float]
+[3, StrictDate, Float]
+[4, StrictDate, Float]
+@@q T ofANumber t::RT
+s::Order.all()->project([x|$x.id, x|$x.qty->typeName()],['k','n'])
+@@a
+!! NotImplementedException: typeName is answered of an object that a JSON record holds: of NUMBER it is not supported yet
+@@q T ofADate t::RT
+s::Order.all()->project([x|$x.id, x|$x.on->typePath()],['k','n'])
+@@a
+[1, StrictDate]
+[2, StrictDate]
+[3, StrictDate]
+[4, StrictDate]
+@@q T ofAValueHeldToOne t::RT
+s::Order.all()->project([x|$x.id, x|$x.nick->toOne()->typeName()],['k','n'])
+@@a
+[1, String]
+[2, null]
+[3, String]
+[4, null]
+@@wrong not what legend-pure answers: toOne() raises where there is no value
+@@q T ofAValueThatMayBeAbsent t::RT
+s::Order.all()->project([x|$x.id, x|$x.nick->typeName()],['k','n'])
+@@a
+!! TypeInferenceException: in call to 'meta::pure::functions::meta::typeName', argument 1: multiplicity [0..1] is not compatible with [1]
+@@q T ofAValueWorkedOut t::RT
+s::Order.all()->project([x|$x.id, x|($x.id + 1)->typeName()],['k','n'])
+@@a
+[1, Integer]
+[2, Integer]
+[3, Integer]
+[4, Integer]
+@@q T inAFilterOfAValue t::RT
+s::Order.all()->filter(x|$x.side->typeName() == 'Side')->project([x|$x.id],['k'])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q T ofALiteral t::RT
+s::Order.all()->filter(x|$x.id == 1)->project([x|'a'->typeName(), x|1->typePath(), x|2.5->typeName(), x|true->typeName(), x|%2020-01-01->typeName(), x|%2020-01-01T10:00:00->typeName(), x|s::Side.Buy->typePath()],['s','i','f','b','d','t','e'])
+@@a
+[String, Integer, Float, Boolean, StrictDate, DateTime, s::Side]
+@@q T ofADecimalLiteral t::RT
+s::Order.all()->filter(x|$x.id == 1)->project([x|2.5d->typeName()],['m'])
+@@a
+[Decimal]
+@@q T ofEachOfAList t::RT
+s::Order.all()->filter(x|$x.id == 1)->project([x|['a','b']->map(v|$v->typeName())->joinStrings(',')],['s'])
+@@a
+[String,String]
+@@model E
+###Pure
+Class <<meta::pure::profiles::typemodifiers.abstract>> e::Prod { }
+Class e::Fx extends e::Prod { pair: String[1]; }
+Class e::Swap extends e::Prod { leg: String[1]; }
+Class e::Trade { id: Integer[1]; product: e::Prod[1]; }
+Class e::C { id: Integer[1]; tax: String[1]; }
+Class e::I { id: Integer[1]; fx: Boolean[1]; }
+Class e::P { id: Integer[1]; pair: String[0..1]; }
+Class e::W { id: Integer[1]; what: String[1]; }
+###Mapping
+Mapping e::M (
+*e::C: Pure { ~src e::Trade id: $src.id, tax: $src.product->typeName() + '[' + $src.product->typePath() + ']' }
+*e::I: Pure { ~src e::Trade id: $src.id, fx: $src.product->instanceOf(e::Fx) }
+*e::P: Pure { ~src e::Trade id: $src.id, pair: if($src.product->instanceOf(e::Fx), |$src.product->cast(@e::Fx).pair, |[]) }
+*e::W: Pure { ~src e::Trade id: $src.id, what: $src.product->match([f: e::Fx[1]|'fx ' + $f.pair, s: e::Swap[1]|'swap ' + $s.leg, p: e::Prod[1]|'other']) }
+)
+###Connection
+JsonModelConnection e::J { class: e::Trade; url: 'data:application/json,[{"id":1,"product":{"@type":"Fx","pair":"EUR/USD"}},{"id":2,"product":{"@type":"e::Swap","leg":"L"}},{"id":3,"product":{}}]'; }
+###Runtime
+Runtime e::RT { mappings: [e::M]; connections: [ ModelStore: [ j: e::J ] ]; }
+@@q E names e::RT
+e::C.all()->graphFetch(#{e::C{id,tax}}#)->serialize(#{e::C{id,tax}}#)
+@@a
+[{"id":1,"tax":"Fx[e::Fx]"}]
+[{"id":2,"tax":"Swap[e::Swap]"}]
+[{"id":3,"tax":"Prod[e::Prod]"}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q E namesChecked e::RT
+e::C.all()->graphFetchChecked(#{e::C{id,tax}}#)->serialize(#{e::C{id,tax}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"product\":{\"@type\":\"Fx\",\"pair\":\"EUR/USD\"}}"},"value":{"id":1}},"value":{"id":1,"tax":"Fx[e::Fx]"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"product\":{\"@type\":\"e::Swap\",\"leg\":\"L\"}}"},"value":{"id":2}},"value":{"id":2,"tax":"Swap[e::Swap]"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"product\":{}}"},"value":{"id":3}},"value":{"id":3,"tax":"Prod[e::Prod]"}}]
+@@wrong the source's value leaves out the object read only for its class; legend-engine shows it, empty (FOLLOW-UPS.md)
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q E isOf e::RT
+e::I.all()->graphFetch(#{e::I{id,fx}}#)->serialize(#{e::I{id,fx}}#)
+@@a
+[{"id":1,"fx":true}]
+[{"id":2,"fx":false}]
+[{"id":3,"fx":false}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q E castRead e::RT
+e::P.all()->graphFetch(#{e::P{id,pair}}#)->serialize(#{e::P{id,pair}}#)
+@@a
+[{"id":1,"pair":"EUR/USD"}]
+[{"id":2,"pair":null}]
+[{"id":3,"pair":null}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q E matched e::RT
+e::W.all()->graphFetch(#{e::W{id,what}}#)->serialize(#{e::W{id,what}}#)
+@@a
+[{"id":1,"what":"fx EUR/USD"}]
+[{"id":2,"what":"swap L"}]
+[{"id":3,"what":"other"}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q E column e::RT
+e::C.all()->project([x|$x.id, x|$x.tax],['id','tax'])
+@@a
+[1, Fx[e::Fx]]
+[2, Swap[e::Swap]]
+[3, Prod[e::Prod]]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q E filtered e::RT
+e::C.all()->filter(x|$x.tax->startsWith('Fx'))->graphFetch(#{e::C{id}}#)->serialize(#{e::C{id}}#)
+@@a
+[{"id":1}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@model R
+###Pure
+Class e2::Empty { }
+Class e2::Full extends e2::Empty { name: String[1]; }
+Class e2::T { type: String[1]; }
+Class e2::N { name: String[0..1]; }
+###Mapping
+Mapping e2::M (
+*e2::T: Pure { ~src e2::Empty type: $src->typePath() }
+*e2::N: Pure { ~src e2::Empty name: if($src->instanceOf(e2::Full), |$src->cast(@e2::Full).name, |[]) }
+)
+###Connection
+JsonModelConnection e2::J { class: e2::Empty; url: 'data:application/json,[{},{"@type":"e2::Full","name":"f"}]'; }
+###Runtime
+Runtime e2::RT { mappings: [e2::M]; connections: [ ModelStore: [ j: e2::J ] ]; }
+@@q R rootNames e2::RT
+e2::T.all()->graphFetch(#{e2::T{type}}#)->serialize(#{e2::T{type}}#)
+@@a
+[{"type":"e2::Empty"}]
+[{"type":"e2::Full"}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q R rootCast e2::RT
+e2::N.all()->graphFetch(#{e2::N{name}}#)->serialize(#{e2::N{name}}#)
+@@a
+[{"name":"f"}]
+[{"name":null}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q R rootCount e2::RT
+e2::T.all()->project([x|$x.type],['t'])->groupBy([],[agg('n', x|$x.getString('t'), y|$y->count())])
+@@a
+[2]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@model Z
+###Pure
+Class e3::Nothing { }
+Class e3::Holder { id: Integer[1]; none: e3::Nothing[0..1]; many: e3::Nothing[*]; }
+Class e3::K { k: String[1]; }
+Class e3::H { id: Integer[1]; has: Boolean[1]; n: Integer[1]; }
+###Mapping
+Mapping e3::M (
+*e3::K: Pure { ~src e3::Nothing k: 'const' }
+)
+Mapping e3::MH (
+*e3::H: Pure { ~src e3::Holder id: $src.id, has: $src.none->isNotEmpty(), n: $src.many->size() }
+)
+###Connection
+JsonModelConnection e3::J { class: e3::Nothing; url: 'data:application/json,[{},{}]'; }
+JsonModelConnection e3::JH { class: e3::Holder; url: 'data:application/json,[{"id":1,"none":{},"many":[{},{}]},{"id":2,"many":[]}]'; }
+###Runtime
+Runtime e3::RT { mappings: [e3::M]; connections: [ ModelStore: [ j: e3::J ] ]; }
+Runtime e3::RTH { mappings: [e3::MH]; connections: [ ModelStore: [ j: e3::JH ] ]; }
+@@q Z constants e3::RT
+e3::K.all()->graphFetch(#{e3::K{k}}#)->serialize(#{e3::K{k}}#)
+@@a
+[{"k":"const"}]
+[{"k":"const"}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q Z held e3::RTH
+e3::H.all()->graphFetch(#{e3::H{id,has,n}}#)->serialize(#{e3::H{id,has,n}}#)
+@@a
+[{"id":1,"has":true,"n":2}]
+[{"id":2,"has":false,"n":0}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@model K
+###Pure
+Class k::Prod { n: String[1]; }
+Class k::Fx extends k::Prod { pair: String[1]; }
+Class k::Trade { id: Integer[1]; product: k::Prod[1]; }
+Class k::C { id: Integer[1]; tax: String[1]; }
+Class k::I { id: Integer[1]; fx: Boolean[1]; }
+###Mapping
+Mapping k::M (
+*k::C: Pure { ~src k::Trade id: $src.id, tax: $src.product->typeName() }
+*k::I: Pure { ~src k::Trade id: $src.id, fx: $src.product->instanceOf(k::Fx) }
+)
+###Connection
+JsonModelConnection k::J { class: k::Trade; url: 'data:application/json,[{"id":1,"product":{"@type":"Fx","n":"p","pair":"EUR/USD"}},{"id":3,"product":{"n":"q"}}]'; }
+###Runtime
+Runtime k::RT { mappings: [k::M]; connections: [ ModelStore: [ j: k::J ] ]; }
+@@q K namesChecked k::RT
+k::C.all()->graphFetchChecked(#{k::C{id,tax}}#)->serialize(#{k::C{id,tax}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"product\":{\"@type\":\"Fx\",\"n\":\"p\",\"pair\":\"EUR/USD\"}}"},"value":{"id":1}},"value":{"id":1,"tax":"Fx"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":3,\"product\":{\"n\":\"q\"}}"},"value":{"id":3}},"value":{"id":3,"tax":"Prod"}}]
+@@wrong the source's value leaves out the object read only for its class; legend-engine shows it, empty (FOLLOW-UPS.md)
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q K isOfChecked k::RT
+k::I.all()->graphFetchChecked(#{k::I{id,fx}}#)->serialize(#{k::I{id,fx}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"product\":{\"@type\":\"Fx\",\"n\":\"p\",\"pair\":\"EUR/USD\"}}"},"value":{"id":1}},"value":{"id":1,"fx":true}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":3,\"product\":{\"n\":\"q\"}}"},"value":{"id":3}},"value":{"id":3,"fx":false}}]
+@@wrong the source's value leaves out the object read only for its class; legend-engine shows it, empty (FOLLOW-UPS.md)
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@model X
+###Pure
+Enum x::Side { Buy, Sell }
+Class x::Trade { id: Integer[1]; side: x::Side[1]; name: String[1]; }
+Class x::S { id: Integer[1]; s: String[1]; n: String[1]; }
+Class x::V { id: Integer[1]; name: String[1]; }
+###Mapping
+Mapping x::M (
+*x::S: Pure { ~src x::Trade id: $src.id, s: $src.side->typeName(), n: $src.name->typePath() }
+*x::V: Pure { ~src x::Trade id: $src.id, name: $src.name }
+)
+###Connection
+JsonModelConnection x::J { class: x::Trade; url: 'data:application/json,[{"id":1,"side":"Buy","name":"a"},{"id":2}]'; }
+###Runtime
+Runtime x::RT { mappings: [x::M]; connections: [ ModelStore: [ j: x::J ] ]; }
+@@q X missing x::RT
+x::S.all()->graphFetch(#{x::S{id,s,n}}#)->serialize(#{x::S{id,s,n}}#)
+@@a
+[{"id":1,"s":"Side","n":"String"}]
+[{"id":2,"s":null,"n":null}]
+@@wrong a record that lacks a value its class requires: legend-engine raises, lite answers nothing (FOLLOW-UPS.md)
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q X missingChecked x::RT
+x::S.all()->graphFetchChecked(#{x::S{id,s,n}}#)->serialize(#{x::S{id,s,n}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"side\":\"Buy\",\"name\":\"a\"}"},"value":{"id":1,"name":"a","side":"Buy"}},"value":{"id":1,"s":"Side","n":"String"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2}"},"value":{"id":2,"name":null,"side":null}},"value":{"id":2,"s":null,"n":null}}]
+@@wrong a record that lacks a value its class requires: legend-engine shows the defect, lite none (FOLLOW-UPS.md)
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q X missingValue x::RT
+x::V.all()->graphFetch(#{x::V{id,name}}#)->serialize(#{x::V{id,name}}#)
+@@a
+[{"id":1,"name":"a"}]
+[{"id":2,"name":null}]
+@@wrong a record that lacks a value its class requires: legend-engine raises, lite answers nothing (FOLLOW-UPS.md)
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q X missingValueChecked x::RT
+x::V.all()->graphFetchChecked(#{x::V{id,name}}#)->serialize(#{x::V{id,name}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"side\":\"Buy\",\"name\":\"a\"}"},"value":{"id":1,"name":"a"}},"value":{"id":1,"name":"a"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2}"},"value":{"id":2,"name":null}},"value":{"id":2,"name":null}}]
+@@wrong a record that lacks a value its class requires: legend-engine shows the defect, lite none (FOLLOW-UPS.md)
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@seed D
+O|1|1.50|3.5
+O|2|2.25|4
+@@model D
+###Pure
+Class d::Order { id: Integer[1]; amt: Decimal[1]; fl: Float[1]; }
+###Relational
+Database d::DB ( Table O (ID INT PRIMARY KEY, AMT DECIMAL(10,2), FL DOUBLE) )
+###Mapping
+Mapping d::M ( *d::Order: Relational { ~mainTable [d::DB]O id: [d::DB]O.ID, amt: [d::DB]O.AMT, fl: [d::DB]O.FL } )
+###Connection
+RelationalDatabaseConnection d::C { store: d::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime d::RT { mappings: [d::M]; connections: [ d::DB: [ c: d::C ] ]; }
+@@q D ofADecimalColumn d::RT
+d::Order.all()->project([x|$x.id, x|$x.amt->typeName(), x|$x.amt->typePath()],['k','n','p'])
+@@a
+[1, Decimal, Decimal]
+[2, Decimal, Decimal]
+@@q D ofADecimalMade d::RT
+d::Order.all()->project([x|$x.id, x|$x.fl->toDecimal()->typeName()],['k','n'])
+@@a
+[1, Decimal]
+[2, Decimal]
+@@q D ofADecimalWorkedOut d::RT
+d::Order.all()->project([x|$x.id, x|($x.amt * 2)->typeName()],['k','n'])
+@@a
+[1, Decimal]
+[2, Decimal]
+@@on sqlite
+!! DialectCapability: a Decimal's arithmetic (TIMES) reached SQLite, which holds no exact decimal (a decimal is a REAL there): refused, never approximated
+@@q D ofADecimalLiteralAlone d::RT
+d::Order.all()->project([x|$x.id, x|1.5D->typePath()],['k','n'])
+@@a
+[1, Decimal]
+[2, Decimal]
