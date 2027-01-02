@@ -1040,6 +1040,16 @@ starred lines read where a line gives its objects to a property; what it leaves,
 - **An object the line hands the set that is not the line's own source,** or is picked by the line
   (`es: $src.boss`, `es: if(..., |$src, |[])`, `es: [$src, $src]`): the function is written and typed, and the
   read is refused as Pure's spelling of it is ("reads the object that the line of 'es' builds").
+- **A starred set of a mapping that the asked mapping includes,** where a line of the asked mapping hands it an
+  object (`starred-sets`: `IncK`, `IncFetch`, `TwoInc`): the property is refused by name and the others answer, as
+  on `main`. The set's objects are written from its mapping's record, and the writer holds the asked mapping's
+  alone; the normalizer has every mapping's, so the fix is to hand the writer the set's own.
+- **An association from a starred set's objects** (`starred-sets`: `XS`, `EndOne`, `EndOpt`, `EndMany`, `EndUp`,
+  `Dup`): refused by name, mapped or not, where a set with no starred line follows a mapped one. It is followed
+  from a set's own objects, so it comes with the third part.
+- **On `main`, found here:** a class whose set is in an included mapping alone is not found where the query names
+  no mapping and the runtime lists the mapping that includes it ("runtime has 0 mappings binding class":
+  `starred-sets`, `BothInc`; the same with no starred line).
 - **On H2,** a list from a JSON record is refused ("a list's places over a list that is no literal reached H2").
 - **Pure's own ways of writing two legs of one trade, read as columns, fail inside on SQLite and H2** (on `main`
   as now; `starred-sets`: `Two/pCols`, `Places/pCols`, `Ifs/pCols`, `Concat/pCols` on SQLite, "a cell ArrayList

@@ -1134,7 +1134,20 @@ public final class MappingNormalizer {
         return setId == null || !md.writes(setId) ? b.fieldAsWritten(line.key(), false, null, pb.expression(), row)
                 : b.field(line.key(), false, null, () -> {
                     TypedSpec value = b.written(pb.expression(), row);
-                    if (md.set(setId) instanceof ClassMapping.Pure to && ResolvedPure.starred(to)) {
+                    ClassMapping.Pure starred = md.set(setId) instanceof ClassMapping.Pure p && ResolvedPure.starred(p)
+                            ? p : null;
+                    if (starred != null && !md.resolves(starred)
+                            && !md.defining(starred).qualifiedName().equals(md.qualifiedName())) {
+                        throw new UnsupportedMappingException(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY,
+                                "its line gives it the objects of the set of '" + innerFqn + "', which makes one"
+                                + " object for each item of a list (its starred lines) and is a set of '"
+                                + md.defining(starred).qualifiedName() + "', which '" + md.qualifiedName()
+                                + "' includes: lite writes such a set's objects where a line gives them in the"
+                                + " set's own mapping alone");
+                    }
+                    // a set the record holds nothing of is read through its own function, which says why
+                    if (starred != null && md.resolves(starred)) {
+                        ClassMapping.Pure to = starred;
                         if (!line.several()) {
                             throw new UnsupportedMappingException(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY,
                                     "it holds at most one object, and its line gives it the objects of the set of '"

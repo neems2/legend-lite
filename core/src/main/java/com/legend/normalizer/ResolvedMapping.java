@@ -273,6 +273,11 @@ final class ResolvedMapping {
         return resolved.isEmpty() ? null : (ResolvedSet) resolved.get(set);
     }
 
+    /** Whether the record resolved the Pure set {@code set}: a set of this mapping, not of one it includes. */
+    boolean resolves(ClassMapping.Pure set) {
+        return resolved.get(set) != null;
+    }
+
     /** The Pure set {@code set} as the record resolved it. */
     ResolvedPure resolved(ClassMapping.Pure set) {
         return (ResolvedPure) java.util.Objects.requireNonNull(resolved.get(set),

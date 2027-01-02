@@ -3317,3 +3317,17 @@ starred-sets: EndGiven/q1	refused	NotImplementedException: property 'l' of 'ask:
 starred-sets: Derived/q1	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
 starred-sets: Derived/q2	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
 starred-sets: Narrow/q1	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
+starred-sets: IncK/q1	refused	NotImplementedException: property 'lines' of 'ask::P' is not supported: its line gives it the objects of the s
+starred-sets: IncFetch/q0	refused	NotImplementedException: property 'lines' of 'ask::P' is not supported: its line gives it the objects of the s
+starred-sets: IncFetch/q1	refused	NotImplementedException: property 'lines' of 'ask::P' is not supported: its line gives it the objects of the s
+starred-sets: IncFetch/q2	refused	NotImplementedException: property 'lines' of 'ask::P' is not supported: its line gives it the objects of the s
+starred-sets: TwoInc/q1	refused	NotImplementedException: property 'lines' of 'ask::P' is not supported: its line gives it the objects of the s
+starred-sets: TwoInc/q2	refused	NotImplementedException: property 'lines' of 'ask::P' is not supported: its line gives it the objects of the s
+starred-sets: BothInc/q0	refused	MappingResolutionException: runtime 'ask::RT' has 0 mappings binding class 'ask::P' (of 1 candidates); class-q
+starred-sets: BothInc/q1	refused	MappingResolutionException: runtime 'ask::RT' has 0 mappings binding class 'ask::P' (of 1 candidates); class-q
+starred-sets: BothInc/q2	refused	MappingResolutionException: runtime 'ask::RT' has 0 mappings binding class 'ask::P' (of 1 candidates); class-q
+starred-sets: IncRoot/q0	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
+starred-sets: IncRoot/q1	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
+starred-sets: Dup/q0	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: DupRead/q0	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: Redef/q0	refused	NotImplementedException: property 'owner' of 'ask::L' is not supported: its class requires it, and its set in 

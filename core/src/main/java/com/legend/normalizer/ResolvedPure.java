@@ -126,14 +126,23 @@ record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<Str
         return new ResolvedPure(tgt, lines, again, taken, unfilled(tgt, given, model), ends(tgt, given, model));
     }
 
-    /** The properties {@code target} requires and states no value for that are not among {@code given}. */
+    /** The properties {@code target} requires that are not among {@code given} and have no default value: a class
+     *  {@code target} extends may state the default, as for an object that is written. */
     private static List<String> unfilled(@Nullable ClassDefinition target, Set<String> given, ModelBuilder model) {
         if (target == null) {
             return List.of();
         }
+        Set<String> defaulted = new HashSet<>();
+        for (ClassDefinition declaring : model.knowledge().lineage(target.qualifiedName())) {
+            for (ClassDefinition.PropertyDefinition p : declaring.properties()) {
+                if (p.defaultValue() != null) {
+                    defaulted.add(p.name());
+                }
+            }
+        }
         List<String> unfilled = new ArrayList<>(0);
         for (ClassDefinition.PropertyDefinition p : model.knowledge().storedProperties(target.qualifiedName())) {
-            if (!given.contains(p.name()) && p.defaultValue() == null
+            if (!given.contains(p.name()) && !defaulted.contains(p.name())
                     && com.legend.compiler.element.type.Multiplicity.from(p.multiplicity())
                     instanceof com.legend.compiler.element.type.Multiplicity.Bounded held && held.lower() > 0) {
                 unfilled.add(p.name());
@@ -149,7 +158,7 @@ record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<Str
         }
         List<String> ends = new ArrayList<>(0);
         for (ClassDefinition declaring : model.knowledge().lineage(target.qualifiedName())) {
-            for (String end : model.associationProperties(declaring.qualifiedName())) {
+            for (String end : model.everyAssociationProperty(declaring.qualifiedName())) {
                 if (!given.contains(end) && !ends.contains(end)) {
                     ends.add(end);
                 }
