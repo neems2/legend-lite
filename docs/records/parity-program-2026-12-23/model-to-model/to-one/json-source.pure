@@ -1,0 +1,143 @@
+###Pure
+import s::*;
+Class s::Loc { zip: String[1]; inner: s::Mid[0..1]; must: s::Mid[1]; kids: s::Mid[*]; }
+Class s::Mid { zip: String[1]; leaf: s::Leaf[1]; opt: s::Leaf[0..1]; }
+Class s::Leaf { code: String[1]; }
+function s::nm(m: s::Mid[1]): String[1] { $m.leaf->typeName() }
+Class t::A1 { zip: String[1]; own: String[0..1]; }
+Class t::A2 { zip: String[1]; own: String[0..1]; }
+Class t::A3 { zip: String[1]; own: String[0..1]; }
+Class t::A4 { zip: String[1]; own: Boolean[0..1]; }
+Class t::A5 { zip: String[1]; own: String[0..1]; }
+Class t::A6 { zip: String[1]; own: String[0..1]; }
+Class t::A7 { zip: String[1]; own: String[1]; }
+Class t::A8 { zip: String[1]; own: String[0..1]; }
+
+###Mapping
+Mapping t::M
+(
+  *t::A1: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne()->map(i|$i->typeName()) }
+  *t::A2: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne().leaf->map(k|$k->typeName()) }
+  *t::A3: Pure { ~src s::Loc zip: $src.zip, own: $src.must.opt->toOne()->map(k|$k->typeName()) }
+  *t::A4: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne().leaf->map(k|$k->instanceOf(s::Leaf)) }
+  *t::A5: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne()->map(k|'x') }
+  *t::A6: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne().leaf->map(k|'x') }
+  *t::A7: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->map(i|$i.zip)->toOne() }
+  *t::A8: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne().leaf->map(k|$k.code) }
+)
+
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ ModelStore: [ json: #{ JsonModelConnection { class: s::Loc; url: 'data:application/json,[{"zip":"1","must":{"zip":"m1","leaf":{"code":"l"}}},{"zip":"2","inner":{"zip":"20","leaf":{"code":"l"},"opt":{"code":"o"}},"must":{"zip":"m2","leaf":{"code":"l"},"opt":{"code":"o"}},"kids":[{"zip":"k","leaf":{"code":"l"}}]}]'; } }# ] ]; }
+###Service
+Service demo::S_A1
+{
+  pattern: '/demo/A1';
+  documentation: 'x';
+  execution: Single { query: |t::A1.all()->graphFetch(#{t::A1{zip,own}}#)->serialize(#{t::A1{zip,own}}#); mapping: t::M; runtime: t::RT; }
+  testSuites: [ s_A1: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_A1c
+{
+  pattern: '/demo/A1c';
+  documentation: 'x';
+  execution: Single { query: |t::A1.all()->graphFetchChecked(#{t::A1{zip,own}}#)->serialize(#{t::A1{zip,own}}#); mapping: t::M; runtime: t::RT; }
+  testSuites: [ s_A1c: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_A2
+{
+  pattern: '/demo/A2';
+  documentation: 'x';
+  execution: Single { query: |t::A2.all()->graphFetch(#{t::A2{zip,own}}#)->serialize(#{t::A2{zip,own}}#); mapping: t::M; runtime: t::RT; }
+  testSuites: [ s_A2: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_A2c
+{
+  pattern: '/demo/A2c';
+  documentation: 'x';
+  execution: Single { query: |t::A2.all()->graphFetchChecked(#{t::A2{zip,own}}#)->serialize(#{t::A2{zip,own}}#); mapping: t::M; runtime: t::RT; }
+  testSuites: [ s_A2c: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_A3
+{
+  pattern: '/demo/A3';
+  documentation: 'x';
+  execution: Single { query: |t::A3.all()->graphFetch(#{t::A3{zip,own}}#)->serialize(#{t::A3{zip,own}}#); mapping: t::M; runtime: t::RT; }
+  testSuites: [ s_A3: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_A3c
+{
+  pattern: '/demo/A3c';
+  documentation: 'x';
+  execution: Single { query: |t::A3.all()->graphFetchChecked(#{t::A3{zip,own}}#)->serialize(#{t::A3{zip,own}}#); mapping: t::M; runtime: t::RT; }
+  testSuites: [ s_A3c: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_A4
+{
+  pattern: '/demo/A4';
+  documentation: 'x';
+  execution: Single { query: |t::A4.all()->graphFetch(#{t::A4{zip,own}}#)->serialize(#{t::A4{zip,own}}#); mapping: t::M; runtime: t::RT; }
+  testSuites: [ s_A4: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_A4c
+{
+  pattern: '/demo/A4c';
+  documentation: 'x';
+  execution: Single { query: |t::A4.all()->graphFetchChecked(#{t::A4{zip,own}}#)->serialize(#{t::A4{zip,own}}#); mapping: t::M; runtime: t::RT; }
+  testSuites: [ s_A4c: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_A5
+{
+  pattern: '/demo/A5';
+  documentation: 'x';
+  execution: Single { query: |t::A5.all()->graphFetch(#{t::A5{zip,own}}#)->serialize(#{t::A5{zip,own}}#); mapping: t::M; runtime: t::RT; }
+  testSuites: [ s_A5: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_A5c
+{
+  pattern: '/demo/A5c';
+  documentation: 'x';
+  execution: Single { query: |t::A5.all()->graphFetchChecked(#{t::A5{zip,own}}#)->serialize(#{t::A5{zip,own}}#); mapping: t::M; runtime: t::RT; }
+  testSuites: [ s_A5c: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_A6
+{
+  pattern: '/demo/A6';
+  documentation: 'x';
+  execution: Single { query: |t::A6.all()->graphFetch(#{t::A6{zip,own}}#)->serialize(#{t::A6{zip,own}}#); mapping: t::M; runtime: t::RT; }
+  testSuites: [ s_A6: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_A6c
+{
+  pattern: '/demo/A6c';
+  documentation: 'x';
+  execution: Single { query: |t::A6.all()->graphFetchChecked(#{t::A6{zip,own}}#)->serialize(#{t::A6{zip,own}}#); mapping: t::M; runtime: t::RT; }
+  testSuites: [ s_A6c: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_A7
+{
+  pattern: '/demo/A7';
+  documentation: 'x';
+  execution: Single { query: |t::A7.all()->graphFetch(#{t::A7{zip,own}}#)->serialize(#{t::A7{zip,own}}#); mapping: t::M; runtime: t::RT; }
+  testSuites: [ s_A7: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_A7c
+{
+  pattern: '/demo/A7c';
+  documentation: 'x';
+  execution: Single { query: |t::A7.all()->graphFetchChecked(#{t::A7{zip,own}}#)->serialize(#{t::A7{zip,own}}#); mapping: t::M; runtime: t::RT; }
+  testSuites: [ s_A7c: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_A8
+{
+  pattern: '/demo/A8';
+  documentation: 'x';
+  execution: Single { query: |t::A8.all()->graphFetch(#{t::A8{zip,own}}#)->serialize(#{t::A8{zip,own}}#); mapping: t::M; runtime: t::RT; }
+  testSuites: [ s_A8: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}
+Service demo::S_A8c
+{
+  pattern: '/demo/A8c';
+  documentation: 'x';
+  execution: Single { query: |t::A8.all()->graphFetchChecked(#{t::A8{zip,own}}#)->serialize(#{t::A8{zip,own}}#); mapping: t::M; runtime: t::RT; }
+  testSuites: [ s_A8c: { tests: [ t: { serializationFormat: PURE; asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ] } ] } ]
+}

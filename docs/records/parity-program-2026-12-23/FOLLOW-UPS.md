@@ -730,8 +730,9 @@ plain value of it and of what it holds, an item of a list that the item holds in
     collection of size 0 to multiplicity [1]")` for nothing, and for a list that is not of one.
   - **Legend-engine's SQL does not check:** `core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure` pairs
     `toOne_T_MANY__T_1_` with `processNoOp` ("Ignores the function and only processes the first parameter").
-  - **Not asked yet:** what legend-engine's runner answers to the recorded questions (`use-cases/reviews-789`, models
-    `Mapped` and `MappedHeld`), on a JSON source and on a JSON column.
+  - **Asked 2027-01-02** (`model-to-model/to-one/`): legend-engine raises on every recorded question over a JSON
+    source, read or not, plain and checked; over a JSON column its SQL raises on none. Both as register row S384
+    says. The design page, for the user's sign-off: `docs/designs/2027-01-02-to-one-of-an-object-a-record-holds.md`.
 - **A value read through a cast after `toOne()` breaks inside** (`$src.inner->toOne()->cast(@s::SubMid).leaf.code`:
   `IsolationWall`), where `main` refuses by name. Recorded (`use-cases/reviews-789`, `Cond/castThenPast`). Found by
   the third look.
